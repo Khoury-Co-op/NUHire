@@ -255,8 +255,8 @@ this is the one that counts.
 
 ### The second login
 
-There is a **separate** auth system: the "Admin" button on the landing page goes
-to `/mod-signin`, which posts a plaintext username and password compared against
+There is a **separate** auth system at `/mod-signin` (the landing page no longer
+links to it, so type the URL), which posts a plaintext username and password compared against
 `MODERATOR_USERNAME` / `MODERATOR_PASSWORD` env vars. It gates `/mod-dashboard`,
 the only UI that writes the `Moderator` table.
 
@@ -540,7 +540,7 @@ docker exec -it nuhire-mysql mysql -uroot -pnuhire nuhire -e "
 "
 ```
 
-Through the UI instead: landing page → **Admin** (top right) → `/mod-signin` →
+Through the UI instead: type `/mod-signin` (the landing page has no link) →
 `admin` / `admin` (from `MODERATOR_USERNAME` / `MODERATOR_PASSWORD`) → add the
 email and CRN on `/mod-dashboard`. Then that person logs in through Keycloak,
 picks Faculty on the signup form, and `createUser` verifies the `Moderator` row
