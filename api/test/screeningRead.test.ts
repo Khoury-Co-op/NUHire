@@ -75,6 +75,7 @@ beforeEach(() => {
   moderatorRows = [];
   vi.mocked(fake.listForGroup).mockReset().mockResolvedValue([PENDING, FAILED, DONE]);
   vi.mocked(fake.findOne).mockReset().mockResolvedValue(DONE);
+  vi.mocked(fake.finishedOwnReview).mockReset().mockResolvedValue(true);
 });
 
 const get = async (path: string) => {
@@ -115,6 +116,36 @@ describe('who may read a group’s screening results', () => {
     expect((await get('/101/3/jobs/7')).status).toBe(200);
     moderatorRows = [];
     expect((await get('/101/3/jobs/7')).status).toBe(403);
+  });
+
+  it('a student still on their own resume review gets 403 and reads nothing', async () => {
+    vi.mocked(fake.finishedOwnReview).mockResolvedValue(false);
+    const notYet = {
+      status: 403,
+      body: { error: 'Forbidden: scores open once you finish your own resume review' },
+    };
+    expect(await get('/101/3/jobs/7')).toEqual(notYet);
+    expect(await get('/101/3/jobs/7/resumes/42')).toEqual(notYet);
+    expect(fake.finishedOwnReview).toHaveBeenCalledWith({ classId: 101, groupId: 3 }, STUDENT);
+    expect(fake.listForGroup).not.toHaveBeenCalled();
+    expect(fake.findOne).not.toHaveBeenCalled();
+  });
+
+  it('a professor is not held to a student review step', async () => {
+    user = { id: 1, email: 'prof@northeastern.edu', affiliation: 'admin' };
+    moderatorRows = [{ 1: 1 }];
+    vi.mocked(fake.finishedOwnReview).mockResolvedValue(false);
+    expect((await get('/101/3/jobs/7')).status).toBe(200);
+    expect(fake.finishedOwnReview).not.toHaveBeenCalled();
+  });
+
+  it('answers 500 with a fixed message when the step check fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(fake.finishedOwnReview).mockRejectedValue(new Error('ER_CON_COUNT_ERROR: detail'));
+    expect(await get('/101/3/jobs/7')).toEqual({
+      status: 500,
+      body: { error: 'Could not load the screening results' },
+    });
   });
 
   it('answers 400 for ids that are not positive integers', async () => {

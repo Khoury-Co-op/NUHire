@@ -4,7 +4,9 @@ import { Response } from 'express';
 import { AuthRequest } from '../models/AuthRequest';
 import { queueScreens, Screens } from '../config/screeningQueue';
 import { parseScreenerReply } from '../config/screener';
+import { GroupKey } from '../models/GroupKey';
 import { ScreeningResult, ScreeningView } from '../models/Screening';
+import { isAdmin } from '../models/User';
 
 // Long enough for any real skill or tool, short enough that a pasted
 // paragraph is rejected rather than stored as one keyword.
@@ -39,8 +41,20 @@ const toView = (result: ScreeningResult): ScreeningView => ({
     result.status === 'done' && result.ai_summary ? parseScreenerReply(result.ai_summary) : null,
 });
 
+const NOT_YET = 'Forbidden: scores open once you finish your own resume review';
+
 export class ScreeningController {
   constructor(private screens: Screens) {}
+
+  // Scores show only after a student's own votes, so they cannot anchor them
+  // (docs/ATS_DECISION.md). The page's redirect reads localStorage, so the
+  // server has to hold the line. requireGroupMember has already checked that
+  // a professor teaches the class.
+  private mayReadScores = (req: AuthRequest, group: GroupKey): Promise<boolean> => {
+    if (isAdmin(req.user)) return Promise.resolve(true);
+    if (!req.user) return Promise.resolve(false);
+    return this.screens.screening.finishedOwnReview(group, req.user);
+  };
 
   // PUT /jobs/:job_id/keywords  { class_id, keywords: string[] }
   // A change queues the posting's screens again; an empty list clears them.
@@ -87,6 +101,10 @@ export class ScreeningController {
       return;
     }
     try {
+      if (!(await this.mayReadScores(req, group))) {
+        res.status(403).json({ error: NOT_YET });
+        return;
+      }
       const results = await this.screens.screening.listForGroup(group, jobId);
       res.json(results.map(toView));
     } catch (err) {
@@ -105,6 +123,10 @@ export class ScreeningController {
       return;
     }
     try {
+      if (!(await this.mayReadScores(req, group))) {
+        res.status(403).json({ error: NOT_YET });
+        return;
+      }
       const result = await this.screens.screening.findOne(group, { jobId, resumeId });
       if (!result) {
         res.status(404).json({ error: 'No screening result for this resume' });
