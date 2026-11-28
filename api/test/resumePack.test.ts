@@ -57,6 +57,19 @@ describe('the sample resume pack', () => {
     }
   });
 
+  // Students click links on a resume, and a made-up handle on a real site is
+  // one anyone can register.
+  it('links only to reserved example domains', () => {
+    for (const resume of RESUME_PACK) {
+      const text = texts.get(resume.title) ?? '';
+      expect(text, resume.file_path).not.toMatch(/https?:|www\./i);
+      const hosts =
+        text.match(/\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|io|dev|me|edu)\b/g) ?? [];
+      for (const host of hosts)
+        expect(host, resume.file_path).toMatch(/(?:^|\.)example\.(com|org|net)$/);
+    }
+  });
+
   it('leaves no contact details once stripped, like any resume sent to Gemini', () => {
     for (const resume of RESUME_PACK) {
       const names = [resume.f_name, resume.l_name];
