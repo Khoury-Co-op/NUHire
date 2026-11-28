@@ -4,8 +4,10 @@ import { withUniqueRetry } from './writes';
 
 export interface ResumePackRepository {
   /**
-   * Adds each pack resume the class does not have yet, with its candidate.
-   * A title the class already has is left alone, so loading twice adds nothing.
+   * Adds each pack resume the class does not have yet, with its candidate. One
+   * already there, same title and file, is left alone, so loading twice adds
+   * nothing. A title another resume in the class holds is blocked: titles are
+   * unique per class, so the pack resume cannot be added under it.
    */
   load(classId: number, resumes: readonly PackResumeWithText[]): Promise<PackLoad>;
 }
@@ -21,10 +23,15 @@ export function createResumePackRepository(db: PrismaDb): ResumePackRepository {
         db.$transaction(async (tx) => {
           const present = await tx.resume_pdfs.findMany({
             where: { class_id: classId, title: { in: resumes.map((resume) => resume.title) } },
-            select: { title: true },
+            select: { title: true, file_path: true },
           });
-          const have = new Set(present.map((row) => row.title));
-          const missing = resumes.filter((resume) => !have.has(resume.title));
+          const held = new Map(present.map((row) => [row.title, row.file_path]));
+          const missing = resumes.filter((resume) => !held.has(resume.title));
+          const blocked = resumes
+            .filter(
+              (resume) => held.has(resume.title) && held.get(resume.title) !== resume.file_path
+            )
+            .map((resume) => resume.title);
           for (const resume of missing) {
             const { id } = await tx.resume_pdfs.create({
               data: {
@@ -44,7 +51,11 @@ export function createResumePackRepository(db: PrismaDb): ResumePackRepository {
               },
             });
           }
-          return { added: missing.length, alreadyLoaded: resumes.length - missing.length };
+          return {
+            added: missing.length,
+            alreadyLoaded: resumes.length - missing.length - blocked.length,
+            blocked,
+          };
         })
       ),
   };

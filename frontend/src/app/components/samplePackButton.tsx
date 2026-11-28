@@ -10,6 +10,39 @@ interface SamplePackButtonProps {
   onResult: (popup: { headline: string; message: string }, loaded: boolean) => void;
 }
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** What to tell the professor after a load, naming any title that blocked a resume. */
+const describeLoad = (
+  { added, alreadyLoaded, blocked }: SamplePackLoad,
+  classId: string
+): { headline: string; message: string } => {
+  const done =
+    added > 0
+      ? `Added ${plural(added, 'sample resume')} to class ${classId}.`
+      : blocked.length === 0
+        ? `Class ${classId} already has every sample resume.`
+        : '';
+  const already =
+    alreadyLoaded > 0 && (added > 0 || blocked.length > 0)
+      ? `${alreadyLoaded} ${alreadyLoaded === 1 ? 'was' : 'were'} already there.`
+      : '';
+  const skipped =
+    blocked.length > 0
+      ? `Not added: ${blocked.join(', ')}, because another resume in this class already has ` +
+        `${blocked.length === 1 ? 'that title. Rename that resume' : 'those titles. Rename those resumes'}, then load again.`
+      : '';
+  return {
+    headline:
+      added > 0
+        ? 'Sample resumes loaded'
+        : blocked.length > 0
+          ? 'Sample resumes not added'
+          : 'Already loaded',
+    message: [done, already, skipped].filter(Boolean).join(' '),
+  };
+};
+
 /** Loads the made-up sample resumes into a class in one click. */
 const SamplePackButton = ({ classId, onResult }: SamplePackButtonProps) => {
   const [loading, setLoading] = useState(false);
@@ -31,21 +64,8 @@ const SamplePackButton = ({ classId, onResult }: SamplePackButtonProps) => {
         );
         return;
       }
-      const { added, alreadyLoaded } = body as SamplePackLoad;
-      onResult(
-        added > 0
-          ? {
-              headline: 'Sample resumes loaded',
-              message:
-                `Added ${added} sample resume${added === 1 ? '' : 's'} to class ${classId}.` +
-                (alreadyLoaded > 0 ? ` ${alreadyLoaded} were already there.` : ''),
-            }
-          : {
-              headline: 'Already loaded',
-              message: `Class ${classId} already has every sample resume.`,
-            },
-        added > 0
-      );
+      const loaded = body as SamplePackLoad;
+      onResult(describeLoad(loaded, classId), loaded.added > 0);
     } catch (error) {
       console.error('Could not load the sample resumes:', error);
       onResult(

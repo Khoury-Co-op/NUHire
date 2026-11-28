@@ -12,8 +12,13 @@ export interface PackResumeWithText extends PackResume {
   extracted_text: string;
 }
 
-/** What loading the pack into a class did: resumes added, and ones it already had. */
+/**
+ * What loading the pack into a class did: resumes added, ones it already had,
+ * and the titles of pack resumes not added because another resume in the class
+ * already has that title.
+ */
 export interface PackLoad {
   added: number;
   alreadyLoaded: number;
+  blocked: string[];
 }

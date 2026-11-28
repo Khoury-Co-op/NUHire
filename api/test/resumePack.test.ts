@@ -111,7 +111,9 @@ describe('POST /resume_pdf/sample-pack', () => {
   beforeEach(() => {
     user = PROF;
     teaches = true;
-    load.mockReset().mockResolvedValue({ added: RESUME_PACK.length, alreadyLoaded: 0 });
+    load
+      .mockReset()
+      .mockResolvedValue({ added: RESUME_PACK.length, alreadyLoaded: 0, blocked: [] });
     readText.mockReset().mockImplementation(async (_table, filePath) => `text of ${filePath}`);
     fake.queueAssigned.mockClear();
     fake.wake.mockClear();
@@ -130,7 +132,7 @@ describe('POST /resume_pdf/sample-pack', () => {
   it('loads the whole pack into the class in one call, with each PDF’s text', async () => {
     expect(await post({ class_id: 101 })).toEqual({
       status: 200,
-      body: { added: RESUME_PACK.length, alreadyLoaded: 0 },
+      body: { added: RESUME_PACK.length, alreadyLoaded: 0, blocked: [] },
     });
     expect(load).toHaveBeenCalledTimes(1);
     const [classId, resumes] = load.mock.calls[0];
@@ -147,10 +149,11 @@ describe('POST /resume_pdf/sample-pack', () => {
   });
 
   it('adds and queues nothing when the class already has the pack', async () => {
-    load.mockResolvedValue({ added: 0, alreadyLoaded: RESUME_PACK.length });
+    load.mockResolvedValue({ added: 0, alreadyLoaded: RESUME_PACK.length, blocked: [] });
     expect((await post({ class_id: 101 })).body).toEqual({
       added: 0,
       alreadyLoaded: RESUME_PACK.length,
+      blocked: [],
     });
     expect(fake.queueAssigned).not.toHaveBeenCalled();
   });
@@ -197,11 +200,12 @@ describe('resume pack repository', () => {
     extracted_text: `text of ${resume.title}`,
   }));
 
-  function withClass(titles: string[]) {
+  // The class's resumes that share a title with the pack, as title and file.
+  function withClass(rows: { title: string; file_path: string }[]) {
     let nextId = 500;
     const tx = {
       resume_pdfs: {
-        findMany: vi.fn(async () => titles.map((title) => ({ title }))),
+        findMany: vi.fn(async () => rows),
         create: vi.fn(async () => ({ id: nextId++ })),
       },
       candidates: { create: vi.fn(async () => ({})) },
@@ -213,11 +217,12 @@ describe('resume pack repository', () => {
 
   it('adds each resume with its candidate, in one transaction', async () => {
     const { packs, tx, $transaction } = withClass([]);
-    expect(await packs.load(101, RESUMES)).toEqual({ added: 3, alreadyLoaded: 0 });
+    expect(await packs.load(101, RESUMES)).toEqual({ added: 3, alreadyLoaded: 0, blocked: [] });
     expect($transaction).toHaveBeenCalledTimes(1);
     expect(tx.resume_pdfs.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { class_id: 101, title: { in: RESUMES.map((r) => r.title) } },
+        select: { title: true, file_path: true },
       })
     );
     expect(tx.resume_pdfs.create).toHaveBeenCalledWith({
@@ -240,12 +245,25 @@ describe('resume pack repository', () => {
     expect(tx.candidates.create).toHaveBeenCalledTimes(3);
   });
 
-  it('skips the titles the class already has', async () => {
-    const { packs, tx } = withClass([RESUMES[1].title]);
-    expect(await packs.load(101, RESUMES)).toEqual({ added: 2, alreadyLoaded: 1 });
-    const added = tx.resume_pdfs.create.mock.calls.map(
+  const addedTitles = (create: ReturnType<typeof withClass>['tx']['resume_pdfs']['create']) =>
+    create.mock.calls.map(
       (call) => (call as unknown as [{ data: { title: string } }])[0].data.title
     );
-    expect(added).toEqual([RESUMES[0].title, RESUMES[2].title]);
+
+  it('skips the pack resumes the class already has', async () => {
+    const { packs, tx } = withClass([{ title: RESUMES[1].title, file_path: RESUMES[1].file_path }]);
+    expect(await packs.load(101, RESUMES)).toEqual({ added: 2, alreadyLoaded: 1, blocked: [] });
+    expect(addedTitles(tx.resume_pdfs.create)).toEqual([RESUMES[0].title, RESUMES[2].title]);
+  });
+
+  it('reports a pack title held by a professor’s own resume as blocked, not loaded', async () => {
+    const own = { title: RESUMES[2].title, file_path: 'uploads/resumes/3f9c-own-upload.pdf' };
+    const { packs, tx } = withClass([own]);
+    expect(await packs.load(101, RESUMES)).toEqual({
+      added: 2,
+      alreadyLoaded: 0,
+      blocked: [RESUMES[2].title],
+    });
+    expect(addedTitles(tx.resume_pdfs.create)).toEqual([RESUMES[0].title, RESUMES[1].title]);
   });
 });

@@ -78,8 +78,9 @@ async function main() {
       const res = await callApi(config, await advisor(), 'POST', '/resume_pdf/sample-pack', {
         class_id: SIM.crn,
       });
-      const { added, alreadyLoaded } = await res.json();
+      const { added, alreadyLoaded, blocked } = await res.json();
       say(`  ${added} added, ${alreadyLoaded} already there`);
+      if (blocked.length > 0) say(`  not added, title already taken: ${blocked.join(', ')}`);
     }
 
     // GroupsInfo has no unique key on (class_id, group_id), so inserting twice

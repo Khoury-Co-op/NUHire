@@ -121,6 +121,8 @@ export interface ResumePdf {
 export interface SamplePackLoad {
   added: number;
   alreadyLoaded: number;
+  /** Pack titles another resume in the class already has, so they were not added. */
+  blocked: string[];
 }
 
 /** One card on the make-offer page: a candidate with their interview video and
