@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from './AuthContext';
 import { useProgressManager } from './progress';
 import { useSocket } from './socketContext';
@@ -65,8 +65,14 @@ const allowedRoutes: Record<string, string[]> = {
 const furthestStep = (a: string, b: string): string =>
   STEP_ORDER.indexOf(b) > STEP_ORDER.indexOf(a) ? b : a;
 
-export const useProgress = () => {
+/**
+ * Sends a student who has not reached this page back to their step. Returns
+ * true once the check has let them stay, so a page can hold back what a
+ * student further behind must not see until then.
+ */
+export const useProgress = (): boolean => {
   const { user, loading } = useAuth();
+  const [cleared, setCleared] = useState(false);
   const { fetchProgress } = useProgressManager();
   const socket = useSocket();
 
@@ -89,7 +95,10 @@ export const useProgress = () => {
 
   useEffect(() => {
     const currentPath = window.location.pathname;
-    if (!(currentPath in allowedRoutes)) return;
+    if (!(currentPath in allowedRoutes)) {
+      setCleared(true);
+      return;
+    }
 
     // Nothing is decided until auth has resolved. This hook used to read
     // localStorage on mount and redirect immediately, which bounced a student
@@ -111,7 +120,10 @@ export const useProgress = () => {
       const cachedStep = localStorage.getItem('progress') || 'none';
       const progress = furthestStep(serverStep, cachedStep);
 
-      if (allowedRoutes[currentPath].includes(progress)) return;
+      if (allowedRoutes[currentPath].includes(progress)) {
+        setCleared(true);
+        return;
+      }
 
       // Previously this did `replace('/' + progress)`, which produced paths
       // like "/res_1" that are not routes, so the guard itself 404'd. Fall back
@@ -125,4 +137,6 @@ export const useProgress = () => {
       cancelled = true;
     };
   }, [loading, user]);
+
+  return cleared;
 };

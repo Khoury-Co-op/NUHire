@@ -10,7 +10,8 @@ import { useProgress } from '../components/useProgress';
 import { orderForScreen, useScreeningResults } from '../components/useScreeningResults';
 
 // Not a step: opened in its own tab from the navbar, from the group review on.
-// useProgress sends a student who has not reached it back to their step.
+// useProgress sends a student who has not reached it back to their step, and
+// the API refuses the results to them as well.
 
 const FOCUS =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neu-red';
@@ -24,7 +25,7 @@ function Notice({
   title: string;
   chip?: ReactNode;
   children: ReactNode;
-  action?: { label: string; onClick: () => void };
+  action?: { label: string; busyLabel?: string; busy?: boolean; onClick: () => void };
 }) {
   return (
     <section className="flex max-w-[560px] flex-col gap-3.5 rounded-2xl border border-gray-200 bg-white p-6 shadow-card">
@@ -37,9 +38,11 @@ function Notice({
         <button
           type="button"
           onClick={action.onClick}
-          className={`min-h-11 self-start rounded-[10px] border border-neu-red bg-white px-5 py-2.5 text-[0.9375rem] font-bold leading-6 text-neu-red hover:bg-red-50 ${FOCUS}`}
+          disabled={action.busy}
+          aria-busy={action.busy}
+          className={`min-h-11 self-start rounded-[10px] border border-neu-red bg-white px-5 py-2.5 text-[0.9375rem] font-bold leading-6 text-neu-red hover:bg-red-50 disabled:cursor-wait disabled:opacity-60 disabled:hover:bg-white ${FOCUS}`}
         >
-          {action.label}
+          {action.busy ? (action.busyLabel ?? action.label) : action.label}
         </button>
       )}
     </section>
@@ -72,7 +75,7 @@ function LoadingCards() {
 }
 
 const Screener = () => {
-  useProgress();
+  const cleared = useProgress();
   const { user, loading: authLoading } = useAuth();
   const {
     job,
@@ -80,7 +83,11 @@ const Screener = () => {
     error: jobError,
     refetch: refetchJob,
   } = useJobDescription(user);
-  const { candidates, loading, error, refetch } = useScreeningResults(user, job?.id ?? null);
+  const { candidates, loading, error, retry, retrying } = useScreeningResults(
+    user,
+    job?.id ?? null,
+    cleared
+  );
 
   const screened = candidates?.filter((c) => c.status !== 'pending').length ?? 0;
   const total = candidates?.length ?? 0;
@@ -89,7 +96,9 @@ const Screener = () => {
     .join(' · ');
 
   let body: ReactNode;
-  if (authLoading || jobLoading || (job?.id && loading && !candidates)) {
+  // Nothing shows until useProgress has let the student stay, so a slow
+  // progress check never flashes results at someone it is about to send back.
+  if (!cleared || authLoading || jobLoading || (job?.id && loading && !candidates)) {
     body = <LoadingCards />;
   } else if (!user?.group_id || !user.class) {
     body = (
@@ -116,9 +125,9 @@ const Screener = () => {
     );
   } else if (error === 'forbidden') {
     body = (
-      <Notice title="These results aren’t available to you">
-        You can only see your own group’s screener results. If you just changed groups, reload the
-        page.
+      <Notice title="Screener results aren’t open to you yet">
+        They open once you finish your own resume review, so they can’t sway your votes. If you just
+        changed groups, reload the page.
       </Notice>
     );
   } else if (!candidates) {
@@ -126,7 +135,7 @@ const Screener = () => {
       <Notice
         title="Couldn’t load the screener results"
         chip={<Chip kind="warning">Couldn’t load</Chip>}
-        action={{ label: 'Try again', onClick: refetch }}
+        action={{ label: 'Try again', busyLabel: 'Trying again…', busy: retrying, onClick: retry }}
       >
         Check your connection and try again. Your work in the activity is not affected.
       </Notice>
@@ -146,10 +155,12 @@ const Screener = () => {
             Couldn’t refresh just now. These are the last results loaded.{' '}
             <button
               type="button"
-              onClick={refetch}
-              className={`font-bold underline underline-offset-4 ${FOCUS}`}
+              onClick={retry}
+              disabled={retrying}
+              aria-busy={retrying}
+              className={`font-bold underline underline-offset-4 disabled:cursor-wait disabled:opacity-60 ${FOCUS}`}
             >
-              Try again
+              {retrying ? 'Trying again…' : 'Try again'}
             </button>
           </p>
         )}

@@ -18,6 +18,10 @@ export type ScreeningLoadError = 'forbidden' | 'failed' | 'network';
 // checking again on this cadence rather than waiting for a socket event.
 export const SCREENING_POLL_MS = 15_000;
 
+// A retry that fails at once would flip the button back before anyone saw it
+// change, which reads as a button that does nothing.
+export const RETRY_MIN_MS = 600;
+
 interface ResumeRow {
   id: number;
   file_path?: string | null;
@@ -85,18 +89,25 @@ export async function loadScreening(
   }
 }
 
+/**
+ * Nothing is fetched until `enabled`, and `loading` stays true until then, so
+ * a page can wait for its progress check without flashing an error state.
+ */
 export const useScreeningResults = (
   user: Pick<User, 'group_id' | 'class'> | null,
-  jobId: number | null
+  jobId: number | null,
+  enabled = true
 ) => {
   const [candidates, setCandidates] = useState<ScreenedCandidate[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState<ScreeningLoadError | null>(null);
 
   const groupId = user?.group_id;
   const classId = user?.class;
 
   const refetch = useCallback(async () => {
+    if (!enabled) return;
     // Nothing to ask for yet; the page shows why from the user and job state.
     if (!groupId || !classId || !jobId) {
       setLoading(false);
@@ -107,23 +118,51 @@ export const useScreeningResults = (
     if (result.candidates) setCandidates(result.candidates);
     setError(result.error);
     setLoading(false);
-  }, [groupId, classId, jobId]);
+  }, [enabled, groupId, classId, jobId]);
 
   useEffect(() => {
     setLoading(true);
     refetch();
   }, [refetch]);
 
+  const retry = useCallback(async () => {
+    setRetrying(true);
+    await Promise.all([refetch(), new Promise((resolve) => setTimeout(resolve, RETRY_MIN_MS))]);
+    setRetrying(false);
+  }, [refetch]);
+
   // Keep checking while a resume is still screening, and while there are no
-  // rows yet: they appear once the professor sets the posting's keywords.
+  // rows yet: they appear once the professor sets the posting's keywords. The
+  // screen opens in its own tab, so it pauses while hidden and checks at once
+  // when the student comes back to it.
   const keepChecking =
     candidates !== null &&
     (candidates.length === 0 || candidates.some((candidate) => candidate.status === 'pending'));
   useEffect(() => {
     if (!keepChecking) return;
-    const timer = setInterval(refetch, SCREENING_POLL_MS);
-    return () => clearInterval(timer);
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const start = () => {
+      timer ??= setInterval(refetch, SCREENING_POLL_MS);
+    };
+    const stop = () => {
+      clearInterval(timer);
+      timer = undefined;
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stop();
+      } else {
+        refetch();
+        start();
+      }
+    };
+    if (!document.hidden) start();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [keepChecking, refetch]);
 
-  return { candidates, loading, error, refetch };
+  return { candidates, loading, error, retry, retrying };
 };
