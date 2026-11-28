@@ -20,14 +20,19 @@ export default function FaqItem({ question, answer }: FaqItemProps) {
   const answerId = useId();
 
   return (
-    <div className="w-full rounded-lg border border-black bg-white px-2.5 py-8 drop-shadow-[0_4px_2px_rgba(0,0,0,0.25)]">
+    // The card's padding lives on the button, not here, so the whole card is
+    // clickable while collapsed. The answer stays outside it so its text can
+    // still be selected.
+    <div className="w-full overflow-hidden rounded-lg border border-black bg-white drop-shadow-[0_4px_2px_rgba(0,0,0,0.25)]">
       <h3>
         <button
           type="button"
           aria-expanded={isOpen}
           aria-controls={answerId}
           onClick={() => setIsOpen((open) => !open)}
-          className="flex w-full items-center justify-between gap-4 text-left text-base leading-[normal] font-medium text-red-600"
+          className={`flex w-full items-center justify-between gap-4 rounded-lg px-2.5 pt-8 text-left text-base leading-[normal] font-medium text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-600 ${
+            isOpen ? 'pb-4' : 'pb-8'
+          }`}
         >
           {question}
           <Image
@@ -42,7 +47,7 @@ export default function FaqItem({ question, answer }: FaqItemProps) {
       <p
         id={answerId}
         hidden={!isOpen}
-        className="mt-4 text-base leading-[normal] font-medium text-gray-700"
+        className="px-2.5 pb-8 text-base leading-[normal] font-medium text-gray-700"
       >
         {answer}
       </p>
