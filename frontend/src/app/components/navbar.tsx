@@ -68,7 +68,8 @@ const Navbar = () => {
             NUHire
           </Link>
         </div>
-        <div className="flex items-center gap-2 ml-auto">
+        {/* Tighter below sm so the screener link's tap area clears Menu at 360 px. */}
+        <div className="flex items-center gap-1.5 ml-auto sm:gap-2">
           {showScreenerLink && (
             <a
               href="/screener"
@@ -91,7 +92,7 @@ const Navbar = () => {
           )}
           {/* Help button - smaller */}
           {showHelpButton && (
-            <div className="bg-neu-red text-white px-3 py-1 rounded-md hover:bg-white border-2 border-black transition text-sm">
+            <div className="bg-neu-red text-white px-2 py-1 rounded-md hover:bg-white border-2 border-black transition text-sm sm:px-3">
               <button onClick={handleShowInstructions} className="w-full">
                 Instructions
               </button>

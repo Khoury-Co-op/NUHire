@@ -80,17 +80,19 @@ const NotesPage = () => {
   };
 
   return (
-    <div className="relative p-4">
+    // Below sm the navbar has no room for side padding, so the wrapper keeps
+    // only its height and the panel spans the screen instead of hanging off it.
+    <div className="relative py-4 sm:px-4">
       {/* Toggle Notes Button */}
       <button
-        className="bg-neu-red text-white px-4 py-2 rounded-md hover:bg-white border-4 border-black transition"
+        className="bg-neu-red text-white px-2.5 py-2 rounded-md hover:bg-white border-4 border-black transition sm:px-4"
         onClick={() => setIsOpen(!isOpen)}
       >
         ☰ Notes
       </button>
 
       {isOpen && (
-        <div className="absolute top-14 right-4 w-80 bg-white opacity-100 shadow-lg rounded-lg p-4 border border-gray-300 z-50">
+        <div className="fixed inset-x-4 top-[60px] bg-white opacity-100 shadow-lg rounded-lg p-4 border border-gray-300 z-50 sm:absolute sm:inset-x-auto sm:top-14 sm:right-4 sm:w-80">
           {/* Note Input Section */}
           <div className="mb-4">
             <textarea
