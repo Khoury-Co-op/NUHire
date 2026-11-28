@@ -21,7 +21,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    // Smooth scrolling for the landing page's in-page links, skipped for anyone
+    // who asks for reduced motion. The data attribute tells Next.js to keep
+    // page-to-page navigation instant instead of scrolling from the old spot.
+    <html lang="en" data-scroll-behavior="smooth" className="motion-safe:scroll-smooth">
       <body className={`${lato.variable} font-sans antialiased`}>
         <AuthProvider>
           <SocketProvider>{children}</SocketProvider>
