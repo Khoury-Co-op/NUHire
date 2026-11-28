@@ -85,7 +85,7 @@ const NotesPage = () => {
     <div className="relative py-4 sm:px-4">
       {/* Toggle Notes Button */}
       <button
-        className="bg-neu-red text-white px-2.5 py-2 rounded-md hover:bg-white border-4 border-black transition sm:px-4"
+        className="bg-neu-red text-white px-2.5 py-2 rounded-md hover:bg-white hover:text-neu-red border-4 border-black transition sm:px-4"
         onClick={() => setIsOpen(!isOpen)}
       >
         ☰ Notes
