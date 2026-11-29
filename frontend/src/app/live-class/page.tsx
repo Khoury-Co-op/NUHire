@@ -9,7 +9,10 @@ import { useAuth } from '../components/AuthContext';
 import { useSocket } from '../components/socketContext';
 import { STEP_LABEL, STEP_ORDER } from '../components/useProgress';
 import { useModeratorClassList } from '../components/useModeratorClassList';
+import Tabs from '../components/tabs';
 import type { LiveStudent, Step } from '../../types';
+import { StudentsTab } from './StudentsTab';
+import { studentName } from './liveStudent';
 
 // The gates saved server-side. Offer confirmations live only in the browser.
 const GATE_FIELD: Partial<Record<Step, 'review_completed_at' | 'confirmed_at'>> = {
@@ -121,9 +124,6 @@ const LiveClass = () => {
     };
   }, [socket, user?.email, selectedClass]);
 
-  const studentName = (student: LiveStudent) =>
-    [student.f_name, student.l_name].filter(Boolean).join(' ') || student.email;
-
   const nextStep = (groupId: number) =>
     STEP_ORDER[STEP_ORDER.indexOf(groupSteps[groupId]) + 1] as Step | undefined;
 
@@ -137,6 +137,16 @@ const LiveClass = () => {
             student[gateField] === null
         )
       : [];
+  };
+
+  // Show the new group straight away, then reload so the step and gates follow.
+  const handleMoved = (studentId: number, groupId: number) => {
+    setStudents((current) =>
+      current.map((student) =>
+        student.id === studentId ? { ...student, group_id: groupId } : student
+      )
+    );
+    setRefreshKey((key) => key + 1);
   };
 
   const handleUnstick = async () => {
@@ -220,64 +230,73 @@ const LiveClass = () => {
           </p>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {groupIds.map((groupId) => {
-            const members = students.filter((student) => student.group_id === groupId);
-            const present = members.filter((member) => member.present_at !== null);
-            const waiting = waitingOn(groupId);
-            const next = nextStep(groupId);
-            const step = groupSteps[groupId];
-            const canUnstick = members[0].started === 1 && !!next && UNSTICK_STEPS.includes(step);
-            // Only flag a group that is partly done; at the start of a step everyone is waiting.
-            const stuck = waiting.length > 0 && waiting.length < present.length;
+        {selectedClass && (
+          <Tabs>
+            <div title="Overview" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {groupIds.map((groupId) => {
+                const members = students.filter((student) => student.group_id === groupId);
+                const present = members.filter((member) => member.present_at !== null);
+                const waiting = waitingOn(groupId);
+                const next = nextStep(groupId);
+                const step = groupSteps[groupId];
+                const canUnstick =
+                  members[0].started === 1 && !!next && UNSTICK_STEPS.includes(step);
+                // Only flag a group that is partly done; at the start of a step everyone is waiting.
+                const stuck = waiting.length > 0 && waiting.length < present.length;
 
-            return (
-              <div
-                key={groupId}
-                className={`bg-white rounded-lg shadow-sm p-6 flex flex-col ${stuck ? 'border-4 border-yellow-500' : 'border border-gray-200'}`}
-              >
-                <h3 className="text-lg font-semibold text-gray-900">Group {groupId}</h3>
-                <p className="text-sm text-gray-600 mb-4">
-                  {STEP_LABEL[groupSteps[groupId] ?? 'none']}
-                </p>
+                return (
+                  <div
+                    key={groupId}
+                    className={`bg-white rounded-lg shadow-sm p-6 flex flex-col ${stuck ? 'border-4 border-yellow-500' : 'border border-gray-200'}`}
+                  >
+                    <h3 className="text-lg font-semibold text-gray-900">Group {groupId}</h3>
+                    <p className="text-sm text-gray-600 mb-4">
+                      {STEP_LABEL[groupSteps[groupId] ?? 'none']}
+                    </p>
 
-                {stuck && (
-                  <p className="text-sm text-yellow-800 mb-4">
-                    {present.length - waiting.length} of {present.length} done. Waiting on:{' '}
-                    {waiting.map(studentName).join(', ')}
-                  </p>
-                )}
+                    {stuck && (
+                      <p className="text-sm text-yellow-800 mb-4">
+                        {present.length - waiting.length} of {present.length} done. Waiting on:{' '}
+                        {waiting.map(studentName).join(', ')}
+                      </p>
+                    )}
 
-                <ul className="flex-1 mb-4">
-                  {members.map((member) => (
-                    <li key={member.id} className="flex items-center gap-2 py-1 text-sm">
-                      <span
-                        className={`w-2.5 h-2.5 rounded-full ${member.online ? 'bg-green-500' : 'bg-gray-300'}`}
-                        title={member.online ? 'Online' : 'Offline'}
-                      />
-                      <span>{studentName(member)}</span>
-                      <span className="ml-auto text-gray-500">
-                        {member.present_at === null
-                          ? 'Not signed in'
-                          : STEP_LABEL[member.step ?? 'none']}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                    <ul className="flex-1 mb-4">
+                      {members.map((member) => (
+                        <li key={member.id} className="flex items-center gap-2 py-1 text-sm">
+                          <span
+                            className={`w-2.5 h-2.5 rounded-full ${member.online ? 'bg-green-500' : 'bg-gray-300'}`}
+                            title={member.online ? 'Online' : 'Offline'}
+                          />
+                          <span>{studentName(member)}</span>
+                          <span className="ml-auto text-gray-500">
+                            {member.present_at === null
+                              ? 'Not signed in'
+                              : STEP_LABEL[member.step ?? 'none']}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
 
-                <button
-                  onClick={() =>
-                    next && setUnstick({ classId: selectedClass, groupId, from: step, to: next })
-                  }
-                  disabled={!canUnstick}
-                  className="px-4 py-2 rounded-lg font-medium transition-colors bg-red-600 text-white hover:bg-white hover:text-red-600 border-2 border-red-600 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {next ? `Unstick → ${STEP_LABEL[next]}` : 'At the last step'}
-                </button>
-              </div>
-            );
-          })}
-        </div>
+                    <button
+                      onClick={() =>
+                        next &&
+                        setUnstick({ classId: selectedClass, groupId, from: step, to: next })
+                      }
+                      disabled={!canUnstick}
+                      className="px-4 py-2 rounded-lg font-medium transition-colors bg-red-600 text-white hover:bg-white hover:text-red-600 border-2 border-red-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {next ? `Unstick → ${STEP_LABEL[next]}` : 'At the last step'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <div title="Students">
+              <StudentsTab classId={selectedClass} students={students} onMoved={handleMoved} />
+            </div>
+          </Tabs>
+        )}
       </div>
 
       {unstick && (

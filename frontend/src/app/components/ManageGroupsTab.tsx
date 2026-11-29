@@ -16,6 +16,7 @@ import { useClassGroups } from './manageGroups/useClassGroups';
 import { useOffers } from './manageGroups/useOffers';
 import { useAuth } from './AuthContext';
 import type { JobOption, Student } from '../../types';
+import { reassignStudent as reassignStudentRequest } from '../../lib/reassignStudent';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
@@ -363,37 +364,15 @@ export function ManageGroupsTab() {
   };
 
   const reassignStudent = async (studEmail: string, newGroup: number) => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/groups/reassign-student`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({
-          email: studEmail,
-          new_group_id: newGroup,
-          class_id: selectedClass,
-        }),
-      });
-
-      if (response.ok) {
-        await refreshGroupsAndStudents();
-
-        setReassignModalOpen(false);
-        setSelectedStudent(null);
-        setPopup({ headline: 'Success', message: 'Student reassigned successfully!' });
-      } else {
-        const errorData = await response.json();
-        setPopup({
-          headline: 'Error',
-          message: `Failed to reassign student: ${errorData.error || 'Unknown error'}`,
-        });
-      }
-    } catch (error) {
-      console.error('Error reassigning student:', error);
-      setPopup({ headline: 'Error', message: 'Failed to reassign student. Please try again.' });
+    const error = await reassignStudentRequest(studEmail, newGroup, selectedClass);
+    if (error) {
+      setPopup({ headline: 'Error', message: `Failed to reassign student: ${error}` });
+      return;
     }
+    await refreshGroupsAndStudents();
+    setReassignModalOpen(false);
+    setSelectedStudent(null);
+    setPopup({ headline: 'Success', message: 'Student reassigned successfully!' });
   };
 
   const addStudentToGroup = async () => {
