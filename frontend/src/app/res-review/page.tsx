@@ -3,7 +3,6 @@ export const dynamic = 'force-dynamic';
 import { API_BASE_URL } from '../../lib/api';
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { useProgress } from '../components/useProgress';
-import Navbar from '../components/navbar';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
 import { Document, Page, pdfjs } from 'react-pdf';
@@ -859,8 +858,7 @@ export default function ResumesPage() {
   }
 
   return (
-    <div className="h-screen flex flex-col">
-      <Navbar />
+    <div className="h-full flex flex-col">
       <div className="flex-1 flex flex-col overflow-hidden">
         <div className="flex justify-center items-center text-neu-red text-2xl font-bold py-2">
           <h1>Resume Review Part 1</h1>

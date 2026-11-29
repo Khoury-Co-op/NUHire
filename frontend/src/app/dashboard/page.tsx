@@ -8,7 +8,7 @@ import Footer from '../components/footer';
 import { usePathname } from 'next/navigation';
 import Popup from '../components/popup';
 import Slideshow from '../components/slideshow';
-import { useProgressManager } from '../components/progress';
+import { fetchProgress, useProgressManager } from '../components/progress';
 import { STEP_LABEL } from '../components/useProgress';
 import { useAuth } from '../components/AuthContext';
 import { useSocket } from '../components/socketContext';
@@ -17,7 +17,7 @@ import { useCatchUp } from '../components/useCatchUp';
 import { useJobDescription } from '../components/useJobDescription';
 
 const Dashboard = () => {
-  const { updateProgress, fetchProgress } = useProgressManager();
+  const { updateProgress } = useProgressManager();
   const socket = useSocket();
   const pathname = usePathname();
 
