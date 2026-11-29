@@ -22,6 +22,7 @@ import {
 } from '../../lib/ratings';
 import type { Candidate, InterviewRating, OfferCandidate, ResumePdf } from '../../types';
 import { API_BASE_URL } from '../../lib/api';
+import { useShowInstructionsListener } from '../components/useShowInstructionsListener';
 
 type VoteData = Record<Rating, number>;
 
@@ -385,17 +386,7 @@ export default function MakeOffer() {
     fetchCandidates();
   }, [interviews]);
 
-  useEffect(() => {
-    const handleShowInstructions = () => {
-      setShowInstructions(true);
-    };
-
-    window.addEventListener('showInstructions', handleShowInstructions);
-
-    return () => {
-      window.removeEventListener('showInstructions', handleShowInstructions);
-    };
-  }, []);
+  useShowInstructionsListener(setShowInstructions);
 
   useEffect(() => {
     if (!candidates.length) return;

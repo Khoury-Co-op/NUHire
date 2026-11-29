@@ -19,6 +19,7 @@ import Facts from '../components/facts';
 import { useAuth } from '../components/AuthContext';
 import { useJobDescription } from '../components/useJobDescription';
 import { PageLoader, Spinner } from '../components/spinner';
+import { useShowInstructionsListener } from '../components/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -286,17 +287,7 @@ export default function ResumesPage() {
     localStorage.setItem(storageKeys(storageUserId).noResponse, String(noResponse));
   }, [storageUserId, noResponse]);
 
-  useEffect(() => {
-    const handleShowInstructions = () => {
-      setShowInstructions(true);
-    };
-
-    window.addEventListener('showInstructions', handleShowInstructions);
-
-    return () => {
-      window.removeEventListener('showInstructions', handleShowInstructions);
-    };
-  }, []);
+  useShowInstructionsListener(setShowInstructions);
 
   useEffect(() => {
     if (!socket || !user || !user.email) return;

@@ -22,6 +22,7 @@ import { API_BASE_URL } from '../../lib/api';
 import { pdfSource } from '../../lib/pdfSource';
 import { PageLoader, Spinner } from '../components/spinner';
 import { CURVEBALL_COLUMN, NO_SHOW_SCORE, RATING_COLUMN, RATING_LABEL } from '../../lib/ratings';
+import { useShowInstructionsListener } from '../components/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -162,17 +163,7 @@ export default function Interview() {
     }
   }, [finished, clearSavedProgress]);
 
-  useEffect(() => {
-    const handleShowInstructions = () => {
-      setShowInstructions(true);
-    };
-
-    window.addEventListener('showInstructions', handleShowInstructions);
-
-    return () => {
-      window.removeEventListener('showInstructions', handleShowInstructions);
-    };
-  }, []);
+  useShowInstructionsListener(setShowInstructions);
 
   // Reset video loaded state when video changes
   useEffect(() => {

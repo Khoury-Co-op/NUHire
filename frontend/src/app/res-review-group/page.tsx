@@ -18,6 +18,7 @@ import { Document, Page, pdfjs } from 'react-pdf';
 import { pdfSource } from '../../lib/pdfSource';
 import { PageLoader } from '../components/spinner';
 import type { DbBool, Resume } from '../../types';
+import { useShowInstructionsListener } from '../components/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -398,17 +399,7 @@ export default function ResReviewGroup() {
     }
   }, [socket, user?.email, pathname]);
 
-  useEffect(() => {
-    const handleShowInstructions = () => {
-      setShowInstructions(true);
-    };
-
-    window.addEventListener('showInstructions', handleShowInstructions);
-
-    return () => {
-      window.removeEventListener('showInstructions', handleShowInstructions);
-    };
-  }, []);
+  useShowInstructionsListener(setShowInstructions);
 
   const handleCheckboxChange = (resume_number: number) => {
     const currentChecked = checkedState[resume_number] || false;

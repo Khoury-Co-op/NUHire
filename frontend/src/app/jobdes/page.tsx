@@ -17,6 +17,7 @@ import Instructions from '../components/instructions';
 import { useProgressManager } from '../components/progress';
 import { useJobDescription } from '../components/useJobDescription';
 import { PageLoader } from '../components/spinner';
+import { useShowInstructionsListener } from '../components/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -60,17 +61,7 @@ export default function JobDescriptionPage() {
     'Note any soft skills that are emphasized in the job description.',
   ];
 
-  useEffect(() => {
-    const handleShowInstructions = () => {
-      setShowInstructions(true);
-    };
-
-    window.addEventListener('showInstructions', handleShowInstructions);
-
-    return () => {
-      window.removeEventListener('showInstructions', handleShowInstructions);
-    };
-  }, []);
+  useShowInstructionsListener(setShowInstructions);
 
   useEffect(() => {
     if (user) updateProgress(user, 'job_description');
