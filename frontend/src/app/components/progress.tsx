@@ -1,5 +1,6 @@
 'use client';
 
+import { useCallback } from 'react';
 import { API_BASE_URL } from '../../lib/api';
 
 interface User {
@@ -14,7 +15,7 @@ interface ProgressOperations {
 }
 
 export const useProgressManager = (): ProgressOperations => {
-  const fetchProgress = async (user: User): Promise<string> => {
+  const fetchProgress = useCallback(async (user: User): Promise<string> => {
     if (!user?.email) {
       return 'none';
     }
@@ -32,9 +33,9 @@ export const useProgressManager = (): ProgressOperations => {
     } catch (error) {
       return 'none';
     }
-  };
+  }, []);
 
-  const updateProgress = async (user: User, step: string): Promise<void> => {
+  const updateProgress = useCallback(async (user: User, step: string): Promise<void> => {
     if (!user?.email) {
       return;
     }
@@ -59,7 +60,7 @@ export const useProgressManager = (): ProgressOperations => {
       const errorText = await response.text();
       throw new Error(`Failed to update progress: ${errorText}`);
     }
-  };
+  }, []);
 
   return {
     fetchProgress,
