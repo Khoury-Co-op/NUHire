@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useSocket } from '../components/socketContext';
 import Navbar from '../components/navbar';
 import { usePathname } from 'next/navigation';
-import { useProgress } from '../components/useProgress';
+import { useProgress } from '../../hooks/useProgress';
 import Footer from '../components/footer';
 import Popup from '../components/popup';
 import axios from 'axios';
@@ -22,6 +22,7 @@ import {
 } from '../../lib/ratings';
 import type { Candidate, InterviewRating, Offer, OfferCandidate, ResumePdf } from '../../types';
 import { API_BASE_URL } from '../../lib/api';
+import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
 
 // Each rating summed over the group's interviews of one candidate.
 type RatingTotals = Record<Rating, number>;
@@ -378,17 +379,7 @@ export default function MakeOffer() {
     fetchCandidates();
   }, [interviews]);
 
-  useEffect(() => {
-    const handleShowInstructions = () => {
-      setShowInstructions(true);
-    };
-
-    window.addEventListener('showInstructions', handleShowInstructions);
-
-    return () => {
-      window.removeEventListener('showInstructions', handleShowInstructions);
-    };
-  }, []);
+  useShowInstructionsListener(setShowInstructions);
 
   useEffect(() => {
     if (!candidates.length) return;

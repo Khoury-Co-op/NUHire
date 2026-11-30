@@ -62,7 +62,7 @@ export function decideStep(
 }
 
 // Where each step is rendered. This duplicates STEP_TO_ROUTE in
-// frontend/src/app/components/useProgress.tsx because the two live in different
+// frontend/src/hooks/useProgress.tsx because the two live in different
 // processes; they have to be changed together. It exists here only because
 // moveGroup carries a route path, which is what every page's handler compares
 // against — sending a step name instead would be silently ignored by all of
