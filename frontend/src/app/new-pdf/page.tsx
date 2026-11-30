@@ -269,12 +269,18 @@ const Upload = () => {
 
       const { filePath } = await response.json();
 
-      await fetch(`${API_BASE_URL}/jobs`, {
+      const dbResponse = await fetch(`${API_BASE_URL}/jobs`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: jobTitle, filePath, class_id: selectedClass }),
         credentials: 'include',
       });
+
+      if (!dbResponse.ok) {
+        const { error }: { error?: string } = await dbResponse.json().catch(() => ({}));
+        setPopup({ headline: 'Error', message: error || 'Failed to upload job description' });
+        return;
+      }
 
       fetchJobs();
       setJobTitle('');

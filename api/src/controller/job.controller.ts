@@ -164,6 +164,12 @@ export class JobController {
       const sql =
         'INSERT INTO job_descriptions (title, file_path, class_id, extracted_text) VALUES (?, ?, ?, ?)';
       this.db.query(sql, [title, filePath, class_id, text], (err) => {
+        if (err?.code === 'ER_DUP_ENTRY') {
+          res.status(409).json({
+            error: `This class already has a job titled "${title}". Please choose a different title.`,
+          });
+          return;
+        }
         if (err) {
           console.error('Error inserting into DB:', err);
           res.status(500).json({ error: 'Database error' });
