@@ -54,6 +54,17 @@ start.** Those break in ways you won't see until a full class is on it.
 - **Status:** building
 - **Branch:** `patels15/dev-api-start-after-compile`
 
+### Keep the keyboard inside the reset confirmation
+
+- **Who:** Shlok Patel
+- **What:** Make the ERASE confirmation hold keyboard focus, so Tab cannot reach the job picker behind it and Escape still cancels after a click on the backdrop. Also make Cancel look disabled while an erase runs, and log a failed preview.
+- **Why it matters:** One Tab from Cancel left the dialog. From there a professor could change the selected job underneath it, which changes what the erase assigns.
+- **Files:** `frontend/src/app/components/manageGroups/ResetWorkConfirmModal.tsx`
+- **Touches auth / sockets / schema / deploy?** No
+- **Size:** hours
+- **Status:** building
+- **Branch:** `patels15/reset-confirm-modal-fixes`
+
 ## Done
 
 _Move entries here when they merge or get dropped._
