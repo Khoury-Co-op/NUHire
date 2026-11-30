@@ -110,7 +110,7 @@ const Dashboard = () => {
     };
 
     loadDashboardData();
-  }, [user]); // ✅ Only depends on user
+  }, [fetchProgress, user]);
 
   useEffect(() => {
     if (!socket || !user) return;
@@ -133,7 +133,7 @@ const Dashboard = () => {
     return () => {
       socket.off('connect', handleReconnect);
     };
-  }, [socket, user]);
+  }, [fetchProgress, refetchJob, socket, user]);
 
   const hasUpdatedPageRef = useRef(false);
 
@@ -202,7 +202,7 @@ const Dashboard = () => {
       socket.off('jobUpdated', handleJobUpdated);
       socket.off('receivePopup', handleReceivePopup);
     };
-  }, [socket, user?.email, user?.group_id, user?.class, updateProgress]);
+  }, [socket, user, updateProgress, refreshDashboardUI]);
 
   const isStepUnlocked = (stepKey: string) => {
     // If no job description assigned, block all steps except job_description
