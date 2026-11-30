@@ -6,14 +6,10 @@ import { useSocket } from '../components/socketContext';
 import { useAuth } from '../components/AuthContext';
 import { PageLoader } from '../components/spinner';
 import { API_BASE_URL } from '../../lib/api';
+import type { Note } from '../../types';
 
 const NotesPage: React.FC = () => {
   const socket = useSocket();
-
-  interface Note {
-    id: number;
-    content: string;
-  }
 
   const [notes, setNotes] = useState<Note[]>([]);
   const [newNote, setNewNote] = useState('');

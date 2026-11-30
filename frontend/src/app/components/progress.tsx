@@ -1,12 +1,9 @@
 'use client';
 
 import { API_BASE_URL } from '../../lib/api';
+import type { User as FullUser } from '../../types';
 
-interface User {
-  email: string;
-  class: number;
-  group_id: number;
-}
+type User = Pick<FullUser, 'email' | 'class' | 'group_id'>;
 
 interface ProgressOperations {
   fetchProgress: (user: User) => Promise<string>;
