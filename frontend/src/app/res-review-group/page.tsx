@@ -5,20 +5,20 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Instructions from '../components/instructions';
 import Navbar from '../components/navbar';
 import { usePathname, useRouter } from 'next/navigation';
-import { useProgress } from '../components/useProgress';
+import { useProgress } from '../../hooks/useProgress';
 import Footer from '../components/footer';
 import Popup from '../components/popup';
 import { useProgressManager } from '../components/progress';
 import { useSocket } from '../components/socketContext';
 import { useAuth } from '../components/AuthContext';
-import { useJobDescription } from '../components/useJobDescription';
+import { useJobDescription } from '../../hooks/useJobDescription';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
 import { Document, Page, pdfjs } from 'react-pdf';
 import { pdfSource } from '../../lib/pdfSource';
 import { PageLoader } from '../components/spinner';
 import type { DbBool, Resume } from '../../types';
-import { useShowInstructionsListener } from '../components/useShowInstructionsListener';
+import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',

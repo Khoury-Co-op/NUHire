@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useSocket } from '../components/socketContext';
 import Navbar from '../components/navbar';
 import { usePathname } from 'next/navigation';
-import { useProgress } from '../components/useProgress';
+import { useProgress } from '../../hooks/useProgress';
 import Footer from '../components/footer';
 import Popup from '../components/popup';
 import axios from 'axios';
@@ -22,7 +22,7 @@ import {
 } from '../../lib/ratings';
 import type { Candidate, InterviewRating, OfferCandidate, ResumePdf } from '../../types';
 import { API_BASE_URL } from '../../lib/api';
-import { useShowInstructionsListener } from '../components/useShowInstructionsListener';
+import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
 
 type VoteData = Record<Rating, number>;
 

@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 import React, { useEffect, useState, useRef } from 'react';
 import Navbar from '../components/navbar';
 import Instructions from '../components/instructions';
-import { useProgress } from '../components/useProgress';
+import { useProgress } from '../../hooks/useProgress';
 import Footer from '../components/footer';
 import { usePathname } from 'next/navigation';
 import { useSocket } from '../components/socketContext';
@@ -11,9 +11,9 @@ import RatingSlider from '../components/ratingSlider';
 import Popup from '../components/popup';
 import axios from 'axios';
 import { useAuth } from '../components/AuthContext';
-import { useJobDescription } from '../components/useJobDescription';
+import { useJobDescription } from '../../hooks/useJobDescription';
 import { useProgressManager } from '../components/progress';
-import { useInterviewProgress } from '../components/useInterviewProgress';
+import { useInterviewProgress } from '../../hooks/useInterviewProgress';
 import Facts from '../components/facts';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
@@ -22,7 +22,7 @@ import { API_BASE_URL } from '../../lib/api';
 import { pdfSource } from '../../lib/pdfSource';
 import { PageLoader, Spinner } from '../components/spinner';
 import { CURVEBALL_COLUMN, NO_SHOW_SCORE, RATING_COLUMN, RATING_LABEL } from '../../lib/ratings';
-import { useShowInstructionsListener } from '../components/useShowInstructionsListener';
+import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',

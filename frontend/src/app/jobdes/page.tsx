@@ -15,9 +15,9 @@ import { useSocket } from '../components/socketContext';
 import { useAuth } from '../components/AuthContext';
 import Instructions from '../components/instructions';
 import { useProgressManager } from '../components/progress';
-import { useJobDescription } from '../components/useJobDescription';
+import { useJobDescription } from '../../hooks/useJobDescription';
 import { PageLoader } from '../components/spinner';
-import { useShowInstructionsListener } from '../components/useShowInstructionsListener';
+import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',

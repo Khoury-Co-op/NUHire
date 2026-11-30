@@ -502,7 +502,7 @@ person**. Join on `resume_id`.
 
 **Three names for the same thing.** `Users.current_page`, `Progress.step`, and
 the route paths are three vocabularies for the same six steps and they do not
-map to each other. `frontend/src/app/components/useProgress.tsx` has the one
+map to each other. `frontend/src/hooks/useProgress.tsx` has the one
 `STEP_TO_ROUTE` table that translates. The API has its own copy in
 `config/steps.ts` because force-advance sends a route over the wire —
 **change both together.** Do not add a fourth.

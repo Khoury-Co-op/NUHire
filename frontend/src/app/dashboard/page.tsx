@@ -9,12 +9,12 @@ import { usePathname } from 'next/navigation';
 import Popup from '../components/popup';
 import Slideshow from '../components/slideshow';
 import { useProgressManager } from '../components/progress';
-import { STEP_LABEL } from '../components/useProgress';
+import { STEP_LABEL } from '../../hooks/useProgress';
 import { useAuth } from '../components/AuthContext';
 import { useSocket } from '../components/socketContext';
 import { PageLoader } from '../components/spinner';
-import { useCatchUp } from '../components/useCatchUp';
-import { useJobDescription } from '../components/useJobDescription';
+import { useCatchUp } from '../../hooks/useCatchUp';
+import { useJobDescription } from '../../hooks/useJobDescription';
 
 const Dashboard = () => {
   const { updateProgress, fetchProgress } = useProgressManager();
