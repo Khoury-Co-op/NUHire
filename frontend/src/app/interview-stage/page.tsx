@@ -22,6 +22,7 @@ import { API_BASE_URL } from '../../lib/api';
 import { pdfSource } from '../../lib/pdfSource';
 import { PageLoader, Spinner } from '../components/spinner';
 import { CURVEBALL_COLUMN, NO_SHOW_SCORE, RATING_COLUMN, RATING_LABEL } from '../../lib/ratings';
+import type { Resume } from '../../types';
 import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
@@ -39,10 +40,7 @@ interface CandidateInterview {
   file_path?: string;
 }
 
-interface Resume {
-  resume_number: number;
-  checked: number;
-}
+type ResumeChoice = Pick<Resume, 'resume_number' | 'checked'>;
 
 type ViewMode = 'video' | 'resume' | 'jobDescription';
 
@@ -191,11 +189,11 @@ export default function Interview() {
           { withCredentials: true, timeout: 8000 }
         );
 
-        const allResumes: Resume[] = resumeResponse.data;
+        const allResumes: ResumeChoice[] = resumeResponse.data;
 
         const checkedResumes = allResumes
-          .filter((resume: Resume) => resume.checked === 1)
-          .reduce<Resume[]>((unique, resume) => {
+          .filter((resume: ResumeChoice) => resume.checked === 1)
+          .reduce<ResumeChoice[]>((unique, resume) => {
             if (!unique.some((r) => r.resume_number === resume.resume_number)) {
               unique.push(resume);
             }

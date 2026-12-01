@@ -20,13 +20,14 @@ import {
   RATINGS,
   Rating,
 } from '../../lib/ratings';
-import type { Candidate, InterviewRating, OfferCandidate, ResumePdf } from '../../types';
+import type { Candidate, InterviewRating, Offer, OfferCandidate, ResumePdf } from '../../types';
 import { API_BASE_URL } from '../../lib/api';
 import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
 
-type VoteData = Record<Rating, number>;
+// Each rating summed over the group's interviews of one candidate.
+type RatingTotals = Record<Rating, number>;
 
-const NO_VOTES: VoteData = {
+const NO_VOTES: RatingTotals = {
   overall: 0,
   professionalPresence: 0,
   qualityOfAnswer: 0,
@@ -35,21 +36,13 @@ const NO_VOTES: VoteData = {
 
 type InterviewPopup = Pick<InterviewRating, 'question1' | 'question2' | 'question3' | 'question4'>;
 
-interface Offer {
-  id: number;
-  class_id: number;
-  group_id: number;
-  candidate_id: number;
-  status: 'pending' | 'accepted' | 'rejected';
-}
-
 export default function MakeOffer() {
   useProgress();
   const socket = useSocket();
   const { user, loading } = useAuth();
   const { updateProgress } = useProgressManager();
   const [checkedState, setCheckedState] = useState<{ [key: number]: boolean }>({});
-  const [voteCounts, setVoteCounts] = useState<{ [key: number]: VoteData }>({});
+  const [voteCounts, setVoteCounts] = useState<{ [key: number]: RatingTotals }>({});
   const [isConnected, setIsConnected] = useState(false);
   const [popup, setPopup] = useState<{
     headline: string;
@@ -435,7 +428,7 @@ export default function MakeOffer() {
     if (!user || !interviews.length) return;
 
     const grouped = groupInterviewsByCandidate(interviews);
-    const voteData: { [key: number]: VoteData } = {};
+    const voteData: { [key: number]: RatingTotals } = {};
     const checkboxData: { [key: number]: boolean } = {};
 
     for (const [candidateIdStr, candidateInterviews] of Object.entries(grouped)) {
