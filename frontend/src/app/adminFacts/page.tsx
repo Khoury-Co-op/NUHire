@@ -3,14 +3,10 @@ import React, { useEffect, useState } from 'react';
 import NavbarAdmin from '../components/navbar-admin'; // Importing the admin navbar component
 import { useSocket } from '../components/socketContext'; // Importing custom hook to use socket context
 import { API_BASE_URL } from '../../lib/api';
-
-interface ModeratorClass {
-  crn: number;
-  class_name: string;
-}
+import type { ClassInfo } from '../../types';
 
 export default function AdminFactsPage() {
-  const [classes, setClasses] = useState<ModeratorClass[]>([]);
+  const [classes, setClasses] = useState<ClassInfo[]>([]);
   const [selectedClass, setSelectedClass] = useState<string>('');
   const [facts, setFacts] = useState(['', '', '']);
   const [loading, setLoading] = useState(true);

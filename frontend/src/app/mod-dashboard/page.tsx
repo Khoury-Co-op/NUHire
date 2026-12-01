@@ -8,20 +8,10 @@ import Slideshow from '../components/slideshow';
 import Popup from '../components/popup';
 import { useRouter } from 'next/navigation';
 import { PageLoader } from '../components/spinner';
-
-interface ModeratorInfo {
-  id: number;
-  crn: number;
-  admin_email: string;
-}
-
-interface User {
-  email: string;
-  affiliation: string;
-}
+import type { ClassModerator } from '../../types';
 
 const ModDashboard = () => {
-  const [info, setInfo] = useState<ModeratorInfo[]>([]);
+  const [info, setInfo] = useState<ClassModerator[]>([]);
   const [loading, setLoading] = useState(true);
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
   const [form, setForm] = useState({ admin_email: '', crn: '' });
@@ -29,7 +19,8 @@ const ModDashboard = () => {
   const [deletingCRN, setDeletingCRN] = useState<number | null>(null);
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
   const [crnToDelete, setCrnToDelete] = useState<number | null>(null);
-  const [user, setUser] = useState<User | null>(null);
+  // Set once /auth/verify-moderator confirms the moderator login.
+  const [verified, setVerified] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -59,7 +50,7 @@ const ModDashboard = () => {
           return;
         }
 
-        setUser({ email: 'moderator', affiliation: 'admin' });
+        setVerified(true);
         setLoading(false);
       } catch (error) {
         console.error('Error checking authentication:', error);
@@ -75,7 +66,7 @@ const ModDashboard = () => {
   }, [router]);
 
   useEffect(() => {
-    if (!user) {
+    if (!verified) {
       return;
     }
 
@@ -106,13 +97,13 @@ const ModDashboard = () => {
     };
 
     fetchCRNs();
-  }, [submitting, deletingCRN, user, router]);
+  }, [submitting, deletingCRN, verified, router]);
 
   if (loading) {
     return <PageLoader />;
   }
 
-  if (!user) {
+  if (!verified) {
     return null;
   }
 

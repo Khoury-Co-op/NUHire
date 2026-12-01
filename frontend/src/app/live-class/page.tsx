@@ -6,7 +6,7 @@ import NavbarAdmin from '../components/navbar-admin';
 import Popup from '../components/popup';
 import { useAuth } from '../components/AuthContext';
 import { useSocket } from '../components/socketContext';
-import { STEP_LABEL, STEP_ORDER } from '../components/useProgress';
+import { STEP_LABEL, STEP_ORDER } from '../../hooks/useProgress';
 import type { ClassInfo, LiveStudent, Step } from '../../types';
 
 // The gates saved server-side. Offer confirmations live only in the browser.

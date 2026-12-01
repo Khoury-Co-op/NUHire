@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { API_BASE_URL } from '../../lib/api';
-import type { ResumeListing } from '../../types';
+import type { ResumePdfWithCandidate } from '../../types';
 
-export async function loadResumes(classId: number): Promise<ResumeListing[]> {
+export async function loadResumes(classId: number): Promise<ResumePdfWithCandidate[]> {
   const response = await fetch(`${API_BASE_URL}/resume_pdf?class_id=${classId}`, {
     credentials: 'include',
   });
@@ -14,7 +14,7 @@ export async function loadResumes(classId: number): Promise<ResumeListing[]> {
 
 // The class's resumes in upload order. `resumes` is null until they arrive.
 export const useResumes = (classId: number | undefined) => {
-  const [resumes, setResumes] = useState<ResumeListing[] | null>(null);
+  const [resumes, setResumes] = useState<ResumePdfWithCandidate[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
