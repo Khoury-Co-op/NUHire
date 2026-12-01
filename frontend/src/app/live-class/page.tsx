@@ -7,7 +7,7 @@ import Popup from '../components/popup';
 import { useAuth } from '../components/AuthContext';
 import { useSocket } from '../components/socketContext';
 import { PageLoader } from '../components/spinner';
-import { STEP_LABEL, STEP_ORDER } from '../components/useProgress';
+import { STEP_LABEL, STEP_ORDER } from '../../hooks/useProgress';
 import type { ClassInfo, LiveStudent, Step } from '../../types';
 
 // The gates saved server-side. Offer confirmations live only in the browser.
@@ -198,12 +198,10 @@ const LiveClass = () => {
   const groupIds = [...new Set(students.map((student) => student.group_id))];
 
   return (
-    <div className="flex flex-col min-h-screen bg-sand font-rubik">
+    <div className="flex flex-col min-h-screen bg-white">
       <NavbarAdmin />
       <div className="flex justify-center items-center py-6">
-        <h1 className="text-4xl font-bold text-northeasternBlack text-center drop-shadow-lg">
-          Live Class
-        </h1>
+        <h1 className="text-4xl font-bold text-black text-center drop-shadow-lg">Live Class</h1>
       </div>
 
       <div className="flex-1 p-6">
