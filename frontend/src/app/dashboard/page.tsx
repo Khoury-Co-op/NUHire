@@ -8,7 +8,7 @@ import Footer from '../components/footer';
 import { usePathname } from 'next/navigation';
 import Popup from '../components/popup';
 import Slideshow from '../components/slideshow';
-import { useProgressManager } from '../components/progress';
+import { fetchProgress, useProgressManager } from '../components/progress';
 import { STEP_LABEL } from '../../hooks/useProgress';
 import { useAuth } from '../components/AuthContext';
 import { useSocket } from '../components/socketContext';
@@ -62,7 +62,7 @@ const STEPS = [
 ];
 
 const Dashboard = () => {
-  const { updateProgress, fetchProgress } = useProgressManager();
+  const { updateProgress } = useProgressManager();
   const socket = useSocket();
   const pathname = usePathname();
 
@@ -110,7 +110,7 @@ const Dashboard = () => {
     };
 
     loadDashboardData();
-  }, [fetchProgress, user]);
+  }, [user]);
 
   useEffect(() => {
     if (!socket || !user) return;
@@ -133,7 +133,7 @@ const Dashboard = () => {
     return () => {
       socket.off('connect', handleReconnect);
     };
-  }, [fetchProgress, refetchJob, socket, user]);
+  }, [refetchJob, socket, user]);
 
   const hasUpdatedPageRef = useRef(false);
 

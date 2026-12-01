@@ -7,7 +7,6 @@ import { Document, Page, pdfjs } from 'react-pdf';
 import { pdfSource } from '../../lib/pdfSource';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
-import Navbar from '../components/navbar';
 import Popup from '../components/popup';
 import Footer from '../components/footer';
 import { usePathname } from 'next/navigation';
@@ -212,7 +211,7 @@ export default function JobDescriptionPage() {
   if (!user) return <div>Error: User not found.</div>;
 
   return (
-    <div className="h-screen flex flex-col bg-white overflow-hidden">
+    <div className="h-full flex flex-col bg-white overflow-hidden">
       {showInstructions && (
         <Instructions
           instructions={jobDesInstructions}
@@ -221,7 +220,6 @@ export default function JobDescriptionPage() {
           progress={0}
         />
       )}
-      <Navbar />
 
       {/* Main content area with fixed height */}
       <div className="flex-1 flex flex-col px-4 py-8 overflow-hidden">

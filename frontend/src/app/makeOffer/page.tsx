@@ -2,7 +2,6 @@
 export const dynamic = 'force-dynamic';
 import { useState, useEffect } from 'react';
 import { useSocket } from '../components/socketContext';
-import Navbar from '../components/navbar';
 import { usePathname } from 'next/navigation';
 import { useProgress } from '../../hooks/useProgress';
 import Footer from '../components/footer';
@@ -806,8 +805,7 @@ export default function MakeOffer() {
 
   if (videosLoading) {
     return (
-      <div className="min-h-screen bg-white">
-        <Navbar />
+      <div className="min-h-full bg-white">
         <div className="flex-1 flex flex-col px-4 py-8">
           <div className="w-full p-6">
             <h1 className="text-3xl font-bold text-center text-black mb-6">
@@ -830,7 +828,7 @@ export default function MakeOffer() {
   if (!user || user.affiliation !== 'student') return null;
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-full bg-white">
       {showInstructions && (
         <Instructions
           instructions={offerInstructions}
@@ -840,7 +838,6 @@ export default function MakeOffer() {
         />
       )}
 
-      <Navbar />
       <div className="flex-1 flex flex-col px-4 py-8">
         <div className="w-full p-6">
           <h1 className="text-3xl font-bold text-center text-black mb-6">

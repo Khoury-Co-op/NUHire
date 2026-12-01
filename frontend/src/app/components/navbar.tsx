@@ -1,25 +1,12 @@
 'use client';
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { useRouter, usePathname } from 'next/navigation';
-import { useNotebook } from './NotebookContext';
+import { useRouter } from 'next/navigation';
 
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
-  const pathname = usePathname();
   const router = useRouter();
-  const { ready: notebookReady, open: notebookOpen, setOpen: setNotebookOpen } = useNotebook();
-
-  const progressStepPages = [
-    '/jobdes',
-    '/res-review',
-    '/res-review-group',
-    '/interview-stage',
-    '/makeOffer',
-  ];
-
-  const onStepPage = progressStepPages.includes(pathname);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -38,10 +25,6 @@ const Navbar = () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, [isOpen]);
-
-  const handleShowInstructions = () => {
-    window.dispatchEvent(new CustomEvent('showInstructions'));
-  };
 
   return (
     <nav className="sticky top-0 z-50 navbar w-full relative">
@@ -64,23 +47,6 @@ const Navbar = () => {
           </Link>
         </div>
         <div className="flex items-center gap-2 ml-auto">
-          {/* Help button - smaller */}
-          {onStepPage && (
-            <div className="bg-neu-red text-white px-3 py-1 rounded-md hover:bg-white border-2 border-black transition text-sm">
-              <button onClick={handleShowInstructions} className="w-full">
-                Instructions
-              </button>
-            </div>
-          )}
-          {onStepPage && notebookReady && !notebookOpen && (
-            <button
-              type="button"
-              onClick={() => setNotebookOpen(true)}
-              className="bg-neu-red text-white px-3 py-1 rounded-md hover:bg-red-700 border-2 border-black transition text-sm"
-            >
-              Notebook
-            </button>
-          )}
           <Link
             href="/userProfile"
             className="flex items-center justify-center w-8 h-8 rounded-full bg-neu-red cursor-pointer transition duration-300 ease-in-out hover:bg-black hover:border-2 hover:border-neu-red relative"
