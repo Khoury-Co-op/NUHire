@@ -77,8 +77,8 @@ docker exec nuhire-mysql mysql -uroot -pnuhire nuhire \
 ```
 
 Students sit on /waitingGroup until the advisor starts their group from Manage
-Groups. The separate "Admin" button on the landing page is the moderator login,
-a plain env-var check: `admin` / `admin`.
+Groups. The moderator login is `/mod-signin`, which the landing page no longer
+links to, so type the URL. It is a plain env-var check: `admin` / `admin`.
 
 `seed.sql` claims `crn = 1` for the test advisor. The API seeds its own advisor
 row with `INSERT IGNORE` and `crn` is UNIQUE, so ours wins and class 1 lines up

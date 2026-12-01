@@ -1,6 +1,6 @@
 'use client';
 export const dynamic = 'force-dynamic';
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+import { API_BASE_URL } from '../../lib/api';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import Navbar from '../components/navbar';
@@ -9,118 +9,80 @@ import { usePathname } from 'next/navigation';
 import Popup from '../components/popup';
 import Slideshow from '../components/slideshow';
 import { useProgressManager } from '../components/progress';
-import { STEP_LABEL } from '../components/useProgress';
+import { STEP_LABEL } from '../../hooks/useProgress';
 import { useAuth } from '../components/AuthContext';
 import { useSocket } from '../components/socketContext';
 import { PageLoader } from '../components/spinner';
-import { useCatchUp } from '../components/useCatchUp';
+import { useCatchUp } from '../../hooks/useCatchUp';
+import { useJobDescription } from '../../hooks/useJobDescription';
+
+const STEPS = [
+  {
+    key: 'job_description',
+    label: STEP_LABEL.job_description,
+    path: '/jobdes',
+    emoji: '📝',
+    desc: 'Review your assigned job description.',
+  },
+  {
+    key: 'res_1',
+    label: STEP_LABEL.res_1,
+    path: '/res-review',
+    emoji: '📄',
+    desc: 'Individually review candidate resumes.',
+  },
+  {
+    key: 'res_2',
+    label: STEP_LABEL.res_2,
+    path: '/res-review-group',
+    emoji: '👥',
+    desc: 'Discuss resumes with your group.',
+  },
+  {
+    key: 'interview',
+    label: STEP_LABEL.interview,
+    path: '/interview-stage',
+    emoji: '🎤',
+    desc: 'Interview selected candidates.',
+  },
+  {
+    key: 'offer',
+    label: STEP_LABEL.offer,
+    path: '/makeOffer',
+    emoji: '💼',
+    desc: 'Decide which candidate to hire.',
+  },
+  {
+    key: 'employer',
+    label: STEP_LABEL.employer,
+    path: '/employerPanel',
+    emoji: '🚧',
+    desc: 'Coming Soon...',
+  },
+];
 
 const Dashboard = () => {
   const { updateProgress, fetchProgress } = useProgressManager();
   const socket = useSocket();
   const pathname = usePathname();
 
-  const steps = [
-    {
-      key: 'job_description',
-      label: STEP_LABEL.job_description,
-      path: '/jobdes',
-      emoji: '📝',
-      desc: 'Review your assigned job description.',
-    },
-    {
-      key: 'res_1',
-      label: STEP_LABEL.res_1,
-      path: '/res-review',
-      emoji: '📄',
-      desc: 'Individually review candidate resumes.',
-    },
-    {
-      key: 'res_2',
-      label: STEP_LABEL.res_2,
-      path: '/res-review-group',
-      emoji: '👥',
-      desc: 'Discuss resumes with your group.',
-    },
-    {
-      key: 'interview',
-      label: STEP_LABEL.interview,
-      path: '/interview-stage',
-      emoji: '🎤',
-      desc: 'Interview selected candidates.',
-    },
-    {
-      key: 'offer',
-      label: STEP_LABEL.offer,
-      path: '/makeOffer',
-      emoji: '💼',
-      desc: 'Decide which candidate to hire.',
-    },
-    {
-      key: 'employer',
-      label: STEP_LABEL.employer,
-      path: '/employerPanel',
-      emoji: '🚧',
-      desc: 'Coming Soon...',
-    },
-  ];
-
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
   const [progress, setProgress] = useState<string>('none');
-  const [jobDescription, setJobDescription] = useState<string | null>(null);
-  const [_jobLoading, setJobLoading] = useState(true);
-  const [flipped, setFlipped] = useState(Array(steps.length).fill(false));
+  const [flipped, setFlipped] = useState(Array(STEPS.length).fill(false));
   const { user, loading: userloading } = useAuth();
   const catchUp = useCatchUp(!!user);
-
-  const fetchJobDescription = useCallback(
-    async (userData: typeof user) => {
-      if (!userData?.group_id || !userData?.class) {
-        setJobDescription(null);
-        setJobLoading(false);
-        return;
-      }
-
-      try {
-        setJobLoading(true);
-        const response = await fetch(
-          `${API_BASE_URL}/jobs/assignment/${userData.group_id}/${userData.class}`,
-          { credentials: 'include' }
-        );
-
-        if (response.ok) {
-          const data = await response.json();
-          setJobDescription(data.job);
-        } else if (response.status === 404) {
-          setJobDescription(null);
-        } else {
-          console.error('Error fetching job description:', response.statusText);
-          setJobDescription(null);
-        }
-      } catch (error) {
-        console.error('Error fetching job description:', error);
-        setJobDescription(null);
-      } finally {
-        setJobLoading(false);
-      }
-    },
-    [user?.group_id, user?.class]
-  );
+  // The title alone decides which steps unlock; the hook also refetches it
+  // when the professor changes the job.
+  const { job, refetch: refetchJob } = useJobDescription(user, {
+    includeFile: false,
+    refetchOnJobUpdated: true,
+  });
+  const jobDescription = job?.title ?? null;
 
   const refreshDashboardUI = useCallback(async () => {
     if (!user) return;
 
     try {
-      // Inline the job description fetch
-      const jobResponse = await fetch(
-        `${API_BASE_URL}/jobs/assignment/${user.group_id}/${user.class}`,
-        { credentials: 'include' }
-      );
-      if (jobResponse.ok) {
-        const jobData = await jobResponse.json();
-        setJobDescription(jobData.job);
-      }
-
       // Inline the progress fetch
       const progressResponse = await fetch(`${API_BASE_URL}/progress/user/${user.email}`, {
         credentials: 'include',
@@ -132,24 +94,23 @@ const Dashboard = () => {
         localStorage.setItem('progress', currentProgress);
       }
 
-      setFlipped(Array(steps.length).fill(false));
+      setFlipped(Array(STEPS.length).fill(false));
     } catch (error) {
       console.error('Error refreshing dashboard UI:', error);
     }
-  }, [user?.group_id, user?.class]); // ✅ Only depends on user
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
 
     const loadDashboardData = async () => {
-      await fetchJobDescription(user);
       const currentProgress = await fetchProgress(user);
       setProgress(currentProgress);
       localStorage.setItem('progress', currentProgress);
     };
 
     loadDashboardData();
-  }, [user]); // ✅ Only depends on user
+  }, [fetchProgress, user]);
 
   useEffect(() => {
     if (!socket || !user) return;
@@ -161,7 +122,7 @@ const Dashboard = () => {
       socket.emit('joinGroup', roomId);
       // A jobUpdated sent while this socket was down went to a room it was not
       // in. Re-read the job and progress so the dashboard is not left stale.
-      await fetchJobDescription(user);
+      await refetchJob();
       const currentProgress = await fetchProgress(user);
       setProgress(currentProgress);
       localStorage.setItem('progress', currentProgress);
@@ -172,7 +133,7 @@ const Dashboard = () => {
     return () => {
       socket.off('connect', handleReconnect);
     };
-  }, [socket, user]);
+  }, [fetchProgress, refetchJob, socket, user]);
 
   const hasUpdatedPageRef = useRef(false);
 
@@ -223,11 +184,11 @@ const Dashboard = () => {
         localStorage.setItem('progress', 'job_description');
       }
 
-      // Refresh the entire dashboard (this will fetch the new job description)
+      // Refresh progress; useJobDescription refetches the new job itself.
       await refreshDashboardUI();
 
       // Reset all flipped cards
-      setFlipped(Array(steps.length).fill(false));
+      setFlipped(Array(STEPS.length).fill(false));
     };
 
     const handleReceivePopup = ({ headline, message }: { headline: string; message: string }) => {
@@ -241,7 +202,7 @@ const Dashboard = () => {
       socket.off('jobUpdated', handleJobUpdated);
       socket.off('receivePopup', handleReceivePopup);
     };
-  }, [socket, user?.email, user?.group_id, user?.class, updateProgress]);
+  }, [socket, user, updateProgress, refreshDashboardUI]);
 
   const isStepUnlocked = (stepKey: string) => {
     // If no job description assigned, block all steps except job_description
@@ -259,16 +220,16 @@ const Dashboard = () => {
       return stepKey === 'job_description' && jobDescription;
     }
 
-    const stepIndex = steps.findIndex((step) => step.key === stepKey);
-    const progressIndex = steps.findIndex((step) => step.key === progress);
+    const stepIndex = STEPS.findIndex((step) => step.key === stepKey);
+    const progressIndex = STEPS.findIndex((step) => step.key === progress);
 
     const unlocked = stepIndex <= progressIndex;
     return unlocked;
   };
 
   const handleFlip = (idx: number) => {
-    if (!isStepUnlocked(steps[idx].key)) return;
-    if (steps[idx].key === 'employer') return;
+    if (!isStepUnlocked(STEPS[idx].key)) return;
+    if (STEPS[idx].key === 'employer') return;
     setFlipped((prev) => {
       const newArr = [...prev];
       newArr[idx] = !newArr[idx];
@@ -283,20 +244,20 @@ const Dashboard = () => {
   if (!user || user.affiliation !== 'student') return null;
 
   return (
-    <div className="bg-sand font-rubik min-h-screen flex flex-col">
+    <div className="bg-white min-h-screen flex flex-col">
       <div className="fixed inset-0 z-0">
         <Slideshow />
       </div>
 
-      <div className="fixed inset-0 bg-sand/80 z-[5]" />
+      <div className="fixed inset-0 bg-white/80 z-[5]" />
       <Navbar />
       <div className="flex-1 flex flex-col px-4 py-8 relative z-10">
-        <div className="font-extrabold text-3xl font-rubik text-northeasternBlack mb-6 text-center">
+        <div className="font-extrabold text-3xl text-black mb-6 text-center">
           <h3>Progress Steps</h3>
         </div>
         <div className="flex-1 flex items-center justify-center">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-6xl">
-            {steps.map((step, idx) => {
+            {STEPS.map((step, idx) => {
               const unlocked = isStepUnlocked(step.key);
               const isEmployerPanel = step.key === 'employer';
               return (
@@ -323,9 +284,9 @@ const Dashboard = () => {
                   >
                     {/* Front Side */}
                     <div
-                      className={`absolute w-full h-full ${!unlocked ? 'bg-gray-300' : 'bg-northeasternWhite'} border-2 border-northeasternRed text-white rounded-xl shadow-lg flex flex-col justify-center items-center font-semibold text-lg backface-hidden p-4`}
+                      className={`absolute w-full h-full ${!unlocked ? 'bg-gray-300' : 'bg-white'} border-2 border-neu-red text-white rounded-xl shadow-lg flex flex-col justify-center items-center font-semibold text-lg backface-hidden p-4`}
                     >
-                      <span className="mb-2 text-northeasternRed text-center">{step.desc}</span>
+                      <span className="mb-2 text-neu-red text-center">{step.desc}</span>
                       <span className="text-2xl">{step.emoji}</span>
                       {(!unlocked || isEmployerPanel) && (
                         <span className="text-4xl mt-4" title="Locked">
@@ -334,18 +295,18 @@ const Dashboard = () => {
                       )}
                     </div>
                     {/* Back Side */}
-                    <div className="absolute w-full h-full bg-northeasternWhite text-northeasternRed border-2 border-northeasternRed bg-opacity-50 rounded-xl shadow-lg flex flex-col justify-center items-center font-extrabold text-xl rotate-y-180 backface-hidden p-4">
+                    <div className="absolute w-full h-full bg-white text-neu-red border-2 border-neu-red bg-opacity-50 rounded-xl shadow-lg flex flex-col justify-center items-center font-extrabold text-xl rotate-y-180 backface-hidden p-4">
                       <a
                         href={unlocked ? step.path : undefined}
-                        className={`mt-2 underline ${unlocked ? 'text-northeasternBlack' : 'text-gray-400 pointer-events-none'}`}
+                        className={`mt-2 underline ${unlocked ? 'text-black' : 'text-gray-400 pointer-events-none'}`}
                         style={{ pointerEvents: unlocked ? 'auto' : 'none' }}
                         onClick={(e) => {
                           e.stopPropagation();
                         }}
                       >
-                        <div className="mb-2 text-northeasternRed text-center">Go To</div>
-                        <div className="mb-2 text-northeasternRed text-center">{step.emoji}</div>
-                        <div className="mb-2 text-northeasternRed text-center">{step.label}</div>
+                        <div className="mb-2 text-neu-red text-center">Go To</div>
+                        <div className="mb-2 text-neu-red text-center">{step.emoji}</div>
+                        <div className="mb-2 text-neu-red text-center">{step.label}</div>
                       </a>
                     </div>
                   </div>
