@@ -70,7 +70,7 @@ export default tseslint.config(
         'error',
         {
           patterns: [
-            { group: ['../*'], message: "Import through the '@/' alias instead of '../'." },
+            { group: ['..', '../*'], message: "Import through the '@/' alias instead of '../'." },
           ],
         },
       ],
