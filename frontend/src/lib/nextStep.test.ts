@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { STEP_LABEL, STEP_ORDER, STEP_TO_ROUTE } from '../hooks/useProgress';
 import { nextStep } from './nextStep';
 
 // The dashboard's one way into the activity. A wrong route here strands a
@@ -23,4 +24,14 @@ describe('nextStep', () => {
   it('sends a student past the offer back to the offer, not the stub', () => {
     expect(nextStep('employer', true)?.route).toBe('/makeOffer');
   });
+
+  it.each(STEP_ORDER.filter((s) => s !== 'none' && s !== 'employer'))(
+    "continues at %s with that step's label and route",
+    (step) => {
+      expect(nextStep(step, true)).toEqual({
+        label: `Continue: ${STEP_LABEL[step]}`,
+        route: STEP_TO_ROUTE[step],
+      });
+    }
+  );
 });

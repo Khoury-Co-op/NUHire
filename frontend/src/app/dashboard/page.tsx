@@ -2,7 +2,7 @@
 export const dynamic = 'force-dynamic';
 import { API_BASE_URL } from '../../lib/api';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import Navbar from '../components/navbar';
 import { usePathname } from 'next/navigation';
@@ -41,17 +41,16 @@ const Dashboard = () => {
     refetchOnJobUpdated: true,
   });
 
-  useEffect(() => {
+  const syncProgress = useCallback(async () => {
     if (!user) return;
-
-    const loadDashboardData = async () => {
-      const currentProgress = await fetchProgress(user);
-      setProgress(currentProgress);
-      localStorage.setItem('progress', currentProgress);
-    };
-
-    loadDashboardData();
+    const currentProgress = await fetchProgress(user);
+    setProgress(currentProgress);
+    localStorage.setItem('progress', currentProgress);
   }, [user]);
+
+  useEffect(() => {
+    syncProgress();
+  }, [syncProgress]);
 
   useEffect(() => {
     if (!socket || !user) return;
@@ -64,9 +63,7 @@ const Dashboard = () => {
       // A jobUpdated sent while this socket was down went to a room it was not
       // in. Re-read the job and progress so the dashboard is not left stale.
       await refetchJob();
-      const currentProgress = await fetchProgress(user);
-      setProgress(currentProgress);
-      localStorage.setItem('progress', currentProgress);
+      await syncProgress();
     };
 
     socket.on('connect', handleReconnect);
@@ -74,7 +71,7 @@ const Dashboard = () => {
     return () => {
       socket.off('connect', handleReconnect);
     };
-  }, [refetchJob, socket, user]);
+  }, [refetchJob, socket, syncProgress, user]);
 
   const hasUpdatedPageRef = useRef(false);
 
@@ -123,9 +120,7 @@ const Dashboard = () => {
       }
 
       // useJobDescription refetches the new job itself.
-      const currentProgress = await fetchProgress(user);
-      setProgress(currentProgress);
-      localStorage.setItem('progress', currentProgress);
+      await syncProgress();
     };
 
     const handleReceivePopup = ({ headline, message }: { headline: string; message: string }) => {
@@ -139,7 +134,7 @@ const Dashboard = () => {
       socket.off('jobUpdated', handleJobUpdated);
       socket.off('receivePopup', handleReceivePopup);
     };
-  }, [socket, user, updateProgress]);
+  }, [socket, user, updateProgress, syncProgress]);
 
   if (userloading) {
     return <PageLoader />;

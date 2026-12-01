@@ -14,10 +14,8 @@ const MENU_LINKS = [
 const Navbar = () => {
   const pathname = usePathname();
   const { user } = useAuth();
-  const logout = useLogout();
+  const { logout, loggingOut, failed: logoutFailed } = useLogout();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
-  const [logoutFailed, setLogoutFailed] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -39,15 +37,6 @@ const Navbar = () => {
   const name = [user?.f_name, user?.l_name].filter(Boolean).join(' ') || user?.email || '';
   const initial = (user?.f_name || user?.email || '?').charAt(0).toUpperCase();
   const onDashboard = pathname === '/dashboard';
-
-  const handleLogout = async () => {
-    setLoggingOut(true);
-    setLogoutFailed(false);
-    if (!(await logout())) {
-      setLoggingOut(false);
-      setLogoutFailed(true);
-    }
-  };
 
   return (
     <header className="sticky top-0 z-40 flex h-[72px] w-full items-center justify-between border-b border-gray-200 bg-white px-8">
@@ -118,7 +107,7 @@ const Navbar = () => {
             <button
               type="button"
               role="menuitem"
-              onClick={handleLogout}
+              onClick={logout}
               disabled={loggingOut}
               className="w-full rounded-lg px-3 py-2.5 text-left text-gray-900 hover:bg-gray-50 disabled:text-gray-400"
             >
