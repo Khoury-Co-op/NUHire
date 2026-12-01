@@ -170,9 +170,12 @@ describe('startScreeningWorker', () => {
     const db = database([1, 2]);
     db.texts.set(1, null);
     const generate = vi.fn(async () => REPLY);
-    await worker(db.screening, generate).idle();
+    const sleep = vi.fn(async () => {});
+    await worker(db.screening, generate, { sleep }).idle();
     expect(db.statuses()).toEqual(['1:failed', '2:done']);
     expect(generate).toHaveBeenCalledTimes(1);
+    // Only the screen that called Gemini is followed by a pause.
+    expect(sleep).toHaveBeenCalledTimes(1);
 
     const none = database([1], { keywords: [] });
     await worker(none.screening, generate).idle();

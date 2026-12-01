@@ -418,6 +418,17 @@ describe('screening repository: the queue', () => {
     expect(tx.screening_Results.updateMany).not.toHaveBeenCalled();
   });
 
+  it('touches nothing when the same keywords come in a different order', async () => {
+    const { screening, tx } = withTransaction(['Python', 'SQL']);
+    expect((await screening.replaceJobKeywords(101, 7, ['SQL', 'Python']))?.changed).toBe(false);
+    expect(tx.screening_Results.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('treats a changed word as a change even when the lengths match', async () => {
+    const { screening } = withTransaction(['Python', 'Python']);
+    expect((await screening.replaceJobKeywords(101, 7, ['Python', 'SQL']))?.changed).toBe(true);
+  });
+
   it('returns null for a posting that is not in the class', async () => {
     const { screening, tx } = withTransaction(undefined);
     expect(await screening.replaceJobKeywords(101, 7, ['Go'])).toBeNull();
