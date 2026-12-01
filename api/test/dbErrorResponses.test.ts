@@ -90,7 +90,6 @@ const handlers: [string, Handler][] = [
   ['resume.getResumePdfById', resume.getResumePdfById],
   ['offer.createOffer', offer.createOffer],
   ['offer.getOffersByGroupAndClass', offer.getOffersByGroupAndClass],
-  ['offer.getOffersByClass', offer.getOffersByClass],
   ['offer.updateOffer', offer.updateOffer],
   ['job.getAllJobs', job.getAllJobs],
   ['job.getJobByTitle', job.getJobByTitle],
