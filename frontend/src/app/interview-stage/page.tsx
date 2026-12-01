@@ -42,6 +42,8 @@ type ResumeChoice = Pick<Resume, 'resume_number' | 'checked'>;
 
 type ViewMode = 'video' | 'resume' | 'jobDescription';
 
+const FETCH_TIMEOUT_MS = 8000;
+
 export default function Interview() {
   useProgress();
   const socket = useSocket();
@@ -110,11 +112,17 @@ export default function Interview() {
   const [groupFinished, setGroupFinished] = useState(false);
 
   const fetchFinished = async () => {
+    // A student with no group has nothing to count. Without this the query
+    // string would carry the text "null" and the API would count group "null".
+    if (!user?.group_id) return;
     try {
-      const response = await fetch(
-        `${API_BASE_URL}/interview/status/finished-count?group_id=${user?.group_id}&class_id=${user?.class}`,
-        { credentials: 'include' }
-      );
+      const query = new URLSearchParams({
+        group_id: String(user.group_id),
+        class_id: String(user.class),
+      });
+      const response = await fetch(`${API_BASE_URL}/interview/status/finished-count?${query}`, {
+        credentials: 'include',
+      });
       if (!response.ok) throw new Error(`Finished count failed with ${response.status}`);
 
       const { finishedCount }: { finishedCount: number } = await response.json();
@@ -185,7 +193,7 @@ export default function Interview() {
       try {
         const resumeResponse = await fetch(
           `${API_BASE_URL}/resume/group/${user.group_id}?class=${user.class}`,
-          { credentials: 'include', signal: AbortSignal.timeout(8000) }
+          { credentials: 'include', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }
         );
         if (!resumeResponse.ok) throw new Error(`Resumes failed with ${resumeResponse.status}`);
 
@@ -210,7 +218,7 @@ export default function Interview() {
           try {
             const response = await fetch(
               `${API_BASE_URL}/candidates/resume-with-file/${resume.resume_number}`,
-              { credentials: 'include', signal: AbortSignal.timeout(8000) }
+              { credentials: 'include', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }
             );
             if (!response.ok) throw new Error(`Candidate failed with ${response.status}`);
             const data = await response.json();
