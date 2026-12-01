@@ -1,7 +1,6 @@
 'use client';
 export const dynamic = 'force-dynamic';
 import React, { useEffect, useState, useRef } from 'react';
-import Navbar from '../components/navbar';
 import Instructions from '../components/instructions';
 import { useProgress } from '../../hooks/useProgress';
 import Footer from '../components/footer';
@@ -575,7 +574,7 @@ export default function Interview() {
   // Error state
   if (error) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-white">
+      <div className="flex items-center justify-center min-h-full bg-white">
         <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded max-w-md">
           <h2 className="text-xl font-bold mb-2">Error</h2>
           <p>{error}</p>
@@ -594,7 +593,7 @@ export default function Interview() {
   // No user state
   if (!user) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-white">
+      <div className="flex items-center justify-center min-h-full bg-white">
         <div className="bg-yellow-100 border border-yellow-400 text-yellow-700 px-4 py-3 rounded max-w-md">
           <h2 className="text-xl font-bold mb-2">Authentication Required</h2>
           <p>Please log in to access this page.</p>
@@ -611,8 +610,7 @@ export default function Interview() {
 
   if (videosLoading) {
     return (
-      <div className="bg-white min-h-screen">
-        <Navbar />
+      <div className="bg-white min-h-full">
         <div className="container mx-auto px-4 py-8">
           <div className="bg-white p-8 rounded-lg shadow-lg">
             <h1 className="text-2xl font-bold text-center mb-6">Interview Stage</h1>
@@ -633,8 +631,7 @@ export default function Interview() {
   // No interviews state
   if (interviews.length === 0) {
     return (
-      <div className="bg-white min-h-screen">
-        <Navbar />
+      <div className="bg-white min-h-full">
         <div className="container mx-auto px-4 py-8">
           <div className="bg-white p-8 rounded-lg shadow-lg">
             <h1 className="text-2xl font-bold text-center mb-6">Interview Stage</h1>
@@ -664,7 +661,7 @@ export default function Interview() {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-white overflow-hidden">
+    <div className="h-full flex flex-col bg-white overflow-hidden">
       {showInstructions && (
         <Instructions
           instructions={interviewInstructions}
@@ -673,7 +670,6 @@ export default function Interview() {
           progress={3}
         />
       )}
-      <Navbar />
 
       <div className="flex justify-center items-center text-neu-red text-xl font-bold py-1">
         Interview Page
