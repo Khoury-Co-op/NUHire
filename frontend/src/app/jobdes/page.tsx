@@ -7,7 +7,6 @@ import { Document, Page, pdfjs } from 'react-pdf';
 import { pdfSource } from '../../lib/pdfSource';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
-import Navbar from '../components/navbar';
 import Popup from '../components/popup';
 import Footer from '../components/footer';
 import { usePathname } from 'next/navigation';
@@ -15,8 +14,9 @@ import { useSocket } from '../components/socketContext';
 import { useAuth } from '../components/AuthContext';
 import Instructions from '../components/instructions';
 import { useProgressManager } from '../components/progress';
-import { useJobDescription } from '../components/useJobDescription';
+import { useJobDescription } from '../../hooks/useJobDescription';
 import { PageLoader } from '../components/spinner';
+import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -60,17 +60,7 @@ export default function JobDescriptionPage() {
     'Note any soft skills that are emphasized in the job description.',
   ];
 
-  useEffect(() => {
-    const handleShowInstructions = () => {
-      setShowInstructions(true);
-    };
-
-    window.addEventListener('showInstructions', handleShowInstructions);
-
-    return () => {
-      window.removeEventListener('showInstructions', handleShowInstructions);
-    };
-  }, []);
+  useShowInstructionsListener(setShowInstructions);
 
   useEffect(() => {
     if (user) updateProgress(user, 'job_description');
@@ -221,7 +211,7 @@ export default function JobDescriptionPage() {
   if (!user) return <div>Error: User not found.</div>;
 
   return (
-    <div className="h-screen flex flex-col bg-white overflow-hidden">
+    <div className="h-full flex flex-col bg-white overflow-hidden">
       {showInstructions && (
         <Instructions
           instructions={jobDesInstructions}
@@ -230,7 +220,6 @@ export default function JobDescriptionPage() {
           progress={0}
         />
       )}
-      <Navbar />
 
       {/* Main content area with fixed height */}
       <div className="flex-1 flex flex-col px-4 py-8 overflow-hidden">
