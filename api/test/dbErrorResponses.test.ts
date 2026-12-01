@@ -9,6 +9,7 @@ import { ModeratorController } from '../src/controller/moderator.controller';
 import { OfferController } from '../src/controller/offer.controller';
 import { ResumeController } from '../src/controller/resume.controller';
 import { UserController } from '../src/controller/user.controller';
+import { fakeScreens } from './fakeScreens';
 
 // MySQL's error text names tables and columns. It belongs in the server log,
 // never in a response the browser can read.
@@ -73,9 +74,9 @@ const req = {
 const io = {} as SocketIOServer;
 const db = failingDb();
 const user = new UserController(db, io);
-const resume = new ResumeController(db, io);
+const resume = new ResumeController(db, io, fakeScreens().screens);
 const offer = new OfferController(db);
-const job = new JobController(db, io, {});
+const job = new JobController(db, io, {}, fakeScreens().screens);
 const moderator = new ModeratorController(db, {} as PdfTextRepository);
 
 type Handler = (req: AuthRequest, res: Response) => unknown;
