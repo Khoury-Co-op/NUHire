@@ -89,15 +89,16 @@ export function startScreeningWorker({
   const where = ({ group, jobId, resumeId }: ScreeningRun) =>
     `group ${group.groupId}, class ${group.classId}, job ${jobId}, resume ${resumeId}`;
 
+  // 'skipped' is a row failed without a Gemini call, so it needs no pause.
   // Throws only when the row could not even be marked failed.
-  async function screenOne(screen: ScreeningRun): Promise<ScreenResult> {
+  async function screenOne(screen: ScreeningRun): Promise<ScreenResult | 'skipped'> {
     try {
       const inputs = await screening.inputsFor(screen.jobId, screen.resumeId);
       // No text is a PDF that would not extract, which a retry cannot fix.
       if (!inputs?.job.text || !inputs.resume.text || inputs.job.keywords.length === 0) {
         console.warn(`Screening queue skipped ${where(screen)}: no text or no keywords`);
         await screening.markFailed(screen);
-        return 'failed';
+        return 'skipped';
       }
       return await screenResume(
         { client, screening, allowRealResumes },

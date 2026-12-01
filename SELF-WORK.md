@@ -54,6 +54,21 @@ start.** Those break in ways you won't see until a full class is on it.
 - **Status:** building
 - **Branch:** `patels15/dev-api-start-after-compile`
 
+### Keep the keyboard inside the reset confirmation
+
+- **Who:** Shlok Patel
+- **What:** Make the ERASE confirmation hold keyboard focus, so Tab cannot reach the job picker behind it and Escape still cancels after a click on the backdrop. Also make Cancel look disabled while an erase runs, and log a failed preview.
+- **Why it matters:** One Tab from Cancel left the dialog. From there a professor could change the selected job underneath it, which changes what the erase assigns.
+- **Files:** `frontend/src/app/components/manageGroups/ResetWorkConfirmModal.tsx`
+- **Touches auth / sockets / schema / deploy?** No
+- **Size:** hours
+- **Status:** building
+- **Branch:** `patels15/reset-confirm-modal-fixes`
+
+## Done
+
+_Move entries here when they merge or get dropped._
+
 ### Readable hover on the navbar's Notes and Instructions buttons
 
 - **Who:** Shlok Patel
@@ -62,12 +77,8 @@ start.** Those break in ways you won't see until a full class is on it.
 - **Files:** `frontend/src/app/components/note.tsx`, `frontend/src/app/components/navbar.tsx`
 - **Touches auth / sockets / schema / deploy?** No
 - **Size:** hours
-- **Status:** in review
-- **Branch:** `patels15/notes-button-hover`, on top of `patels15/oas-279-screener-screen-and-button` (#148), which changes the same lines
-
-## Done
-
-_Move entries here when they merge or get dropped._
+- **Status:** dropped 2026-12-01. #150 merged into #148's branch, then the notebook side panel (OAS-361) removed `note.tsx` and the navbar's Notes and Instructions buttons on `main`, so the fix had nothing left to apply to.
+- **Branch:** [#150](https://github.com/Oasis-NEU/NUHire/pull/150)
 
 ### Absent students no longer block their group
 

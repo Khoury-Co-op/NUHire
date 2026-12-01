@@ -1,9 +1,8 @@
 'use client';
 export const dynamic = 'force-dynamic';
 import React, { useEffect, useState, useRef } from 'react';
-import Navbar from '../components/navbar';
 import Instructions from '../components/instructions';
-import { useProgress } from '../components/useProgress';
+import { useProgress } from '../../hooks/useProgress';
 import Footer from '../components/footer';
 import { usePathname } from 'next/navigation';
 import { useSocket } from '../components/socketContext';
@@ -11,9 +10,9 @@ import RatingSlider from '../components/ratingSlider';
 import Popup from '../components/popup';
 import axios from 'axios';
 import { useAuth } from '../components/AuthContext';
-import { useJobDescription } from '../components/useJobDescription';
+import { useJobDescription } from '../../hooks/useJobDescription';
 import { useProgressManager } from '../components/progress';
-import { useInterviewProgress } from '../components/useInterviewProgress';
+import { useInterviewProgress } from '../../hooks/useInterviewProgress';
 import Facts from '../components/facts';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
@@ -22,6 +21,8 @@ import { API_BASE_URL } from '../../lib/api';
 import { pdfSource } from '../../lib/pdfSource';
 import { PageLoader, Spinner } from '../components/spinner';
 import { CURVEBALL_COLUMN, NO_SHOW_SCORE, RATING_COLUMN, RATING_LABEL } from '../../lib/ratings';
+import type { Resume } from '../../types';
+import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -38,10 +39,7 @@ interface CandidateInterview {
   file_path?: string;
 }
 
-interface Resume {
-  resume_number: number;
-  checked: number;
-}
+type ResumeChoice = Pick<Resume, 'resume_number' | 'checked'>;
 
 type ViewMode = 'video' | 'resume' | 'jobDescription';
 
@@ -162,17 +160,7 @@ export default function Interview() {
     }
   }, [finished, clearSavedProgress]);
 
-  useEffect(() => {
-    const handleShowInstructions = () => {
-      setShowInstructions(true);
-    };
-
-    window.addEventListener('showInstructions', handleShowInstructions);
-
-    return () => {
-      window.removeEventListener('showInstructions', handleShowInstructions);
-    };
-  }, []);
+  useShowInstructionsListener(setShowInstructions);
 
   // Reset video loaded state when video changes
   useEffect(() => {
@@ -200,11 +188,11 @@ export default function Interview() {
           { withCredentials: true, timeout: 8000 }
         );
 
-        const allResumes: Resume[] = resumeResponse.data;
+        const allResumes: ResumeChoice[] = resumeResponse.data;
 
         const checkedResumes = allResumes
-          .filter((resume: Resume) => resume.checked === 1)
-          .reduce<Resume[]>((unique, resume) => {
+          .filter((resume: ResumeChoice) => resume.checked === 1)
+          .reduce<ResumeChoice[]>((unique, resume) => {
             if (!unique.some((r) => r.resume_number === resume.resume_number)) {
               unique.push(resume);
             }
@@ -586,7 +574,7 @@ export default function Interview() {
   // Error state
   if (error) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-white">
+      <div className="flex items-center justify-center min-h-full bg-white">
         <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded max-w-md">
           <h2 className="text-xl font-bold mb-2">Error</h2>
           <p>{error}</p>
@@ -605,7 +593,7 @@ export default function Interview() {
   // No user state
   if (!user) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-white">
+      <div className="flex items-center justify-center min-h-full bg-white">
         <div className="bg-yellow-100 border border-yellow-400 text-yellow-700 px-4 py-3 rounded max-w-md">
           <h2 className="text-xl font-bold mb-2">Authentication Required</h2>
           <p>Please log in to access this page.</p>
@@ -622,8 +610,7 @@ export default function Interview() {
 
   if (videosLoading) {
     return (
-      <div className="bg-white min-h-screen">
-        <Navbar />
+      <div className="bg-white min-h-full">
         <div className="container mx-auto px-4 py-8">
           <div className="bg-white p-8 rounded-lg shadow-lg">
             <h1 className="text-2xl font-bold text-center mb-6">Interview Stage</h1>
@@ -644,8 +631,7 @@ export default function Interview() {
   // No interviews state
   if (interviews.length === 0) {
     return (
-      <div className="bg-white min-h-screen">
-        <Navbar />
+      <div className="bg-white min-h-full">
         <div className="container mx-auto px-4 py-8">
           <div className="bg-white p-8 rounded-lg shadow-lg">
             <h1 className="text-2xl font-bold text-center mb-6">Interview Stage</h1>
@@ -675,7 +661,7 @@ export default function Interview() {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-white overflow-hidden">
+    <div className="h-full flex flex-col bg-white overflow-hidden">
       {showInstructions && (
         <Instructions
           instructions={interviewInstructions}
@@ -684,7 +670,6 @@ export default function Interview() {
           progress={3}
         />
       )}
-      <Navbar />
 
       <div className="flex justify-center items-center text-neu-red text-xl font-bold py-1">
         Interview Page

@@ -1,5 +1,6 @@
 import path from 'path';
 import { DEFAULT_RESUME_PDFS, PrismaDb } from '../config/database';
+import { RESUME_PACK } from '../config/resumePack';
 import { RES_REVIEW_BARRIER_STEP } from '../config/socket';
 import { STEP_ORDER } from '../config/steps';
 import { Prisma, Screening_Results } from '../generated/prisma/client';
@@ -91,10 +92,12 @@ const runKey = ({ group, run, ...target }: ScreeningRun) => ({
 const keywords = (value: Prisma.JsonValue): string[] =>
   Array.isArray(value) ? value.filter((word): word is string => typeof word === 'string') : [];
 
-const SAMPLE_FILES = new Set(DEFAULT_RESUME_PDFS.map((pdf) => path.basename(pdf.file_path)));
+const SAMPLE_FILES = new Set(
+  [...DEFAULT_RESUME_PDFS, ...RESUME_PACK].map((pdf) => path.basename(pdf.file_path))
+);
 
-// Uploads are stored under a random name, so only a seeded sample has a
-// sample's file name, and only its text is read for the screen.
+// Uploads are stored under a random name, so only a seeded sample or a pack
+// resume has a sample's file name, and only its text is read for the screen.
 const isSampleFile = (filePath: string): boolean => SAMPLE_FILES.has(path.basename(filePath));
 
 const CLEARED = {
@@ -172,7 +175,9 @@ export function createScreeningRepository(db: PrismaDb): ScreeningRepository {
           });
           if (!job) return null;
           const before = keywords(job.keywords);
-          if (before.length === list.length && before.every((word, i) => word === list[i])) {
+          // Order doesn't matter to a screen, so a reorder must not re-run the class.
+          const same = (a: string[], b: string[]) => a.every((word) => b.includes(word));
+          if (before.length === list.length && same(before, list) && same(list, before)) {
             return { changed: false, requeued: 0, cleared: 0 };
           }
           await tx.job_descriptions.update({ where: { id: jobId }, data: { keywords: list } });

@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useAuth } from './AuthContext';
-import { useProgressManager } from './progress';
-import { useSocket } from './socketContext';
-import type { Step } from '../../types';
+import { useAuth } from '../app/components/AuthContext';
+import { fetchProgress } from '../app/components/progress';
+import { useSocket } from '../app/components/socketContext';
+import type { Step } from '../types';
 
 /**
  * Maps a Progress.step enum value to the route that renders it.
@@ -17,7 +17,7 @@ import type { Step } from '../../types';
  * The API has its own copy, in api/src/config/steps.ts, because
  * force-advance has to send a route path over the wire. Change both together.
  */
-export const STEP_TO_ROUTE: Record<string, string> = {
+export const STEP_TO_ROUTE: Record<Step, string> = {
   none: '/dashboard',
   job_description: '/jobdes',
   res_1: '/res-review',
@@ -40,7 +40,7 @@ export const STEP_LABEL: Record<Step, string> = {
 // The order a group walks the steps. Declared rather than derived from the keys
 // above so that reordering that table for readability cannot silently change
 // which step counts as "further along".
-export const STEP_ORDER = [
+export const STEP_ORDER: Step[] = [
   'none',
   'job_description',
   'res_1',
@@ -62,8 +62,12 @@ const allowedRoutes: Record<string, string[]> = {
   '/employerPanel': ['employer'],
 };
 
-const furthestStep = (a: string, b: string): string =>
+export const furthestStep = (a: Step, b: Step): Step =>
   STEP_ORDER.indexOf(b) > STEP_ORDER.indexOf(a) ? b : a;
+
+// localStorage is the one source of a step that is not already typed.
+const isStep = (value: string | null): value is Step =>
+  (STEP_ORDER as (string | null)[]).includes(value);
 
 /**
  * Sends a student who has not reached this page back to their step. Returns
@@ -73,7 +77,6 @@ const furthestStep = (a: string, b: string): string =>
 export const useProgress = (): boolean => {
   const { user, loading } = useAuth();
   const [cleared, setCleared] = useState(false);
-  const { fetchProgress } = useProgressManager();
   const socket = useSocket();
 
   // A job reset erases the group's work and puts Progress back to
@@ -117,7 +120,8 @@ export const useProgress = (): boolean => {
       // dashboard mid-activity over one bad response. Take whichever source is
       // further along: this guard exists to stop someone jumping AHEAD, and
       // over-trusting the cache at worst leaves them where they already are.
-      const cachedStep = localStorage.getItem('progress') || 'none';
+      const cached = localStorage.getItem('progress');
+      const cachedStep = isStep(cached) ? cached : 'none';
       const progress = furthestStep(serverStep, cachedStep);
 
       if (allowedRoutes[currentPath].includes(progress)) {

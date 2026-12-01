@@ -53,11 +53,27 @@ export interface Group {
   progress?: string;
 }
 
+/** Everything the Manage Groups board draws for one class, loaded as one value
+ *  so the header's counts and the cards always come from the same moment. */
+export interface ClassBoard {
+  students: Student[];
+  groupIds: number[];
+  groups: Group[];
+}
+
 /** A course section. `crn` is the value every query and socket room calls
  *  `class`. */
 export interface ClassInfo {
   crn: number;
   class_name: string;
+}
+
+/** A row of `Moderator`: one teacher on one class. `GET /moderator/crns` and
+ *  `GET /moderator/classes-full/:email` return these. */
+export interface ClassModerator {
+  id: number;
+  crn: number;
+  admin_email: string;
 }
 
 /** A row of `Notes`. `id` is `int AUTO_INCREMENT`, not a string. */
@@ -117,6 +133,22 @@ export interface ResumePdf {
   uploaded_at: string | null;
 }
 
+/** What `GET /resume_pdf?class_id=` returns: each resume with its candidate,
+ *  whose fields are null when the resume has none (a LEFT JOIN). */
+export type ResumePdfWithCandidate = Pick<ResumePdf, 'id' | 'title' | 'file_path' | 'class_id'> & {
+  first_name: string | null;
+  last_name: string | null;
+  interview: string | null;
+};
+
+/** What `POST /resume_pdf/sample-pack` did: resumes added, and ones the class already had. */
+export interface SamplePackLoad {
+  added: number;
+  alreadyLoaded: number;
+  /** Pack titles another resume in the class already has, so they were not added. */
+  blocked: string[];
+}
+
 /** One card on the make-offer page: a candidate with their interview video and
  *  resume file resolved. `candidate_id` is the candidate's `resume_id`, which is
  *  what `InterviewPage.candidate_id` stores. */
@@ -132,6 +164,13 @@ export interface JobOption {
   title: string;
 }
 
+/** The `jobUpdated` socket event: the professor changed a group's job.
+ *  `reset` is true only when that change also erased the group's work. */
+export interface JobUpdatedEvent {
+  job: string;
+  reset: boolean;
+}
+
 /** A candidate as the teacher panel lists one: id plus display name. */
 export interface CandidateOption {
   id: number;
@@ -139,6 +178,16 @@ export interface CandidateOption {
 }
 
 /** An offer a group has made that the teacher has not answered yet. */
+/** A row of `Offers`: the one offer a group makes, which the professor accepts
+ *  or rejects. */
+export interface Offer {
+  id: number;
+  class_id: number;
+  group_id: number;
+  candidate_id: number;
+  status: 'pending' | 'accepted' | 'rejected';
+}
+
 export interface PendingOffer {
   classId: number;
   groupId: number;
@@ -194,4 +243,10 @@ export interface ScreeningResult {
   matched_keywords: string[];
   missed_keywords: string[];
   summary: ScreenerReply | null;
+}
+
+/** What a `Popup` shows. */
+export interface PopupMessage {
+  headline: string;
+  message: string;
 }

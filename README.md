@@ -91,8 +91,9 @@ Two things that catch everyone out:
 - **A student sees a waiting screen** until a teacher starts their group and
   assigns it a job. That is not a bug. Log in as the advisor first and do that.
 
-The "Admin" button on the landing page is a separate legacy login (`admin` /
-`admin`) that only gates the page for adding new teachers. You do not need it.
+`/mod-signin` is a separate legacy login (`admin` / `admin`) that only gates the
+page for adding new teachers. The landing page no longer links to it, so type
+the URL. You do not need it.
 
 ## Resume screener
 

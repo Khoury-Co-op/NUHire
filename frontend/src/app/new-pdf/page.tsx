@@ -4,7 +4,9 @@ import { API_BASE_URL } from '../../lib/api';
 import { useState, useEffect } from 'react';
 import NavbarAdmin from '../components/navbar-admin';
 import Popup from '../components/popup';
+import SamplePackButton from '../components/samplePackButton';
 import { useAuth } from '../components/AuthContext';
+import type { ClassModerator, ResumePdfWithCandidate } from '../../types';
 
 interface Job {
   id: number;
@@ -13,28 +15,12 @@ interface Job {
   class_id: number;
 }
 
-interface Resume {
-  id: number;
-  title: string;
-  file_path: string;
-  first_name?: string;
-  last_name?: string;
-  interview?: string;
-  class_id: number;
-}
-
-interface ClassInfo {
-  crn: number;
-  class_name?: string;
-  admin_email: string;
-}
-
 const Upload = () => {
   const { user, loading: userloading } = useAuth();
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
-  const [resumes, setResumes] = useState<Resume[]>([]);
-  const [classes, setClasses] = useState<ClassInfo[]>([]);
+  const [resumes, setResumes] = useState<ResumePdfWithCandidate[]>([]);
+  const [classes, setClasses] = useState<ClassModerator[]>([]);
   const [selectedClass, setSelectedClass] = useState('');
 
   // Separate states for Job Description
@@ -269,12 +255,18 @@ const Upload = () => {
 
       const { filePath } = await response.json();
 
-      await fetch(`${API_BASE_URL}/jobs`, {
+      const dbResponse = await fetch(`${API_BASE_URL}/jobs`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: jobTitle, filePath, class_id: selectedClass }),
         credentials: 'include',
       });
+
+      if (!dbResponse.ok) {
+        const { error }: { error?: string } = await dbResponse.json().catch(() => ({}));
+        setPopup({ headline: 'Error', message: error || 'Failed to upload job description' });
+        return;
+      }
 
       fetchJobs();
       setJobTitle('');
@@ -553,6 +545,14 @@ const Upload = () => {
                   {resumeUploading ? 'Uploading...' : 'Upload Candidate'}
                 </button>
               </div>
+
+              <SamplePackButton
+                classId={selectedClass}
+                onResult={(result, loaded) => {
+                  setPopup(result);
+                  if (loaded) fetchResumes();
+                }}
+              />
 
               <div className="mt-8">
                 <h3 className="text-lg font-semibold text-gray-700 mb-4">

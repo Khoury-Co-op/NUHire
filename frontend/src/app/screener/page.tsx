@@ -5,8 +5,8 @@ import Navbar from '../components/navbar';
 import Chip from '../components/chip';
 import ScreenerCard from '../components/screenerCard';
 import { useAuth } from '../components/AuthContext';
-import { useJobDescription } from '../components/useJobDescription';
-import { useProgress } from '../components/useProgress';
+import { useJobDescription } from '../../hooks/useJobDescription';
+import { useProgress } from '../../hooks/useProgress';
 import { orderForScreen, useScreeningResults } from '../components/useScreeningResults';
 
 // Not a step: opened in its own tab from the navbar, from the group review on.
