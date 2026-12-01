@@ -1,0 +1,26 @@
+[
+  {
+    "question": "How do I get an instructor account?",
+    "answer": "Please login or sign up with a valid NEU instructor or faculty email address and submit a request for an instructor account, providing the same email address in the form. We’ll get back to you with the approvals as soon as possible."
+  },
+  {
+    "question": "Can I sign in with an email and password?",
+    "answer": "No. NUHire only uses your Northeastern school login, so there is no separate password to create or remember."
+  },
+  {
+    "question": "How do I join my class?",
+    "answer": "Sign in with your Northeastern email, then enter the class code your instructor provides in your student dashboard."
+  },
+  {
+    "question": "What will I do during a session?",
+    "answer": "A session will simulate the process of being a hiring manager: your group reads a job description, reviews a set of resumes, shortlists four candidates, watches their recorded interviews, and votes on who gets the offer."
+  },
+  {
+    "question": "Are the resumes from real people?",
+    "answer": "The sample resumes are fictional. Your instructor can upload their own, so treat every resume you see as private and keep it inside the session."
+  },
+  {
+    "question": "Do I work alone or with a group?",
+    "answer": "You will work by yourself for some parts of the exercise, and make the key decisions together as a group. Your instructor can follow along and respond to your group’s final offer and provide guidance as needed."
+  }
+]
