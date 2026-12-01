@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { joinCandidates, loadScreening, orderForScreen } from './useScreeningResults';
-import type { ScreeningResult } from '../../types';
+import type { ScreeningResult } from '../types';
 
 // loadScreening reads the group's results and the class's resumes together, so
 // each card can name its candidate. Only the results request decides success.

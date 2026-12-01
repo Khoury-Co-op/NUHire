@@ -3,7 +3,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { API_BASE_URL } from '../../lib/api';
 import Chip from './chip';
-import type { ScreenedCandidate } from './useScreeningResults';
+import type { ScreenedCandidate } from '../../hooks/useScreeningResults';
 
 // One resume's screening result, built from the Figma card (NUHire UI >
 // Molecules > Finalist card) and the bars on the Results screen.

@@ -7,7 +7,7 @@ import ScreenerCard from '../components/screenerCard';
 import { useAuth } from '../components/AuthContext';
 import { useJobDescription } from '../../hooks/useJobDescription';
 import { useProgress } from '../../hooks/useProgress';
-import { orderForScreen, useScreeningResults } from '../components/useScreeningResults';
+import { orderForScreen, useScreeningResults } from '../../hooks/useScreeningResults';
 
 // Not a step: opened in its own tab from the step header, from the group review on.
 // useProgress sends a student who has not reached it back to their step, and
