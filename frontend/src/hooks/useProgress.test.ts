@@ -7,8 +7,8 @@ import { STEP_TO_ROUTE } from './useProgress';
 // with no page sends them to a 404 mid-class, and a step missing from the table
 // sends them nowhere.
 
-const appDir = join(__dirname, '..');
-const schema = readFileSync(join(__dirname, '../../../../database-files/Pandployer.sql'), 'utf8');
+const appDir = join(__dirname, '../app');
+const schema = readFileSync(join(__dirname, '../../../database-files/Pandployer.sql'), 'utf8');
 
 function progressSteps(): string[] {
   const table = /CREATE TABLE `Progress` \(([\s\S]*?)\n\)/.exec(schema);

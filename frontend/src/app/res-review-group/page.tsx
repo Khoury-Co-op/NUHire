@@ -3,21 +3,21 @@ export const dynamic = 'force-dynamic';
 import { API_BASE_URL } from '../../lib/api';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Instructions from '../components/instructions';
-import Navbar from '../components/navbar';
 import { usePathname, useRouter } from 'next/navigation';
-import { useProgress } from '../components/useProgress';
+import { useProgress } from '../../hooks/useProgress';
 import Footer from '../components/footer';
 import Popup from '../components/popup';
 import { useProgressManager } from '../components/progress';
 import { useSocket } from '../components/socketContext';
 import { useAuth } from '../components/AuthContext';
-import { useJobDescription } from '../components/useJobDescription';
+import { useJobDescription } from '../../hooks/useJobDescription';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
 import { Document, Page, pdfjs } from 'react-pdf';
 import { pdfSource } from '../../lib/pdfSource';
 import { PageLoader } from '../components/spinner';
 import type { DbBool, Resume } from '../../types';
+import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -398,17 +398,7 @@ export default function ResReviewGroup() {
     }
   }, [socket, user?.email, pathname]);
 
-  useEffect(() => {
-    const handleShowInstructions = () => {
-      setShowInstructions(true);
-    };
-
-    window.addEventListener('showInstructions', handleShowInstructions);
-
-    return () => {
-      window.removeEventListener('showInstructions', handleShowInstructions);
-    };
-  }, []);
+  useShowInstructionsListener(setShowInstructions);
 
   const handleCheckboxChange = (resume_number: number) => {
     const currentChecked = checkedState[resume_number] || false;
@@ -510,7 +500,7 @@ export default function ResReviewGroup() {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-white overflow-hidden">
+    <div className="h-full flex flex-col bg-white overflow-hidden">
       {showInstructions && (
         <Instructions
           instructions={resumeInstructions}
@@ -519,7 +509,6 @@ export default function ResReviewGroup() {
           progress={2}
         />
       )}
-      <Navbar />
 
       <div className="flex-1 flex px-8 py-4 gap-6 overflow-hidden">
         {/* Resume/Job Description Viewer */}

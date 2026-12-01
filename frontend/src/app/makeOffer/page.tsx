@@ -2,9 +2,8 @@
 export const dynamic = 'force-dynamic';
 import { useState, useEffect } from 'react';
 import { useSocket } from '../components/socketContext';
-import Navbar from '../components/navbar';
 import { usePathname } from 'next/navigation';
-import { useProgress } from '../components/useProgress';
+import { useProgress } from '../../hooks/useProgress';
 import Footer from '../components/footer';
 import Popup from '../components/popup';
 import axios from 'axios';
@@ -20,12 +19,14 @@ import {
   RATINGS,
   Rating,
 } from '../../lib/ratings';
-import type { Candidate, InterviewRating, OfferCandidate, ResumePdf } from '../../types';
+import type { Candidate, InterviewRating, Offer, OfferCandidate, ResumePdf } from '../../types';
 import { API_BASE_URL } from '../../lib/api';
+import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
 
-type VoteData = Record<Rating, number>;
+// Each rating summed over the group's interviews of one candidate.
+type RatingTotals = Record<Rating, number>;
 
-const NO_VOTES: VoteData = {
+const NO_VOTES: RatingTotals = {
   overall: 0,
   professionalPresence: 0,
   qualityOfAnswer: 0,
@@ -34,21 +35,13 @@ const NO_VOTES: VoteData = {
 
 type InterviewPopup = Pick<InterviewRating, 'question1' | 'question2' | 'question3' | 'question4'>;
 
-interface Offer {
-  id: number;
-  class_id: number;
-  group_id: number;
-  candidate_id: number;
-  status: 'pending' | 'accepted' | 'rejected';
-}
-
 export default function MakeOffer() {
   useProgress();
   const socket = useSocket();
   const { user, loading } = useAuth();
   const { updateProgress } = useProgressManager();
   const [checkedState, setCheckedState] = useState<{ [key: number]: boolean }>({});
-  const [voteCounts, setVoteCounts] = useState<{ [key: number]: VoteData }>({});
+  const [voteCounts, setVoteCounts] = useState<{ [key: number]: RatingTotals }>({});
   const [isConnected, setIsConnected] = useState(false);
   const [popup, setPopup] = useState<{
     headline: string;
@@ -88,7 +81,6 @@ export default function MakeOffer() {
   const [ableToMakeOffer, setAbleToMakeOffer] = useState(true);
   const [checkedStateRestored, setCheckedStateRestored] = useState(false);
 
-  // Check if all candidates are rejected
   useEffect(() => {
     const totalCandidates = interviewsWithVideos.length;
     if (totalCandidates === 0) return;
@@ -117,11 +109,6 @@ export default function MakeOffer() {
 
       if (response.ok) {
         // This endpoint returns every offer the group has made, as an array.
-        // The check below used to read `.id` straight off that array: an array
-        // is truthy but has no `id`, so the guard was always false and this
-        // whole block never ran. That is why submitting twice created two
-        // offers, and why a refresh mid-review showed no pending state.
-        //
         // A group should only ever have one offer. Where the data says
         // otherwise, a decision the professor already made outranks one still
         // waiting, and the newest outranks an older rejection.
@@ -385,17 +372,7 @@ export default function MakeOffer() {
     fetchCandidates();
   }, [interviews]);
 
-  useEffect(() => {
-    const handleShowInstructions = () => {
-      setShowInstructions(true);
-    };
-
-    window.addEventListener('showInstructions', handleShowInstructions);
-
-    return () => {
-      window.removeEventListener('showInstructions', handleShowInstructions);
-    };
-  }, []);
+  useShowInstructionsListener(setShowInstructions);
 
   useEffect(() => {
     if (!candidates.length) return;
@@ -444,7 +421,7 @@ export default function MakeOffer() {
     if (!user || !interviews.length) return;
 
     const grouped = groupInterviewsByCandidate(interviews);
-    const voteData: { [key: number]: VoteData } = {};
+    const voteData: { [key: number]: RatingTotals } = {};
     const checkboxData: { [key: number]: boolean } = {};
 
     for (const [candidateIdStr, candidateInterviews] of Object.entries(grouped)) {
@@ -636,7 +613,6 @@ export default function MakeOffer() {
 
     const handleStudentRemoved = ({ groupId, classId }: { groupId: number; classId: number }) => {
       if (groupId === user.group_id && classId == user.class) {
-        // Reset confirmations for the selected candidate
         if (selectedCandidateId) {
           setOfferConfirmations((prev) => ({
             ...prev,
@@ -650,7 +626,6 @@ export default function MakeOffer() {
 
     const handleStudentAdded = ({ groupId, classId }: { groupId: number; classId: number }) => {
       if (groupId === user.group_id && classId == user.class) {
-        // Reset confirmations for the selected candidate
         if (selectedCandidateId) {
           setOfferConfirmations((prev) => ({
             ...prev,
@@ -687,7 +662,6 @@ export default function MakeOffer() {
     if (groupSize > 0 && selectedCandidateId) {
       const currentConfirmations = offerConfirmations[selectedCandidateId] || [];
 
-      // If everyone confirmed but group size increased, reset confirmations
       if (currentConfirmations.length > 0 && currentConfirmations.length >= groupSize) {
         setOfferConfirmations((prev) => ({
           ...prev,
@@ -831,8 +805,7 @@ export default function MakeOffer() {
 
   if (videosLoading) {
     return (
-      <div className="min-h-screen bg-white">
-        <Navbar />
+      <div className="min-h-full bg-white">
         <div className="flex-1 flex flex-col px-4 py-8">
           <div className="w-full p-6">
             <h1 className="text-3xl font-bold text-center text-black mb-6">
@@ -855,7 +828,7 @@ export default function MakeOffer() {
   if (!user || user.affiliation !== 'student') return null;
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-full bg-white">
       {showInstructions && (
         <Instructions
           instructions={offerInstructions}
@@ -865,7 +838,6 @@ export default function MakeOffer() {
         />
       )}
 
-      <Navbar />
       <div className="flex-1 flex flex-col px-4 py-8">
         <div className="w-full p-6">
           <h1 className="text-3xl font-bold text-center text-black mb-6">

@@ -1,24 +1,12 @@
 'use client';
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import NotesPage from '../components/note';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
-  const pathname = usePathname();
   const router = useRouter();
-
-  const progressStepPages = [
-    '/jobdes',
-    '/res-review',
-    '/res-review-group',
-    '/interview-stage',
-    '/makeOffer',
-  ];
-
-  const showHelpButton = progressStepPages.includes(pathname);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -37,10 +25,6 @@ const Navbar = () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, [isOpen]);
-
-  const handleShowInstructions = () => {
-    window.dispatchEvent(new CustomEvent('showInstructions'));
-  };
 
   return (
     <nav className="sticky top-0 z-50 navbar w-full relative">
@@ -63,17 +47,6 @@ const Navbar = () => {
           </Link>
         </div>
         <div className="flex items-center gap-2 ml-auto">
-          {/* Help button - smaller */}
-          {showHelpButton && (
-            <div className="bg-neu-red text-white px-3 py-1 rounded-md hover:bg-white border-2 border-black transition text-sm">
-              <button onClick={handleShowInstructions} className="w-full">
-                Instructions
-              </button>
-            </div>
-          )}
-          <div className="w-40 flex items-center">
-            <NotesPage />
-          </div>
           <Link
             href="/userProfile"
             className="flex items-center justify-center w-8 h-8 rounded-full bg-neu-red cursor-pointer transition duration-300 ease-in-out hover:bg-black hover:border-2 hover:border-neu-red relative"

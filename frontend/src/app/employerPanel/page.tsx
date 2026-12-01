@@ -1,7 +1,7 @@
 'use client';
 
 import Navbar from '../components/navbar';
-import { useProgress } from '../components/useProgress';
+import { useProgress } from '../../hooks/useProgress';
 
 export default function EmployerPannel() {
   useProgress();
