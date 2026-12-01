@@ -95,7 +95,7 @@ const Dashboard = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray0 font-rubik">
+    <div className="min-h-screen bg-gray0">
       <NavbarAdmin />
       <main className="max-w-[1248px] mx-auto px-6 pt-10 pb-16">
         <h1 className="text-[40px] leading-[48px] font-bold text-black">Your classes</h1>

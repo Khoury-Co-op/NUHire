@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { Button } from '../components/button';
 import { Card } from '../components/card';
-import { STEP_LABEL } from '../components/useProgress';
+import { STEP_LABEL } from '../../hooks/useProgress';
 import type { LiveStudent } from '../../types';
 import { MoveGroupDialog } from './MoveGroupDialog';
 import { initialOf, presenceOf, studentName } from './liveStudent';
