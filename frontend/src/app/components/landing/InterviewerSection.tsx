@@ -31,7 +31,7 @@ function ResumeStack() {
 
 export default function InterviewerSection() {
   return (
-    <section className="flex w-full flex-col bg-white lg:min-h-[1024px] lg:flex-row">
+    <section className="flex w-full flex-col lg:min-h-[1024px] lg:flex-row">
       <div
         aria-hidden="true"
         className="flex shrink-0 items-center justify-center overflow-hidden bg-blue-900 py-16 lg:w-[44.45%] lg:max-w-[640px] lg:py-0"

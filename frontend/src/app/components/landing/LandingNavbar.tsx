@@ -4,7 +4,7 @@ import NuhireLogoText from './NuhireLogoText';
 
 export default function LandingNavbar() {
   return (
-    <header className="flex w-full items-center justify-between bg-white">
+    <header className="flex w-full items-center justify-between">
       <div className="flex items-end px-4 py-4 sm:px-8">
         <Image
           src="/landing/nuhire-logo.png"
@@ -19,7 +19,10 @@ export default function LandingNavbar() {
 
       {/* Sized to the design system's App/Button (Body strong, 15/24 bold) at
           36px tall, keeping the landing frame's red pill outline and shadow. */}
-      <nav aria-label="Page sections" className="flex items-center gap-2 px-4 py-4 sm:px-8">
+      <nav
+        aria-label="Page sections"
+        className="flex items-center gap-2 bg-white px-4 py-4 sm:px-8"
+      >
         <a
           href="#about"
           className="flex h-9 items-center justify-center rounded-full border-2 border-red-600 bg-white px-5 text-[15px] font-bold leading-6 text-red-600 drop-shadow-[0_4px_2px_rgba(0,0,0,0.25)]"
