@@ -56,8 +56,8 @@ const STEPS = [
     key: 'employer',
     label: STEP_LABEL.employer,
     path: '/employerPanel',
-    emoji: '🚧',
-    desc: 'Coming Soon...',
+    emoji: '📊',
+    desc: 'See how every group in your class decided.',
   },
 ];
 
@@ -229,7 +229,6 @@ const Dashboard = () => {
 
   const handleFlip = (idx: number) => {
     if (!isStepUnlocked(STEPS[idx].key)) return;
-    if (STEPS[idx].key === 'employer') return;
     setFlipped((prev) => {
       const newArr = [...prev];
       newArr[idx] = !newArr[idx];
@@ -259,22 +258,19 @@ const Dashboard = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-6xl">
             {STEPS.map((step, idx) => {
               const unlocked = isStepUnlocked(step.key);
-              const isEmployerPanel = step.key === 'employer';
               return (
                 <div
                   key={step.key}
-                  className={`flip-card w-full aspect-[4/3] min-h-[200px] max-h-[280px] max-w-[500px] mx-auto perspective cursor-pointer ${!unlocked || isEmployerPanel ? 'opacity-60 cursor-not-allowed' : ''}`}
+                  className={`flip-card w-full aspect-[4/3] min-h-[200px] max-h-[280px] max-w-[500px] mx-auto perspective cursor-pointer ${!unlocked ? 'opacity-60 cursor-not-allowed' : ''}`}
                   onClick={() => handleFlip(idx)}
                   title={
-                    isEmployerPanel
-                      ? 'Coming Soon'
-                      : !jobDescription && step.key !== 'job_description'
-                        ? 'You need to be assigned a job description first.'
-                        : step.key === 'job_description' && !jobDescription
-                          ? 'You have not been assigned a job description yet.'
-                          : !unlocked
-                            ? 'Complete previous steps to unlock this stage.'
-                            : 'Click to flip'
+                    !jobDescription && step.key !== 'job_description'
+                      ? 'You need to be assigned a job description first.'
+                      : step.key === 'job_description' && !jobDescription
+                        ? 'You have not been assigned a job description yet.'
+                        : !unlocked
+                          ? 'Complete previous steps to unlock this stage.'
+                          : 'Click to flip'
                   }
                   style={{ pointerEvents: unlocked ? 'auto' : 'none' }}
                 >
@@ -288,7 +284,7 @@ const Dashboard = () => {
                     >
                       <span className="mb-2 text-neu-red text-center">{step.desc}</span>
                       <span className="text-2xl">{step.emoji}</span>
-                      {(!unlocked || isEmployerPanel) && (
+                      {!unlocked && (
                         <span className="text-4xl mt-4" title="Locked">
                           🔒
                         </span>

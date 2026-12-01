@@ -34,7 +34,7 @@ export const STEP_LABEL: Record<Step, string> = {
   res_2: 'Resume Review Group',
   interview: 'Interview Stage',
   offer: 'Make an Offer',
-  employer: 'Employer Panel',
+  employer: 'Class Debrief',
 };
 
 // The order a group walks the steps. Declared rather than derived from the keys

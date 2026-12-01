@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useSocket } from '../components/socketContext';
 import Navbar from '../components/navbar';
 import { usePathname } from 'next/navigation';
-import { useProgress } from '../../hooks/useProgress';
+import { STEP_LABEL, useProgress } from '../../hooks/useProgress';
 import Footer from '../components/footer';
 import Popup from '../components/popup';
 import axios from 'axios';
@@ -1063,7 +1063,7 @@ export default function MakeOffer() {
             }`}
             disabled={!acceptedOffer && !allRejected}
           >
-            Next: Employer Panel →
+            Next: {STEP_LABEL.employer} →
           </button>
         </footer>
       </div>
