@@ -68,9 +68,18 @@ export default function SessionHeader() {
             target="_blank"
             rel="noopener"
             aria-label="Screener results (opens in a new tab)"
-            className={SECONDARY_BUTTON}
+            className={`${SECONDARY_BUTTON} inline-flex items-center gap-2`}
           >
-            Screener results
+            <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" aria-hidden="true">
+              <path
+                d="M3 13V8M8 13V3M13 13V6"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </svg>
+            {/* The header has no room for the label below xl; the link's name carries it. */}
+            <span className="hidden xl:inline">Screener results</span>
           </a>
         )}
         <button
