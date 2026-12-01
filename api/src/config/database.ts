@@ -14,6 +14,7 @@
 
 import mysql, { Pool, PoolOptions } from 'mysql2';
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
+import type { ITXClientDenyList } from '@prisma/client/runtime/client';
 import { PrismaClient } from '../generated/prisma/client';
 
 /**
@@ -207,6 +208,29 @@ function createPrismaClient(settings: typeof POOL_DEFAULTS) {
 }
 
 export type PrismaDb = ReturnType<typeof createPrismaClient>;
+
+/**
+ * What a repository queries through: the shared client, or the one
+ * `$transaction` hands its callback. Repositories take this rather than
+ * `PrismaDb`, so the same methods also run inside a transaction. The exception
+ * is a repository with a method that opens a transaction itself: it takes
+ * `PrismaDb`, because a transaction client cannot open another one.
+ */
+export type DbClient = Omit<PrismaDb, ITXClientDenyList>;
+
+/** The made-up sample resumes seeded into every class. */
+export const DEFAULT_RESUME_PDFS = [
+  { title: 'sample1', file_path: 'uploads/resumes/sample1.pdf' },
+  { title: 'sample2', file_path: 'uploads/resumes/sample2.pdf' },
+  { title: 'sample3', file_path: 'uploads/resumes/sample3.pdf' },
+  { title: 'sample4', file_path: 'uploads/resumes/sample4.pdf' },
+  { title: 'sample5', file_path: 'uploads/resumes/sample5.pdf' },
+  { title: 'sample6', file_path: 'uploads/resumes/sample6.pdf' },
+  { title: 'sample7', file_path: 'uploads/resumes/sample7.pdf' },
+  { title: 'sample8', file_path: 'uploads/resumes/sample8.pdf' },
+  { title: 'sample9', file_path: 'uploads/resumes/sample9.pdf' },
+  { title: 'sample10', file_path: 'uploads/resumes/sample10.pdf' },
+];
 
 export class DatabaseService {
   private pool: Pool | null = null;
@@ -423,20 +447,7 @@ export class DatabaseService {
     }
 
     // Seed resume PDFs
-    const resumePdfs = [
-      { title: 'sample1', file_path: 'uploads/resumes/sample1.pdf' },
-      { title: 'sample2', file_path: 'uploads/resumes/sample2.pdf' },
-      { title: 'sample3', file_path: 'uploads/resumes/sample3.pdf' },
-      { title: 'sample4', file_path: 'uploads/resumes/sample4.pdf' },
-      { title: 'sample5', file_path: 'uploads/resumes/sample5.pdf' },
-      { title: 'sample6', file_path: 'uploads/resumes/sample6.pdf' },
-      { title: 'sample7', file_path: 'uploads/resumes/sample7.pdf' },
-      { title: 'sample8', file_path: 'uploads/resumes/sample8.pdf' },
-      { title: 'sample9', file_path: 'uploads/resumes/sample9.pdf' },
-      { title: 'sample10', file_path: 'uploads/resumes/sample10.pdf' },
-    ];
-
-    for (const resume of resumePdfs) {
+    for (const resume of DEFAULT_RESUME_PDFS) {
       try {
         await this.executeQuery(
           'INSERT IGNORE INTO Resume_pdfs (title, file_path, class_id) VALUES (?, ?, ?)',

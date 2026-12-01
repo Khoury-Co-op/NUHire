@@ -1,13 +1,12 @@
 'use client';
 export const dynamic = 'force-dynamic';
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+import { API_BASE_URL } from '../../lib/api';
 
 import { useState, useEffect, useRef } from 'react';
 import { Document, Page, pdfjs } from 'react-pdf';
 import { pdfSource } from '../../lib/pdfSource';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
-import Navbar from '../components/navbar';
 import Popup from '../components/popup';
 import Footer from '../components/footer';
 import { usePathname } from 'next/navigation';
@@ -15,8 +14,9 @@ import { useSocket } from '../components/socketContext';
 import { useAuth } from '../components/AuthContext';
 import Instructions from '../components/instructions';
 import { useProgressManager } from '../components/progress';
-import { useJobDescription } from '../components/useJobDescription';
+import { useJobDescription } from '../../hooks/useJobDescription';
 import { PageLoader } from '../components/spinner';
+import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -60,17 +60,7 @@ export default function JobDescriptionPage() {
     'Note any soft skills that are emphasized in the job description.',
   ];
 
-  useEffect(() => {
-    const handleShowInstructions = () => {
-      setShowInstructions(true);
-    };
-
-    window.addEventListener('showInstructions', handleShowInstructions);
-
-    return () => {
-      window.removeEventListener('showInstructions', handleShowInstructions);
-    };
-  }, []);
+  useShowInstructionsListener(setShowInstructions);
 
   useEffect(() => {
     if (user) updateProgress(user, 'job_description');
@@ -221,7 +211,7 @@ export default function JobDescriptionPage() {
   if (!user) return <div>Error: User not found.</div>;
 
   return (
-    <div className="h-screen flex flex-col bg-sand font-rubik overflow-hidden">
+    <div className="h-full flex flex-col bg-white overflow-hidden">
       {showInstructions && (
         <Instructions
           instructions={jobDesInstructions}
@@ -230,12 +220,11 @@ export default function JobDescriptionPage() {
           progress={0}
         />
       )}
-      <Navbar />
 
       {/* Main content area with fixed height */}
       <div className="flex-1 flex flex-col px-4 py-8 overflow-hidden">
         {/* Title */}
-        <div className="flex justify-center items-center font-rubik text-redHeader text-4xl font-bold mb-4">
+        <div className="flex justify-center items-center text-neu-red text-4xl font-bold mb-4">
           Job Description
         </div>
 
@@ -346,7 +335,7 @@ export default function JobDescriptionPage() {
             <button
               disabled={pageNumber <= 1}
               onClick={() => setPageNumber(pageNumber - 1)}
-              className="px-4 py-2 rounded bg-navy font-rubik text-white transition duration-300 hover:bg-redHeader disabled:bg-gray-300 disabled:cursor-not-allowed"
+              className="px-4 py-2 rounded bg-black text-white transition duration-300 hover:bg-neu-red disabled:bg-gray-300 disabled:cursor-not-allowed"
             >
               ← Previous
             </button>
@@ -358,7 +347,7 @@ export default function JobDescriptionPage() {
             <button
               disabled={pageNumber >= (numPages || 1)}
               onClick={() => setPageNumber(pageNumber + 1)}
-              className="px-4 py-2 rounded bg-navy font-rubik text-white transition duration-300 hover:bg-redHeader disabled:bg-gray-300 disabled:cursor-not-allowed"
+              className="px-4 py-2 rounded bg-black text-white transition duration-300 hover:bg-neu-red disabled:bg-gray-300 disabled:cursor-not-allowed"
             >
               Next →
             </button>
@@ -376,7 +365,7 @@ export default function JobDescriptionPage() {
               localStorage.setItem('progress', 'res_1');
               window.location.href = '/res-review';
             }}
-            className="px-4 py-2 bg-redHeader text-white rounded-lg shadow-md hover:bg-navy transition duration-300 font-rubik"
+            className="px-4 py-2 bg-neu-red text-white rounded-lg shadow-md hover:bg-black transition duration-300"
           >
             Next: Resume Review pt. 1 →
           </button>

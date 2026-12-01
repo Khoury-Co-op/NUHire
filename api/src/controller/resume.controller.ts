@@ -8,11 +8,15 @@ import { Pool } from 'mysql2';
 import { Server as SocketIOServer } from 'socket.io';
 import fs from 'fs';
 import path from 'path';
+import { extractPdfText } from '../config/pdfText';
+import { queueScreens, Screens } from '../config/screeningQueue';
+import { dbErrorStatus } from '../config/database';
 
 export class ResumeController {
   constructor(
     private db: Pool,
-    private io: SocketIOServer
+    private io: SocketIOServer,
+    private screens: Screens
   ) {}
 
   getFinishedCount = (req: AuthRequest, res: Response): void => {
@@ -120,7 +124,8 @@ export class ResumeController {
     const { student_id } = req.params;
     this.db.query('SELECT * FROM Resume WHERE student_id = ?', [student_id], (err, results) => {
       if (err) {
-        res.status(500).json({ error: err.message });
+        console.error('Error fetching resumes for student:', err);
+        res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch resumes' });
         return;
       }
       res.json(results);
@@ -150,7 +155,7 @@ export class ResumeController {
     this.db.query(getVotesQuery, [group_id, studentClass], (err, votes: any[]) => {
       if (err) {
         console.error('Error fetching votes:', err);
-        res.status(500).json({ error: err.message });
+        res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch votes' });
         return;
       }
 
@@ -183,14 +188,15 @@ export class ResumeController {
 
     this.db.query(query, [class_id], (err, results) => {
       if (err) {
-        res.status(500).json({ error: err.message });
+        console.error('Error fetching resume PDFs:', err);
+        res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch resume PDFs' });
         return;
       }
       res.json(results);
     });
   };
 
-  createResumePdf = (req: AuthRequest, res: Response): void => {
+  createResumePdf = async (req: AuthRequest, res: Response): Promise<void> => {
     const { resTitle, filePath, f_name, l_name, vid, class_id } = req.body;
 
     if (!resTitle || !filePath || !f_name || !l_name || !vid || !class_id) {
@@ -200,8 +206,10 @@ export class ResumeController {
       return;
     }
 
-    const resumeSql = 'INSERT INTO Resume_pdfs (title, file_path, class_id) VALUES (?, ?, ?)';
-    this.db.query(resumeSql, [resTitle, filePath, class_id], (err, resumeResult: any) => {
+    const text = await extractPdfText('Resume_pdfs', filePath);
+    const resumeSql =
+      'INSERT INTO Resume_pdfs (title, file_path, class_id, extracted_text) VALUES (?, ?, ?, ?)';
+    this.db.query(resumeSql, [resTitle, filePath, class_id, text], (err, resumeResult: any) => {
       if (err) {
         console.error('Error inserting resume:', err);
 
@@ -221,13 +229,15 @@ export class ResumeController {
 
       const candidateSql =
         'INSERT INTO Candidates (resume_id, interview, f_name, l_name) VALUES (?, ?, ?, ?)';
-      this.db.query(candidateSql, [resumeId, vid, f_name, l_name], (err2) => {
+      this.db.query(candidateSql, [resumeId, vid, f_name, l_name], async (err2) => {
         if (err2) {
           console.error('Error inserting candidate:', err2);
           res.status(500).json({ error: 'Database error' });
           return;
         }
 
+        // Only the rows go in here; the screens run in the background.
+        await queueScreens(this.screens, Number(class_id), { resumeId });
         res.json({
           message: 'Resume and candidate added successfully!',
           resumeId: resumeId,
@@ -372,7 +382,8 @@ export class ResumeController {
     const { id } = req.params;
     this.db.query('SELECT * FROM Resume_pdfs WHERE id = ?', [id], (err, results) => {
       if (err) {
-        res.status(500).json({ error: err.message });
+        console.error('Error fetching resume PDF:', err);
+        res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch resume PDF' });
         return;
       }
       res.json(results);
