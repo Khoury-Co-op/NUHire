@@ -4,7 +4,7 @@ import { API_BASE_URL } from '../../../lib/api';
 import { useAuth } from '../AuthContext';
 import PanelMessage from '../PanelMessage';
 import PdfPreview from '../PdfPreview';
-import { useJobDescription } from '../useJobDescription';
+import { useJobDescription } from '../../../hooks/useJobDescription';
 
 export default function JobTab() {
   const { user } = useAuth();

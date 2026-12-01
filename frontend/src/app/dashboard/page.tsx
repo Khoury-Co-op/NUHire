@@ -9,66 +9,66 @@ import { usePathname } from 'next/navigation';
 import Popup from '../components/popup';
 import Slideshow from '../components/slideshow';
 import { fetchProgress, useProgressManager } from '../components/progress';
-import { STEP_LABEL } from '../components/useProgress';
+import { STEP_LABEL } from '../../hooks/useProgress';
 import { useAuth } from '../components/AuthContext';
 import { useSocket } from '../components/socketContext';
 import { PageLoader } from '../components/spinner';
-import { useCatchUp } from '../components/useCatchUp';
-import { useJobDescription } from '../components/useJobDescription';
+import { useCatchUp } from '../../hooks/useCatchUp';
+import { useJobDescription } from '../../hooks/useJobDescription';
+
+const STEPS = [
+  {
+    key: 'job_description',
+    label: STEP_LABEL.job_description,
+    path: '/jobdes',
+    emoji: '📝',
+    desc: 'Review your assigned job description.',
+  },
+  {
+    key: 'res_1',
+    label: STEP_LABEL.res_1,
+    path: '/res-review',
+    emoji: '📄',
+    desc: 'Individually review candidate resumes.',
+  },
+  {
+    key: 'res_2',
+    label: STEP_LABEL.res_2,
+    path: '/res-review-group',
+    emoji: '👥',
+    desc: 'Discuss resumes with your group.',
+  },
+  {
+    key: 'interview',
+    label: STEP_LABEL.interview,
+    path: '/interview-stage',
+    emoji: '🎤',
+    desc: 'Interview selected candidates.',
+  },
+  {
+    key: 'offer',
+    label: STEP_LABEL.offer,
+    path: '/makeOffer',
+    emoji: '💼',
+    desc: 'Decide which candidate to hire.',
+  },
+  {
+    key: 'employer',
+    label: STEP_LABEL.employer,
+    path: '/employerPanel',
+    emoji: '🚧',
+    desc: 'Coming Soon...',
+  },
+];
 
 const Dashboard = () => {
   const { updateProgress } = useProgressManager();
   const socket = useSocket();
   const pathname = usePathname();
 
-  const steps = [
-    {
-      key: 'job_description',
-      label: STEP_LABEL.job_description,
-      path: '/jobdes',
-      emoji: '📝',
-      desc: 'Review your assigned job description.',
-    },
-    {
-      key: 'res_1',
-      label: STEP_LABEL.res_1,
-      path: '/res-review',
-      emoji: '📄',
-      desc: 'Individually review candidate resumes.',
-    },
-    {
-      key: 'res_2',
-      label: STEP_LABEL.res_2,
-      path: '/res-review-group',
-      emoji: '👥',
-      desc: 'Discuss resumes with your group.',
-    },
-    {
-      key: 'interview',
-      label: STEP_LABEL.interview,
-      path: '/interview-stage',
-      emoji: '🎤',
-      desc: 'Interview selected candidates.',
-    },
-    {
-      key: 'offer',
-      label: STEP_LABEL.offer,
-      path: '/makeOffer',
-      emoji: '💼',
-      desc: 'Decide which candidate to hire.',
-    },
-    {
-      key: 'employer',
-      label: STEP_LABEL.employer,
-      path: '/employerPanel',
-      emoji: '🚧',
-      desc: 'Coming Soon...',
-    },
-  ];
-
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
   const [progress, setProgress] = useState<string>('none');
-  const [flipped, setFlipped] = useState(Array(steps.length).fill(false));
+  const [flipped, setFlipped] = useState(Array(STEPS.length).fill(false));
   const { user, loading: userloading } = useAuth();
   const catchUp = useCatchUp(!!user);
   // The title alone decides which steps unlock; the hook also refetches it
@@ -94,11 +94,11 @@ const Dashboard = () => {
         localStorage.setItem('progress', currentProgress);
       }
 
-      setFlipped(Array(steps.length).fill(false));
+      setFlipped(Array(STEPS.length).fill(false));
     } catch (error) {
       console.error('Error refreshing dashboard UI:', error);
     }
-  }, [user?.group_id, user?.class]); // ✅ Only depends on user
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
@@ -110,7 +110,7 @@ const Dashboard = () => {
     };
 
     loadDashboardData();
-  }, [user]); // ✅ Only depends on user
+  }, [user]);
 
   useEffect(() => {
     if (!socket || !user) return;
@@ -133,7 +133,7 @@ const Dashboard = () => {
     return () => {
       socket.off('connect', handleReconnect);
     };
-  }, [socket, user]);
+  }, [refetchJob, socket, user]);
 
   const hasUpdatedPageRef = useRef(false);
 
@@ -188,7 +188,7 @@ const Dashboard = () => {
       await refreshDashboardUI();
 
       // Reset all flipped cards
-      setFlipped(Array(steps.length).fill(false));
+      setFlipped(Array(STEPS.length).fill(false));
     };
 
     const handleReceivePopup = ({ headline, message }: { headline: string; message: string }) => {
@@ -202,7 +202,7 @@ const Dashboard = () => {
       socket.off('jobUpdated', handleJobUpdated);
       socket.off('receivePopup', handleReceivePopup);
     };
-  }, [socket, user?.email, user?.group_id, user?.class, updateProgress]);
+  }, [socket, user, updateProgress, refreshDashboardUI]);
 
   const isStepUnlocked = (stepKey: string) => {
     // If no job description assigned, block all steps except job_description
@@ -220,16 +220,16 @@ const Dashboard = () => {
       return stepKey === 'job_description' && jobDescription;
     }
 
-    const stepIndex = steps.findIndex((step) => step.key === stepKey);
-    const progressIndex = steps.findIndex((step) => step.key === progress);
+    const stepIndex = STEPS.findIndex((step) => step.key === stepKey);
+    const progressIndex = STEPS.findIndex((step) => step.key === progress);
 
     const unlocked = stepIndex <= progressIndex;
     return unlocked;
   };
 
   const handleFlip = (idx: number) => {
-    if (!isStepUnlocked(steps[idx].key)) return;
-    if (steps[idx].key === 'employer') return;
+    if (!isStepUnlocked(STEPS[idx].key)) return;
+    if (STEPS[idx].key === 'employer') return;
     setFlipped((prev) => {
       const newArr = [...prev];
       newArr[idx] = !newArr[idx];
@@ -257,7 +257,7 @@ const Dashboard = () => {
         </div>
         <div className="flex-1 flex items-center justify-center">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-6xl">
-            {steps.map((step, idx) => {
+            {STEPS.map((step, idx) => {
               const unlocked = isStepUnlocked(step.key);
               const isEmployerPanel = step.key === 'employer';
               return (

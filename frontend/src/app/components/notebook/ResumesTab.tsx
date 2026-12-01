@@ -2,13 +2,13 @@
 
 import { useState } from 'react';
 import { API_BASE_URL } from '../../../lib/api';
-import type { ResumeListing } from '../../../types';
+import type { ResumePdfWithCandidate } from '../../../types';
 import { useAuth } from '../AuthContext';
 import PanelMessage from '../PanelMessage';
 import PdfPreview from '../PdfPreview';
 import { useResumes } from '../useResumes';
 
-const displayName = (resume: ResumeListing) =>
+const displayName = (resume: ResumePdfWithCandidate) =>
   [resume.first_name, resume.last_name].filter(Boolean).join(' ') || resume.title;
 
 export default function ResumesTab() {

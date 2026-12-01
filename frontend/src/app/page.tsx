@@ -1,112 +1,28 @@
-'use client';
-import Image from 'next/image';
-import Slideshow from './components/slideshow';
-import { API_BASE_URL } from '../lib/api';
-import './globals.css';
-import 'slick-carousel/slick/slick.css';
-import 'slick-carousel/slick/slick-theme.css';
+import LandingNavbar from './components/landing/LandingNavbar';
+import HeroSection from './components/landing/HeroSection';
+import AboutSection from './components/landing/AboutSection';
+import InterviewerSection from './components/landing/InterviewerSection';
+import FeedbackSection from './components/landing/FeedbackSection';
+import LandingFooter from './components/landing/LandingFooter';
+import LoginErrorPopup from './components/landing/LoginErrorPopup';
 
+// No 'use client' here: the page itself is static and renders on the server.
+// Only the pieces that hold state (the FAQ toggles, the role tabs and the
+// login error) opt in to the client, inside their own files.
+// The design's 4px dots on a 24px grid. The offset puts the first dot where the
+// Figma frame has it; an opaque bg-white on a card or step row covers the dots.
 export default function Home() {
-  const handleKeycloakLogin = () => {
-    window.location.href = `${API_BASE_URL}/auth/keycloak`;
-  };
-
-  const handleModeratorLogin = () => {
-    window.location.href = '/mod-signin';
-  };
-
   return (
-    <div className="flex flex-col min-h-screen items-center justify-center relative overflow-hidden">
-      {/* Slideshow Background */}
-      <Slideshow />
-
-      {/* Semi-transparent overlay for better text readability */}
-      <div className="absolute inset-0 bg-white/70 z-[1]" />
-
-      {/* Navigation Bar */}
-      <div className="w-full flex justify-end p-2 bg-black shadow-md text-2xl fixed top-0">
-        <button
-          onClick={handleModeratorLogin}
-          className="m-2 px-2 py-2 bg-white text-black border-4 border-neu-red rounded-md text-lg transition-opacity hover:opacity-60 active:opacity-30"
-        >
-          Admin
-        </button>
-      </div>
-
-      {/* Main Content */}
-      <main className="relative z-10 justify-center items-center flex flex-col p-10">
-        <div className="flex flex-col items-center justify-center gap-2">
-          {/* Acronym with aligned words */}
-          <div className="flex flex-col items-start p-8 rounded-2xl backdrop-blur-sm">
-            <div className="flex items-end">
-              <span className="text-7xl font-extrabold text-neu-red leading-none mr-0 font-mono align-bottom">
-                N
-              </span>
-              <span className="text-3xl font-bold text-black pb-0 align-bottom">ortheastern</span>
-            </div>
-            <div className="flex items-end">
-              <span className="text-7xl font-extrabold text-neu-red leading-none mr-0 font-mono align-bottom">
-                U
-              </span>
-              <span className="text-3xl font-bold text-black pb-0 align-bottom">niversity's</span>
-            </div>
-            <div className="flex items-end">
-              <span className="text-7xl font-extrabold text-neu-red leading-none mr-0 font-mono align-bottom">
-                H
-              </span>
-              <span className="text-3xl font-bold text-black pb-0 align-bottom">iring</span>
-            </div>
-            <div className="flex items-end">
-              <span className="text-7xl font-extrabold text-neu-red leading-none mr-0 font-mono align-bottom">
-                I
-              </span>
-              <span className="text-3xl font-bold text-black pb-0 align-bottom">nterviewing</span>
-            </div>
-            <div className="flex items-end">
-              <span className="text-7xl font-extrabold text-neu-red leading-none mr-0 font-mono align-bottom">
-                R
-              </span>
-              <span className="text-3xl font-bold text-black pb-0 align-bottom">ecruiting</span>
-            </div>
-            <div className="flex items-end">
-              <span className="text-7xl font-extrabold text-neu-red leading-none mr-0 font-mono align-bottom">
-                E
-              </span>
-              <span className="text-3xl font-bold text-black pb-0 align-bottom">xercise</span>
-            </div>
-          </div>
-        </div>
-        <p className="text-2xl italic mt-8 text-center text-black font-bold  px-6 py-3 rounded-lg backdrop-blur-sm">
-          Step into the employer's shoes!
-        </p>
-        <button
-          onClick={handleKeycloakLogin}
-          className="mt-6 px-6 py-4 bg-white text-black border-4 border-black rounded-md text-lg transition-opacity hover:opacity-60 active:opacity-30"
-        >
-          Click Here to Get Started
-        </button>
+    <div className="min-h-screen bg-white bg-[url(/landing/dot-grid.svg)] bg-[position:22px_6px]">
+      <LandingNavbar />
+      <main>
+        <HeroSection />
+        <AboutSection />
+        <InterviewerSection />
+        <FeedbackSection />
       </main>
-
-      {/* Footer */}
-      <footer className="w-full flex justify-center p-2 bg-black/90 backdrop-blur-sm shadow-md text-2xl fixed bottom-0 z-20">
-        <a
-          className="flex items-center text-gray-200 hover:text-blue-300 transition-colors duration-200"
-          href="https://discord.com/invite/jyvzqyJHy6"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image src="/discord.svg" alt="Discord icon" width={25} height={25} />
-          <span className="ml-2">Join our Discord</span>
-        </a>
-      </footer>
-
-      {/* Custom styles for monospace font */}
-      <style jsx>{`
-        @import url('https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@700&display=swap');
-        .font-mono {
-          font-family: 'Roboto Mono', monospace;
-        }
-      `}</style>
+      <LandingFooter />
+      <LoginErrorPopup />
     </div>
   );
 }

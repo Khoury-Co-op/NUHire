@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { API_BASE_URL } from '../../lib/api';
-import { useSocket } from './socketContext';
-import type { User } from '../../types';
+import { API_BASE_URL } from '../lib/api';
+import { useSocket } from '../app/components/socketContext';
+import type { User } from '../types';
 
 export interface JobDescription {
   title: string;

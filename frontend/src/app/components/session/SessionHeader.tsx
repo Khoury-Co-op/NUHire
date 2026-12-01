@@ -8,7 +8,7 @@ import { useAuth } from '../AuthContext';
 import { useNotebook } from '../NotebookContext';
 import Popup from '../popup';
 import { fetchProgress } from '../progress';
-import { furthestStep } from '../useProgress';
+import { furthestStep } from '../../../hooks/useProgress';
 import SessionStepper from './SessionStepper';
 import { stepForRoute } from './sessionSteps';
 
