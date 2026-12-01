@@ -38,8 +38,8 @@ export default function SessionHeader() {
     };
   }, [user]);
 
-  // A student looking back at an earlier page still sees where the group is.
-  // The page is the floor while the saved step loads, and on the job
+  // The student's own saved step, which moves forward with the group at each
+  // gate. The page they are on is the floor while it loads, and on the job
   // description, whose own progress write may land after this read.
   const step = furthestStep(savedStep, stepForRoute(pathname) ?? 'none');
 
