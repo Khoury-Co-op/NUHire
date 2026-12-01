@@ -1,9 +1,8 @@
-// src/controller/group.controller.ts
-
 import { Response } from 'express';
 import { AuthRequest } from '../models/AuthRequest';
 import { User, isAdmin } from '../models/User';
 import { Pool, RowDataPacket } from 'mysql2';
+import { Server as SocketIOServer } from 'socket.io';
 import { PoolConnection } from 'mysql2/promise';
 import {
   RES_REVIEW_BARRIER_STEP,
@@ -12,18 +11,19 @@ import {
   evaluateGroupBarrier,
 } from '../config/socket';
 import { STEP_ORDER, STEP_TO_ROUTE, leftmostStep, recordStep } from '../config/steps';
+import { dbNow } from '../config/database';
 
 // A student moved into a group arrives there now, whatever their stamp says.
 // Kept, a stamp from before the new group's barrier released makes them look
 // present all along: the barrier reads closed for a group already through it,
 // and the student is never offered the catch-up. Someone never stamped stays
-// unstamped, since they still have not shown up.
-const RESTAMP_ON_MOVE = 'present_at = IF(present_at IS NULL, NULL, CURRENT_TIMESTAMP)';
+// unstamped, since they still have not shown up. The `?` takes dbNow().
+const RESTAMP_ON_MOVE = 'present_at = IF(present_at IS NULL, NULL, ?)';
 
 export class GroupController {
   constructor(
     private db: Pool,
-    private io: any
+    private io: SocketIOServer
   ) {}
 
   // Re-evaluate a group's barrier after its roster changed, and release the
@@ -36,6 +36,21 @@ export class GroupController {
         console.error(`Error recounting the barrier for group ${groupId}/${classId}:`, error);
       }
     );
+  }
+
+  // The group a student is in before a change moves them out of it, so that
+  // group's barrier can be recounted too.
+  private async currentGroupId(
+    email: string,
+    classId: number | string
+  ): Promise<number | undefined> {
+    const [rows] = await this.db
+      .promise()
+      .query<(RowDataPacket & Pick<User, 'group_id'>)[]>(
+        'SELECT group_id FROM Users WHERE email = ? AND class = ?',
+        [email, classId]
+      );
+    return rows[0]?.group_id ?? undefined;
   }
 
   getGroups = async (req: AuthRequest, res: Response): Promise<void> => {
@@ -175,7 +190,7 @@ export class GroupController {
     });
   };
 
-  reassignStudent = (req: AuthRequest, res: Response): void => {
+  reassignStudent = async (req: AuthRequest, res: Response): Promise<void> => {
     const { email, new_group_id, class_id } = req.body;
 
     if (!email || !new_group_id || !class_id) {
@@ -185,9 +200,18 @@ export class GroupController {
       return;
     }
 
+    let studentGroupId: number | undefined;
+    try {
+      studentGroupId = await this.currentGroupId(email, class_id);
+    } catch (lookupErr) {
+      console.error('Error fetching student group:', lookupErr);
+      res.status(500).json({ error: 'Failed to fetch student information' });
+      return;
+    }
+
     const updateQuery = `UPDATE Users SET group_id = ?, ${RESTAMP_ON_MOVE} WHERE email = ? AND class = ?`;
 
-    this.db.query(updateQuery, [new_group_id, email, class_id], (err, result: any) => {
+    this.db.query(updateQuery, [new_group_id, dbNow(), email, class_id], (err, result: any) => {
       if (err) {
         console.error('Error reassigning student to new group:', err);
         res.status(500).json({ error: 'Failed to reassign student' });
@@ -199,7 +223,6 @@ export class GroupController {
         return;
       }
 
-      // Emit socket event to notify the NEW group
       const roomId = `group_${new_group_id}_class_${class_id}`;
       this.io.to(roomId).emit('studentAddedToGroup', {
         groupId: new_group_id,
@@ -231,11 +254,11 @@ export class GroupController {
 
       clearStale(() => {
         // The roster is what the barrier counts against, so a change to it can
-        // open or close the gate. Re-evaluating here is what stops a group that
-        // was waiting on somebody who has just been moved out from waiting
-        // forever. (The OLD group is not recounted: this handler never learns
-        // which group the student came from. That is TCH-16.)
+        // open or close the gate, in the group joined and the group left.
         this.recountBarrier(class_id, new_group_id);
+        if (studentGroupId && Number(studentGroupId) !== Number(new_group_id)) {
+          this.recountBarrier(class_id, studentGroupId);
+        }
 
         res.json({
           message: 'Student reassigned successfully',
@@ -257,7 +280,6 @@ export class GroupController {
       return;
     }
 
-    // First get the student's group_id before removing them
     const getGroupQuery = 'SELECT group_id FROM Users WHERE email = ? AND class = ?';
 
     this.db.query(getGroupQuery, [email, class_id], (err, results: any) => {
@@ -283,7 +305,6 @@ export class GroupController {
           return;
         }
 
-        // Emit socket event to notify the group
         if (studentGroupId && this.io) {
           const roomId = `group_${studentGroupId}_class_${class_id}`;
           this.io.to(roomId).emit('studentRemovedFromGroup', {
@@ -351,9 +372,9 @@ export class GroupController {
       );
       if (online.length > 0) {
         await conn.query(
-          `UPDATE Users SET present_at = CURRENT_TIMESTAMP
+          `UPDATE Users SET present_at = ?
             WHERE class = ? AND present_at IS NULL AND email IN (${online.map(() => '?').join(',')})`,
-          [classId, ...online]
+          [dbNow(), classId, ...online]
         );
       }
       await conn.commit();
@@ -519,7 +540,6 @@ export class GroupController {
       return;
     }
 
-    // Check if the student exists in the database
     const checkStudentQuery = 'SELECT * FROM Users WHERE email = ?';
 
     this.db.query(checkStudentQuery, [email], (checkErr, checkResults: any[]) => {
@@ -529,7 +549,6 @@ export class GroupController {
         return;
       }
 
-      // If student doesn't exist, create them
       if (!checkResults || checkResults.length === 0) {
         const insertQuery = `
           INSERT INTO Users (email, affiliation, class, group_id)
@@ -543,7 +562,6 @@ export class GroupController {
             return;
           }
 
-          // Emit socket event to notify the group
           const roomId = `group_${group_id}_class_${class_id}`;
           this.io.to(roomId).emit('studentAddedToGroup', {
             groupId: group_id,
@@ -567,54 +585,64 @@ export class GroupController {
         return;
       }
 
-      // Student exists, check if they're already in this specific class
       const existingStudent = checkResults[0];
 
-      if (existingStudent.class === class_id) {
+      if (Number(existingStudent.class) === Number(class_id)) {
         res.status(409).json({ error: 'Student already exists in this class' });
         return;
       }
 
-      // Student exists but not in this class, update their class and group
       const updateQuery = `UPDATE Users SET class = ?, group_id = ?, ${RESTAMP_ON_MOVE} WHERE email = ?`;
 
-      this.db.query(updateQuery, [class_id, group_id, email], (updateErr, updateResult: any) => {
-        if (updateErr) {
-          console.error('Error updating student:', updateErr);
-          res.status(500).json({ error: 'Failed to add student to class and group' });
-          return;
+      this.db.query(
+        updateQuery,
+        [class_id, group_id, dbNow(), email],
+        (updateErr, updateResult: any) => {
+          if (updateErr) {
+            console.error('Error updating student:', updateErr);
+            res.status(500).json({ error: 'Failed to add student to class and group' });
+            return;
+          }
+
+          if (updateResult.affectedRows === 0) {
+            res.status(404).json({ error: 'Student not added' });
+            return;
+          }
+
+          const roomId = `group_${group_id}_class_${class_id}`;
+          this.io.to(roomId).emit('studentAddedToGroup', {
+            groupId: group_id,
+            classId: class_id,
+          });
+
+          this.recountBarrier(class_id, group_id);
+
+          res.json({
+            message: 'Student added to group successfully',
+            email,
+            group_id,
+            class_id,
+            action: 'updated',
+          });
         }
-
-        if (updateResult.affectedRows === 0) {
-          res.status(404).json({ error: 'Student not added' });
-          return;
-        }
-
-        // Emit socket event to notify the group
-        const roomId = `group_${group_id}_class_${class_id}`;
-        this.io.to(roomId).emit('studentAddedToGroup', {
-          groupId: group_id,
-          classId: class_id,
-        });
-
-        this.recountBarrier(class_id, group_id);
-
-        res.json({
-          message: 'Student added to group successfully',
-          email,
-          group_id,
-          class_id,
-          action: 'updated',
-        });
-      });
+      );
     });
   };
 
-  deleteStudent = (req: AuthRequest, res: Response): void => {
+  deleteStudent = async (req: AuthRequest, res: Response): Promise<void> => {
     const { email, class_id } = req.body;
 
     if (!email || !class_id) {
       res.status(400).json({ error: 'Missing required fields: email, class_id' });
+      return;
+    }
+
+    let studentGroupId: number | undefined;
+    try {
+      studentGroupId = await this.currentGroupId(email, class_id);
+    } catch (lookupErr) {
+      console.error('Error fetching student group:', lookupErr);
+      res.status(500).json({ error: 'Failed to fetch student information' });
       return;
     }
 
@@ -630,6 +658,9 @@ export class GroupController {
           res.status(404).json({ error: 'Student not found' });
           return;
         }
+
+        if (studentGroupId) this.recountBarrier(class_id, studentGroupId);
+
         res.json({ message: 'Student deleted successfully', email, class_id });
       }
     );
@@ -657,13 +688,9 @@ export class GroupController {
     });
   };
 
-  // How many members of this group have finished a step, answered over HTTP.
-  //
-  // The release used to reach a client as one socket event at one instant. A
-  // student whose socket had dropped — the client gives up after five retries —
-  // never got it and had no other way to ask, so they sat on a page their group
-  // had left. This is that question without a socket: a client can poll it and
-  // recover on its own.
+  // How many members of this group have finished a step, answered over HTTP,
+  // so a client that missed the release event while its socket was down can
+  // poll and recover on its own.
   getBarrierStatus = async (req: AuthRequest, res: Response): Promise<void> => {
     const { classId, groupId } = req.params;
     const user: User = req.user!;
@@ -746,35 +773,23 @@ export class GroupController {
     });
   };
 
-  // The professor's way past a stuck group.
+  // The professor's way past a stuck group. Writes the step for every member,
+  // records the barrier behind it as satisfied so nothing pulls them back, and
+  // emits moveGroup to the room.
   //
-  // `moveGroup` is otherwise emitted only by students, so when a group
-  // deadlocked the only recourse was editing the database mid-class. This
-  // writes the step for every member, records the barrier behind it as
-  // satisfied so nothing pulls them back, and then emits moveGroup to the room.
+  // `target_step` must be the step right after the group's current one (its
+  // slowest member's, the number getProgress shows the professor). That is the
+  // only move the clients can follow: each page's moveGroup handler navigates
+  // only to its own successor, and useProgress redirects only a student who is
+  // ahead of their server step. A group pushed two steps would ignore the emit
+  // and stay put, while the professor got a 200 saying it worked.
   //
-  // `target_step` must be the step immediately after the group's current one
-  // (its slowest member's, the same number getProgress shows the professor).
-  // That is not a policy choice; it is the only move the clients can follow.
-  // Each page's moveGroup handler navigates only to ITS OWN successor and
-  // drops any other targetPage (res-review takes /res-review-group,
-  // res-review-group takes the next page and writes 'interview', interview-
-  // stage takes /makeOffer), and useProgress redirects only a student who is
-  // AHEAD of their server step, never one who is behind. So a group pushed two
-  // steps at once would sit on a page that ignored the emit, with a 200 in the
-  // professor's hand saying it worked, and a reload would not move them
-  // either. Refusing anything but the next step keeps what was written and
-  // what the room will do in agreement.
+  // /jobdes and /makeOffer have no moveGroup listener, so job_description ->
+  // res_1 and offer -> employer write the rows but nobody navigates.
   //
-  // Two next-step moves still land silently: /jobdes and /makeOffer register
-  // no moveGroup listener at all, so job_description -> res_1 and offer ->
-  // employer write the rows and nobody navigates. That is a frontend gap this
-  // handler cannot close from here.
-  //
-  // Works with nobody connected: the Progress and Step_Completion rows are
-  // what the barrier reads, and it is re-evaluated when a socket joins the
-  // room, so a member who reconnects later is released by that rather than by
-  // having heard the emit. They are not teleported; their button unlocks.
+  // Works with nobody connected: the barrier is re-evaluated when a socket
+  // joins the room, so a member who reconnects later finds their button
+  // unlocked rather than being moved.
   forceAdvance = async (req: AuthRequest, res: Response): Promise<void> => {
     const { class_id, group_id, target_step } = req.body;
 
@@ -796,11 +811,8 @@ export class GroupController {
     }
 
     // Declared outside the try so `finally` can release it, but checked out
-    // INSIDE the try. This is an async handler under Express 4, which does not
-    // catch a rejected promise; with getConnection() ahead of the try, a full
-    // pool or a DB that is down rejected past every handler here, the process
-    // logged an unhandledRejection, and the professor's request never got a
-    // response at all, in front of a class, with nothing to click.
+    // inside it: Express 4 does not catch a rejected promise, so a full pool
+    // or a down database would otherwise leave the professor with no response.
     let conn: PoolConnection | undefined;
 
     try {

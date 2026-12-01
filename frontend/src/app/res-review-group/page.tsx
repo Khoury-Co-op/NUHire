@@ -1,22 +1,24 @@
 'use client';
 export const dynamic = 'force-dynamic';
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+import { API_BASE_URL } from '../../lib/api';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Instructions from '../components/instructions';
 import Navbar from '../components/navbar';
 import { usePathname, useRouter } from 'next/navigation';
-import { useProgress } from '../components/useProgress';
+import { useProgress } from '../../hooks/useProgress';
 import Footer from '../components/footer';
 import Popup from '../components/popup';
 import { useProgressManager } from '../components/progress';
 import { useSocket } from '../components/socketContext';
 import { useAuth } from '../components/AuthContext';
+import { useJobDescription } from '../../hooks/useJobDescription';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
 import { Document, Page, pdfjs } from 'react-pdf';
 import { pdfSource } from '../../lib/pdfSource';
 import { PageLoader } from '../components/spinner';
 import type { DbBool, Resume } from '../../types';
+import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -61,7 +63,7 @@ export default function ResReviewGroup() {
 
   // Job description state
   const [showJobDescription, setShowJobDescription] = useState(false);
-  const [jobDescPath, setJobDescPath] = useState('');
+  const jobDescPath = useJobDescription(user).job?.filePath ?? '';
   const [jobDescNumPages, setJobDescNumPages] = useState<number | null>(null);
   const [jobDescPageNumber, setJobDescPageNumber] = useState(1);
 
@@ -100,38 +102,6 @@ export default function ResReviewGroup() {
     'Click on a candidate card to preview their resume.',
     'You will then watch the interviews of the candidates selected.',
   ];
-
-  // Fetch job description for the group
-  useEffect(() => {
-    const fetchJobDescription = async () => {
-      if (!user?.group_id || !user?.class) return;
-
-      try {
-        // First get the job assignment
-        const assignmentResponse = await fetch(
-          `${API_BASE_URL}/jobs/assignment/${user.group_id}/${user.class}`,
-          { credentials: 'include' }
-        );
-        const assignmentData = await assignmentResponse.json();
-
-        if (assignmentData.job) {
-          // Then get the job description details
-          const jobResponse = await fetch(
-            `${API_BASE_URL}/jobs/title?title=${encodeURIComponent(assignmentData.job)}&class_id=${user.class}`,
-            { credentials: 'include' }
-          );
-          const jobData = await jobResponse.json();
-          if (jobData.file_path) {
-            setJobDescPath(jobData.file_path);
-          }
-        }
-      } catch (error) {
-        console.error('Error fetching job description:', error);
-      }
-    };
-
-    fetchJobDescription();
-  }, [user?.group_id, user?.class]);
 
   // Fetch group size
   useEffect(() => {
@@ -220,7 +190,7 @@ export default function ResReviewGroup() {
 
         setResumes(formatted);
       } catch (error) {
-        console.error('❌ [INITIAL-FETCH] Error:', error);
+        console.error('Error fetching initial data:', error);
       }
     };
 
@@ -338,7 +308,7 @@ export default function ResReviewGroup() {
           localStorage.setItem('progress', 'interview');
           window.location.href = targetPage;
         } catch (err) {
-          console.error('[handleMoveGroup] Error:', err);
+          console.error('Error moving group:', err);
         }
       }
     };
@@ -354,7 +324,7 @@ export default function ResReviewGroup() {
           .then((data) => {
             setGroupSize(data.count);
           })
-          .catch((err) => console.error('❌ [STUDENT-ADDED] Failed to fetch group size:', err));
+          .catch((err) => console.error('Failed to fetch group size:', err));
       }
     };
 
@@ -429,17 +399,7 @@ export default function ResReviewGroup() {
     }
   }, [socket, user?.email, pathname]);
 
-  useEffect(() => {
-    const handleShowInstructions = () => {
-      setShowInstructions(true);
-    };
-
-    window.addEventListener('showInstructions', handleShowInstructions);
-
-    return () => {
-      window.removeEventListener('showInstructions', handleShowInstructions);
-    };
-  }, []);
+  useShowInstructionsListener(setShowInstructions);
 
   const handleCheckboxChange = (resume_number: number) => {
     const currentChecked = checkedState[resume_number] || false;
@@ -541,7 +501,7 @@ export default function ResReviewGroup() {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-sand font-rubik overflow-hidden">
+    <div className="h-screen flex flex-col bg-white overflow-hidden">
       {showInstructions && (
         <Instructions
           instructions={resumeInstructions}
@@ -555,9 +515,9 @@ export default function ResReviewGroup() {
       <div className="flex-1 flex px-8 py-4 gap-6 overflow-hidden">
         {/* Resume/Job Description Viewer */}
         <div className="w-1/2 flex flex-col overflow-hidden">
-          <div className="mb-3 p-3 bg-gray-100 border-2 border-northeasternRed rounded-lg flex-shrink-0">
+          <div className="mb-3 p-3 bg-gray-100 border-2 border-neu-red rounded-lg flex-shrink-0">
             <div className="flex items-center justify-between mb-1">
-              <h3 className="font-bold text-navy text-sm">📖 Document Viewer</h3>
+              <h3 className="font-bold text-black text-sm">📖 Document Viewer</h3>
               <button
                 onClick={() => {
                   setShowJobDescription(!showJobDescription);
@@ -568,7 +528,7 @@ export default function ResReviewGroup() {
                 {showJobDescription ? 'View Resume' : 'View Job Description'}
               </button>
             </div>
-            <p className="text-xs text-navy">
+            <p className="text-xs text-black">
               {showJobDescription
                 ? 'Viewing the job description. This viewer is for your personal use.'
                 : "Click on any candidate card to preview their resume. This viewer is for your personal use - other group members won't see what you're viewing here."}
@@ -576,22 +536,22 @@ export default function ResReviewGroup() {
           </div>
 
           {showJobDescription && jobDescPath ? (
-            <div className="flex-1 flex flex-col border-4 border-northeasternBlack rounded-lg overflow-hidden bg-white">
+            <div className="flex-1 flex flex-col border-4 border-black rounded-lg overflow-hidden bg-white">
               {/* Page navigation for job description */}
               {jobDescNumPages && jobDescNumPages > 1 && (
-                <div className="flex items-center justify-between bg-navy px-2 py-1">
+                <div className="flex items-center justify-between bg-black px-2 py-1">
                   <button
-                    className="px-2 py-0.5 bg-sand text-navy rounded disabled:opacity-50 text-xs"
+                    className="px-2 py-0.5 bg-white text-black rounded disabled:opacity-50 text-xs"
                     onClick={() => setJobDescPageNumber((prev) => Math.max(1, prev - 1))}
                     disabled={jobDescPageNumber <= 1}
                   >
                     ←
                   </button>
-                  <span className="text-sand text-xs font-semibold">
+                  <span className="text-white text-xs font-semibold">
                     Page {jobDescPageNumber} / {jobDescNumPages}
                   </span>
                   <button
-                    className="px-2 py-0.5 bg-sand text-navy rounded disabled:opacity-50 text-xs"
+                    className="px-2 py-0.5 bg-white text-black rounded disabled:opacity-50 text-xs"
                     onClick={() =>
                       setJobDescPageNumber((prev) => Math.min(jobDescNumPages, prev + 1))
                     }
@@ -625,7 +585,7 @@ export default function ResReviewGroup() {
               </div>
             </div>
           ) : selectedResume ? (
-            <div className="flex-1 border-4 border-northeasternBlack rounded-lg overflow-hidden">
+            <div className="flex-1 border-4 border-black rounded-lg overflow-hidden">
               <iframe
                 src={`${getResumeUrl(selectedResume.file_path)}#toolbar=0&navpanes=0&statusbar=0&messages=0`}
                 title={`Resume Preview ${selectedResume.resume_number}`}
@@ -643,9 +603,9 @@ export default function ResReviewGroup() {
 
         {/* Candidate Cards */}
         <div className="w-1/2 flex flex-col overflow-hidden">
-          <div className="mb-3 p-3 bg-gray-100 border-2 border-northeasternRed rounded-lg flex-shrink-0">
-            <h3 className="font-bold text-navy mb-1 text-sm">✅ Group Selection (Shared)</h3>
-            <p className="text-xs text-navy">
+          <div className="mb-3 p-3 bg-gray-100 border-2 border-neu-red rounded-lg flex-shrink-0">
+            <h3 className="font-bold text-black mb-1 text-sm">✅ Group Selection (Shared)</h3>
+            <p className="text-xs text-black">
               Select exactly 4 resumes as a group to advance to interviews. Click a card to preview,
               check the box to select. Changes are visible to all team members in real-time.
             </p>
@@ -662,12 +622,12 @@ export default function ResReviewGroup() {
                   key={n}
                   onClick={() => handleCardClick(n)}
                   className={`bg-gray-100 border-2 rounded-lg shadow-lg p-3 flex flex-col justify-between transition cursor-pointer hover:shadow-xl ${
-                    isSelected ? 'border-blue-500 bg-blue-50' : 'border-northeasternRed'
+                    isSelected ? 'border-blue-500 bg-blue-50' : 'border-neu-red'
                   }`}
                 >
                   {/* Name and votes on same line */}
                   <div className="flex items-center justify-between mb-2">
-                    <h3 className="text-xl font-semibold text-navy">
+                    <h3 className="text-xl font-semibold text-black">
                       {resume.first_name} {resume.last_name}
                     </h3>
 
@@ -700,7 +660,7 @@ export default function ResReviewGroup() {
                       onChange={() => handleCheckboxChange(n)}
                       className="mr-1.5 h-3 w-3"
                     />
-                    <span className="text-navy font-semibold text-m">Select for Interview</span>
+                    <span className="text-black font-semibold text-m">Select for Interview</span>
                   </label>
                 </div>
               );
@@ -713,7 +673,7 @@ export default function ResReviewGroup() {
         <button
           onClick={() => router.push('/res-review')}
           disabled={true}
-          className="px-3 py-1.5 bg-redHeader text-white rounded-lg shadow hover:bg-blue-400 transition text-sm opacity-50 cursor-not-allowed"
+          className="px-3 py-1.5 bg-neu-red text-white rounded-lg shadow hover:bg-blue-400 transition text-sm opacity-50 cursor-not-allowed"
         >
           ← Back: Resume Review Pt.1
         </button>
@@ -726,7 +686,7 @@ export default function ResReviewGroup() {
               {selectedCount}/4 candidates selected
             </p>
             {selectedCount === 4 && (
-              <p className="text-xs text-navy">
+              <p className="text-xs text-black">
                 Team Confirmation: {teamConfirmations.length}/{groupSize} members ready
               </p>
             )}
@@ -771,7 +731,7 @@ export default function ResReviewGroup() {
               disabled={selectedCount !== 4 || teamConfirmations.length < groupSize}
               className={`px-4 py-1.5 rounded-lg shadow font-bold transition text-sm ${
                 selectedCount === 4 && teamConfirmations.length >= groupSize
-                  ? 'bg-redHeader text-white hover:bg-blue-400'
+                  ? 'bg-neu-red text-white hover:bg-blue-400'
                   : 'bg-gray-300 text-gray-600 cursor-not-allowed'
               }`}
             >

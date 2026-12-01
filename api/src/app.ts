@@ -38,7 +38,7 @@ export class App {
   public app: Application;
   public server: HTTPServer;
   public io: SocketIOServer;
-  private sessionStore: any;
+  private sessionStore?: session.Store;
   public onlineStudents: Record<string, string> = {};
 
   constructor(
@@ -154,9 +154,7 @@ export class App {
       );
 
       if (recentCalls.length > 50) {
-        console.warn(
-          `⚠️  WARNING: ${route} called ${recentCalls.length} times in the last minute!`
-        );
+        console.warn(`WARNING: ${route} called ${recentCalls.length} times in the last minute!`);
       }
 
       next();
@@ -207,7 +205,7 @@ export class App {
     this.app.use('/interview', interviewRoutes(this.db, this.io));
     this.app.use('/jobs', jobRoutes(this.db, this.io, this.onlineStudents));
     this.app.use('/groups', groupRoutes(this.db, this.io));
-    this.app.use('/moderator', moderatorRoutes(this.db));
+    this.app.use('/moderator', moderatorRoutes(this.db, this.prisma));
     this.app.use('/notes', noteRoutes(this.prisma));
     this.app.use('/offers', offerRoutes(this.db));
     this.app.use('/progress', progressRoutes(this.db, this.io));
@@ -233,7 +231,7 @@ export class App {
 
   public listen(port: number): void {
     this.server.listen(port, () => {
-      console.log(`🚀 Server running`);
+      console.info(`Server running`);
     });
   }
 }
