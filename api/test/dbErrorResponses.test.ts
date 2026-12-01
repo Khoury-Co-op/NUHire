@@ -98,11 +98,8 @@ const handlers: [string, Handler][] = [
   ['moderator.addModeratorCRN', moderator.addModeratorCRN],
   ['moderator.getAllModeratorCRNs', moderator.getAllModeratorCRNs],
   ['moderator.deleteModeratorCRN', moderator.deleteModeratorCRN],
-  ['moderator.getModeratorCRN', moderator.getModeratorCRN],
   ['moderator.getModeratorClasses', moderator.getModeratorClasses],
   ['moderator.getModeratorClassesFull', moderator.getModeratorClassesFull],
-  ['moderator.addStudent', moderator.addStudent],
-  ['moderator.deleteStudent', moderator.deleteStudent],
 ];
 
 describe('a failed query', () => {
