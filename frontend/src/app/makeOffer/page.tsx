@@ -7,7 +7,6 @@ import { usePathname } from 'next/navigation';
 import { useProgress } from '../../hooks/useProgress';
 import Footer from '../components/footer';
 import Popup from '../components/popup';
-import axios from 'axios';
 import Instructions from '../components/instructions';
 import { useProgressManager } from '../components/progress';
 import { useAuth } from '../components/AuthContext';
@@ -256,14 +255,13 @@ export default function MakeOffer() {
 
       const updateCurrentPage = async () => {
         try {
-          await axios.post(
-            `${API_BASE_URL}/users/update-currentpage`,
-            {
-              page: 'makeofferpage',
-              user_email: user.email,
-            },
-            { withCredentials: true }
-          );
+          const response = await fetch(`${API_BASE_URL}/users/update-currentpage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ page: 'makeofferpage', user_email: user.email }),
+            credentials: 'include',
+          });
+          if (!response.ok) throw new Error(`Page update failed with ${response.status}`);
         } catch (error) {
           console.error('Error updating current page:', error);
         }

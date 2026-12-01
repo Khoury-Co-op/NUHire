@@ -9,7 +9,6 @@ import { usePathname } from 'next/navigation';
 import { useSocket } from '../components/socketContext';
 import RatingSlider from '../components/ratingSlider';
 import Popup from '../components/popup';
-import axios from 'axios';
 import { useAuth } from '../components/AuthContext';
 import { useJobDescription } from '../../hooks/useJobDescription';
 import { useProgressManager } from '../components/progress';
@@ -113,14 +112,15 @@ export default function Interview() {
 
   const fetchFinished = async () => {
     try {
-      const response = await axios.get(`${API_BASE_URL}/interview/status/finished-count`, {
-        params: { group_id: user?.group_id, class_id: user?.class },
-        withCredentials: true,
-      });
+      const response = await fetch(
+        `${API_BASE_URL}/interview/status/finished-count?group_id=${user?.group_id}&class_id=${user?.class}`,
+        { credentials: 'include' }
+      );
+      if (!response.ok) throw new Error(`Finished count failed with ${response.status}`);
 
-      const newGroupSubmissions = response.data.finishedCount;
-      setGroupSubmissions(newGroupSubmissions);
-      setGroupFinished(groupSize > 0 && newGroupSubmissions >= groupSize);
+      const { finishedCount }: { finishedCount: number } = await response.json();
+      setGroupSubmissions(finishedCount);
+      setGroupFinished(groupSize > 0 && finishedCount >= groupSize);
     } catch (err) {
       console.error('Failed to fetch finished count:', err);
     }
@@ -184,12 +184,13 @@ export default function Interview() {
       setVideosLoading(true);
 
       try {
-        const resumeResponse = await axios.get(
+        const resumeResponse = await fetch(
           `${API_BASE_URL}/resume/group/${user.group_id}?class=${user.class}`,
-          { withCredentials: true, timeout: 8000 }
+          { credentials: 'include', signal: AbortSignal.timeout(8000) }
         );
+        if (!resumeResponse.ok) throw new Error(`Resumes failed with ${resumeResponse.status}`);
 
-        const allResumes: ResumeChoice[] = resumeResponse.data;
+        const allResumes: ResumeChoice[] = await resumeResponse.json();
 
         const checkedResumes = allResumes
           .filter((resume: ResumeChoice) => resume.checked === 1)
@@ -206,30 +207,30 @@ export default function Interview() {
           return;
         }
 
-        const candidatePromises = checkedResumes.map((resume) =>
-          axios
-            .get(`${API_BASE_URL}/candidates/resume-with-file/${resume.resume_number}`, {
-              timeout: 8000,
-              withCredentials: true,
-            })
-            .then((response) => {
-              const candidateData: CandidateInterview = {
-                resume_id: response.data.resume_id,
-                title: response.data.title || `Candidate ${response.data.resume_id}`,
-                interview: response.data.interview,
-                video_path: response.data.interview,
-                first_name: response.data.f_name,
-                last_name: response.data.l_name,
-                file_path: response.data.file_path,
-              };
+        const candidatePromises = checkedResumes.map(async (resume) => {
+          try {
+            const response = await fetch(
+              `${API_BASE_URL}/candidates/resume-with-file/${resume.resume_number}`,
+              { credentials: 'include', signal: AbortSignal.timeout(8000) }
+            );
+            if (!response.ok) throw new Error(`Candidate failed with ${response.status}`);
+            const data = await response.json();
+            const candidateData: CandidateInterview = {
+              resume_id: data.resume_id,
+              title: data.title || `Candidate ${data.resume_id}`,
+              interview: data.interview,
+              video_path: data.interview,
+              first_name: data.f_name,
+              last_name: data.l_name,
+              file_path: data.file_path,
+            };
 
-              return candidateData;
-            })
-            .catch((err) => {
-              console.error(`Error fetching candidate for resume ${resume.resume_number}:`, err);
-              return null;
-            })
-        );
+            return candidateData;
+          } catch (err) {
+            console.error(`Error fetching candidate for resume ${resume.resume_number}:`, err);
+            return null;
+          }
+        });
 
         const results = await Promise.allSettled(candidatePromises);
 
@@ -313,14 +314,13 @@ export default function Interview() {
     if (!hasUpdatedPageRef.current) {
       const updateCurrentPage = async () => {
         try {
-          await axios.post(
-            `${API_BASE_URL}/users/update-currentpage`,
-            {
-              page: 'interviewpage',
-              user_email: user.email,
-            },
-            { withCredentials: true }
-          );
+          const response = await fetch(`${API_BASE_URL}/users/update-currentpage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ page: 'interviewpage', user_email: user.email }),
+            credentials: 'include',
+          });
+          if (!response.ok) throw new Error(`Page update failed with ${response.status}`);
           hasUpdatedPageRef.current = true;
         } catch (error) {
           console.error('Error updating current page:', error);
