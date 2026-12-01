@@ -60,6 +60,14 @@ export interface ClassInfo {
   class_name: string;
 }
 
+/** A row of `Moderator`: one teacher on one class. `GET /moderator/crns` and
+ *  `GET /moderator/classes-full/:email` return these. */
+export interface ClassModerator {
+  id: number;
+  crn: number;
+  admin_email: string;
+}
+
 /** A row of `Notes`. `id` is `int AUTO_INCREMENT`, not a string. */
 export interface Note {
   id: number;
@@ -117,6 +125,14 @@ export interface ResumePdf {
   uploaded_at: string | null;
 }
 
+/** What `GET /resume_pdf?class_id=` returns: each resume with its candidate,
+ *  whose fields are null when the resume has none (a LEFT JOIN). */
+export type ResumePdfWithCandidate = Pick<ResumePdf, 'id' | 'title' | 'file_path' | 'class_id'> & {
+  first_name: string | null;
+  last_name: string | null;
+  interview: string | null;
+};
+
 /** One card on the make-offer page: a candidate with their interview video and
  *  resume file resolved. `candidate_id` is the candidate's `resume_id`, which is
  *  what `InterviewPage.candidate_id` stores. */
@@ -139,6 +155,16 @@ export interface CandidateOption {
 }
 
 /** An offer a group has made that the teacher has not answered yet. */
+/** A row of `Offers`: the one offer a group makes, which the professor accepts
+ *  or rejects. */
+export interface Offer {
+  id: number;
+  class_id: number;
+  group_id: number;
+  candidate_id: number;
+  status: 'pending' | 'accepted' | 'rejected';
+}
+
 export interface PendingOffer {
   classId: number;
   groupId: number;
