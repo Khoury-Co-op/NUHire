@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react';
 import Slideshow from '../components/slideshow';
 import Image from 'next/image';
-import { API_BASE_URL } from '../../lib/api';
+import { API_BASE_URL } from '@/lib/api';
 
 export default function SignupDetails() {
   const [firstName, setFirstName] = useState('');

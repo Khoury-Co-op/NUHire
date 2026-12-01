@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { AcceptedOffer, Group, PendingOffer, Student } from '../../../types';
+import type { AcceptedOffer, Group, PendingOffer, Student } from '@/types';
 import CandidatePopup from '../candidatePopup';
 
 export interface ScrollState {

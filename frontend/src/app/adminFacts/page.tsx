@@ -2,8 +2,8 @@
 import React, { useEffect, useState } from 'react';
 import NavbarAdmin from '../components/navbar-admin'; // Importing the admin navbar component
 import { useSocket } from '../components/socketContext'; // Importing custom hook to use socket context
-import { API_BASE_URL } from '../../lib/api';
-import type { ClassInfo } from '../../types';
+import { API_BASE_URL } from '@/lib/api';
+import type { ClassInfo } from '@/types';
 
 export default function AdminFactsPage() {
   const [classes, setClasses] = useState<ClassInfo[]>([]);

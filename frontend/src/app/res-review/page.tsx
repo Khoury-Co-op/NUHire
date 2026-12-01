@@ -1,13 +1,13 @@
 'use client';
 export const dynamic = 'force-dynamic';
-import { API_BASE_URL } from '../../lib/api';
+import { API_BASE_URL } from '@/lib/api';
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
-import { useProgress } from '../../hooks/useProgress';
+import { useProgress } from '@/hooks/useProgress';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
 import { Document, Page, pdfjs } from 'react-pdf';
-import { pdfSource } from '../../lib/pdfSource';
-import { dropOtherUsersKeys, userScope } from '../../lib/userStorage';
+import { pdfSource } from '@/lib/pdfSource';
+import { dropOtherUsersKeys, userScope } from '@/lib/userStorage';
 import Footer from '../components/footer';
 import Popup from '../components/popup';
 import { usePathname } from 'next/navigation';
@@ -16,9 +16,9 @@ import { useProgressManager } from '../components/progress';
 import { useSocket } from '../components/socketContext';
 import Facts from '../components/facts';
 import { useAuth } from '../components/AuthContext';
-import { useJobDescription } from '../../hooks/useJobDescription';
+import { useJobDescription } from '@/hooks/useJobDescription';
 import { PageLoader, Spinner } from '../components/spinner';
-import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
+import { useShowInstructionsListener } from '@/hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',

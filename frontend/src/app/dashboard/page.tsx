@@ -1,6 +1,6 @@
 'use client';
 export const dynamic = 'force-dynamic';
-import { API_BASE_URL } from '../../lib/api';
+import { API_BASE_URL } from '@/lib/api';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import Navbar from '../components/navbar';
@@ -9,12 +9,12 @@ import { usePathname } from 'next/navigation';
 import Popup from '../components/popup';
 import Slideshow from '../components/slideshow';
 import { fetchProgress, useProgressManager } from '../components/progress';
-import { STEP_LABEL } from '../../hooks/useProgress';
+import { STEP_LABEL } from '@/hooks/useProgress';
 import { useAuth } from '../components/AuthContext';
 import { useSocket } from '../components/socketContext';
 import { PageLoader } from '../components/spinner';
-import { useCatchUp } from '../../hooks/useCatchUp';
-import { useJobDescription } from '../../hooks/useJobDescription';
+import { useCatchUp } from '@/hooks/useCatchUp';
+import { useJobDescription } from '@/hooks/useJobDescription';
 
 const STEPS = [
   {

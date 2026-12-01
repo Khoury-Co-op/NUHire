@@ -3,12 +3,12 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import type { Step } from '../../../types';
+import type { Step } from '@/types';
 import { useAuth } from '../AuthContext';
 import { useNotebook } from '../NotebookContext';
 import Popup from '../popup';
 import { fetchProgress } from '../progress';
-import { furthestStep } from '../../../hooks/useProgress';
+import { furthestStep } from '@/hooks/useProgress';
 import SessionStepper from './SessionStepper';
 import { stepForRoute } from './sessionSteps';
 

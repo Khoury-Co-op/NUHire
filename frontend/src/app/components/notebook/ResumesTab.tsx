@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { API_BASE_URL } from '../../../lib/api';
-import type { ResumePdfWithCandidate } from '../../../types';
+import { API_BASE_URL } from '@/lib/api';
+import type { ResumePdfWithCandidate } from '@/types';
 import { useAuth } from '../AuthContext';
 import PanelMessage from '../PanelMessage';
 import PdfPreview from '../PdfPreview';

@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import Slideshow from '../components/slideshow';
 import Image from 'next/image';
 import { PageLoader } from '../components/spinner';
-import { API_BASE_URL } from '../../lib/api';
+import { API_BASE_URL } from '@/lib/api';
 
 export default function AboutPage() {
   const router = useRouter();

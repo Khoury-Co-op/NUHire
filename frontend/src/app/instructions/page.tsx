@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Slideshow from '../components/slideshow';
 import { useAuth } from '../components/AuthContext';
 import { PageLoader } from '../components/spinner';
-import { API_BASE_URL } from '../../lib/api';
+import { API_BASE_URL } from '@/lib/api';
 
 export default function InstructionsPage() {
   const { user, loading: userLoading } = useAuth();

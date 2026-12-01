@@ -1,6 +1,6 @@
 'use client';
 
-import type { ClassInfo } from '../../../types';
+import type { ClassInfo } from '@/types';
 
 interface ClassPickerProps {
   classes: ClassInfo[];

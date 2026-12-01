@@ -1,13 +1,13 @@
 'use client';
 export const dynamic = 'force-dynamic';
-import { API_BASE_URL } from '../../lib/api';
+import { API_BASE_URL } from '@/lib/api';
 import React, { useEffect, useRef, useState } from 'react';
 import NavbarAdmin from '../components/navbar-admin';
 import Popup from '../components/popup';
 import { useAuth } from '../components/AuthContext';
 import { useSocket } from '../components/socketContext';
-import { STEP_LABEL, STEP_ORDER } from '../../hooks/useProgress';
-import type { ClassInfo, LiveStudent, Step } from '../../types';
+import { STEP_LABEL, STEP_ORDER } from '@/hooks/useProgress';
+import type { ClassInfo, LiveStudent, Step } from '@/types';
 
 // The gates saved server-side. Offer confirmations live only in the browser.
 const GATE_FIELD: Partial<Record<Step, 'review_completed_at' | 'confirmed_at'>> = {

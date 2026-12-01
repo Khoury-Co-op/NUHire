@@ -1,6 +1,6 @@
 'use client';
 
-import type { Group, Student } from '../../../types';
+import type { Group, Student } from '@/types';
 
 interface ReassignStudentModalProps {
   student: Student;
