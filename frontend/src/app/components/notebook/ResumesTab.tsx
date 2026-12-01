@@ -3,10 +3,10 @@
 import { useState } from 'react';
 import { API_BASE_URL } from '@/lib/api';
 import type { ResumePdfWithCandidate } from '@/types';
-import { useAuth } from '../AuthContext';
-import PanelMessage from '../PanelMessage';
-import PdfPreview from '../PdfPreview';
-import { useResumes } from '../useResumes';
+import { useAuth } from '@/app/components/AuthContext';
+import PanelMessage from '@/app/components/PanelMessage';
+import PdfPreview from '@/app/components/PdfPreview';
+import { useResumes } from '@/app/components/useResumes';
 
 const displayName = (resume: ResumePdfWithCandidate) =>
   [resume.first_name, resume.last_name].filter(Boolean).join(' ') || resume.title;

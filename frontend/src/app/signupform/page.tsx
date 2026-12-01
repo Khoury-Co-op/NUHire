@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import Slideshow from '../components/slideshow';
+import Slideshow from '@/app/components/slideshow';
 import Image from 'next/image';
 import { API_BASE_URL } from '@/lib/api';
 

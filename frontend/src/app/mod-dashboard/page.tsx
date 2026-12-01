@@ -3,11 +3,11 @@ import { API_BASE_URL } from '@/lib/api';
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import Footer from '../components/footer';
-import Slideshow from '../components/slideshow';
-import Popup from '../components/popup';
+import Footer from '@/app/components/footer';
+import Slideshow from '@/app/components/slideshow';
+import Popup from '@/app/components/popup';
 import { useRouter } from 'next/navigation';
-import { PageLoader } from '../components/spinner';
+import { PageLoader } from '@/app/components/spinner';
 import type { ClassModerator } from '@/types';
 
 const ModDashboard = () => {

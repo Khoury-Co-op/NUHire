@@ -8,16 +8,16 @@ import 'react-pdf/dist/esm/Page/TextLayer.css';
 import { Document, Page, pdfjs } from 'react-pdf';
 import { pdfSource } from '@/lib/pdfSource';
 import { dropOtherUsersKeys, userScope } from '@/lib/userStorage';
-import Footer from '../components/footer';
-import Popup from '../components/popup';
+import Footer from '@/app/components/footer';
+import Popup from '@/app/components/popup';
 import { usePathname } from 'next/navigation';
-import Instructions from '../components/instructions';
-import { useProgressManager } from '../components/progress';
-import { useSocket } from '../components/socketContext';
-import Facts from '../components/facts';
-import { useAuth } from '../components/AuthContext';
+import Instructions from '@/app/components/instructions';
+import { useProgressManager } from '@/app/components/progress';
+import { useSocket } from '@/app/components/socketContext';
+import Facts from '@/app/components/facts';
+import { useAuth } from '@/app/components/AuthContext';
 import { useJobDescription } from '@/hooks/useJobDescription';
-import { PageLoader, Spinner } from '../components/spinner';
+import { PageLoader, Spinner } from '@/app/components/spinner';
 import { useShowInstructionsListener } from '@/hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(

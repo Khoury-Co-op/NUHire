@@ -4,11 +4,11 @@ import { API_BASE_URL } from '@/lib/api';
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
-import Slideshow from '../components/slideshow';
-import { useSocket } from '../components/socketContext';
-import Facts from '../components/facts';
-import { useAuth } from '../components/AuthContext';
-import { PageLoader } from '../components/spinner';
+import Slideshow from '@/app/components/slideshow';
+import { useSocket } from '@/app/components/socketContext';
+import Facts from '@/app/components/facts';
+import { useAuth } from '@/app/components/AuthContext';
+import { PageLoader } from '@/app/components/spinner';
 
 export default function WaitingGroupPage() {
   const socket = useSocket();

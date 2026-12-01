@@ -1,9 +1,9 @@
 'use client';
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Slideshow from '../components/slideshow';
+import Slideshow from '@/app/components/slideshow';
 import Link from 'next/link';
-import Popup from '../components/popup';
+import Popup from '@/app/components/popup';
 import { API_BASE_URL } from '@/lib/api';
 
 export default function ModeratorSignIn() {

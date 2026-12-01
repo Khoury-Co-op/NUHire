@@ -1,16 +1,16 @@
 'use client';
 export const dynamic = 'force-dynamic';
 import { useState, useEffect } from 'react';
-import { useSocket } from '../components/socketContext';
+import { useSocket } from '@/app/components/socketContext';
 import { usePathname } from 'next/navigation';
 import { useProgress } from '@/hooks/useProgress';
-import Footer from '../components/footer';
-import Popup from '../components/popup';
+import Footer from '@/app/components/footer';
+import Popup from '@/app/components/popup';
 import axios from 'axios';
-import Instructions from '../components/instructions';
-import { useProgressManager } from '../components/progress';
-import { useAuth } from '../components/AuthContext';
-import { PageLoader } from '../components/spinner';
+import Instructions from '@/app/components/instructions';
+import { useProgressManager } from '@/app/components/progress';
+import { useAuth } from '@/app/components/AuthContext';
+import { PageLoader } from '@/app/components/spinner';
 import {
   CURVEBALL_COLUMN,
   NO_SHOW_THRESHOLD,

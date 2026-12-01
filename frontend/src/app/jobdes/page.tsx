@@ -7,15 +7,15 @@ import { Document, Page, pdfjs } from 'react-pdf';
 import { pdfSource } from '@/lib/pdfSource';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
-import Popup from '../components/popup';
-import Footer from '../components/footer';
+import Popup from '@/app/components/popup';
+import Footer from '@/app/components/footer';
 import { usePathname } from 'next/navigation';
-import { useSocket } from '../components/socketContext';
-import { useAuth } from '../components/AuthContext';
-import Instructions from '../components/instructions';
-import { useProgressManager } from '../components/progress';
+import { useSocket } from '@/app/components/socketContext';
+import { useAuth } from '@/app/components/AuthContext';
+import Instructions from '@/app/components/instructions';
+import { useProgressManager } from '@/app/components/progress';
 import { useJobDescription } from '@/hooks/useJobDescription';
-import { PageLoader } from '../components/spinner';
+import { PageLoader } from '@/app/components/spinner';
 import { useShowInstructionsListener } from '@/hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(

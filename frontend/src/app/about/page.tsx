@@ -1,9 +1,9 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import Slideshow from '../components/slideshow';
+import Slideshow from '@/app/components/slideshow';
 import Image from 'next/image';
-import { PageLoader } from '../components/spinner';
+import { PageLoader } from '@/app/components/spinner';
 import { API_BASE_URL } from '@/lib/api';
 
 export default function AboutPage() {

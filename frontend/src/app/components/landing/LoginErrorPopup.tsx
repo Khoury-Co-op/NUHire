@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import Popup from '../popup';
+import Popup from '@/app/components/popup';
 import { loginErrorPopup } from '@/lib/loginError';
 import type { PopupMessage } from '@/types';
 

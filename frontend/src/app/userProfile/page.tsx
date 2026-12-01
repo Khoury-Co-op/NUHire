@@ -1,10 +1,10 @@
 'use client';
 import { API_BASE_URL } from '@/lib/api';
-import Navbar from '../components/navbar';
-import NavbarAdmin from '../components/navbar-admin';
+import Navbar from '@/app/components/navbar';
+import NavbarAdmin from '@/app/components/navbar-admin';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '../components/AuthContext';
-import { PageLoader } from '../components/spinner';
+import { useAuth } from '@/app/components/AuthContext';
+import { PageLoader } from '@/app/components/spinner';
 
 export default function UserProfile() {
   const router = useRouter();

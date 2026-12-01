@@ -1,9 +1,9 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
-import Slideshow from '../components/slideshow';
-import { useAuth } from '../components/AuthContext';
-import { PageLoader } from '../components/spinner';
+import Slideshow from '@/app/components/slideshow';
+import { useAuth } from '@/app/components/AuthContext';
+import { PageLoader } from '@/app/components/spinner';
 import { API_BASE_URL } from '@/lib/api';
 
 export default function InstructionsPage() {
