@@ -54,6 +54,17 @@ start.** Those break in ways you won't see until a full class is on it.
 - **Status:** building
 - **Branch:** `patels15/dev-api-start-after-compile`
 
+### Readable hover on the navbar's Notes and Instructions buttons
+
+- **Who:** Shlok Patel
+- **What:** Give the red Notes and Instructions buttons red text on their white hover background.
+- **Why it matters:** Both turn white on hover but keep their white text, so the label disappears. On a phone the hover sticks after a tap, so the Notes button stays blank while its panel is open.
+- **Files:** `frontend/src/app/components/note.tsx`, `frontend/src/app/components/navbar.tsx`
+- **Touches auth / sockets / schema / deploy?** No
+- **Size:** hours
+- **Status:** in review
+- **Branch:** `patels15/notes-button-hover`, on top of `patels15/oas-279-screener-screen-and-button` (#148), which changes the same lines
+
 ## Done
 
 _Move entries here when they merge or get dropped._

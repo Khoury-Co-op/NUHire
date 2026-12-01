@@ -92,7 +92,7 @@ const Navbar = () => {
           )}
           {/* Help button - smaller */}
           {showHelpButton && (
-            <div className="bg-neu-red text-white px-2 py-1 rounded-md hover:bg-white border-2 border-black transition text-sm sm:px-3">
+            <div className="bg-neu-red text-white px-2 py-1 rounded-md hover:bg-white hover:text-neu-red border-2 border-black transition text-sm sm:px-3">
               <button onClick={handleShowInstructions} className="w-full">
                 Instructions
               </button>
