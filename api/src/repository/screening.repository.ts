@@ -172,7 +172,9 @@ export function createScreeningRepository(db: PrismaDb): ScreeningRepository {
           });
           if (!job) return null;
           const before = keywords(job.keywords);
-          if (before.length === list.length && before.every((word, i) => word === list[i])) {
+          // Order doesn't matter to a screen, so a reorder must not re-run the class.
+          const same = (a: string[], b: string[]) => a.every((word) => b.includes(word));
+          if (before.length === list.length && same(before, list) && same(list, before)) {
             return { changed: false, requeued: 0, cleared: 0 };
           }
           await tx.job_descriptions.update({ where: { id: jobId }, data: { keywords: list } });
