@@ -19,7 +19,6 @@ export default (db: Pool, io: SocketIOServer): Router => {
   // Advisor only: anything that changes the class, and the roster reads that
   // return every student's name and email.
   router.get('/', requireAdmin, groupController.getGroups);
-  router.post('/update-group', requireAdmin, groupController.updateGroup);
   router.post('/create-groups', requireAdmin, groupController.createGroups);
   router.get('/students-by-class/:classId', requireAdmin, groupController.getStudentsByClass);
   router.patch('/reassign-student', requireAdmin, groupController.reassignStudent);
