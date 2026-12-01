@@ -28,7 +28,7 @@ page is the bug.
               └──────── HTTP ─────────────┤
                                           ▼
                                      MySQL :3306
-                                   (21 tables)
+                                   (18 tables)
 
       Keycloak :8080  ── login, redirects back to the API
 ```
@@ -70,7 +70,7 @@ This is the single most common mistake in this codebase. Always carry both.
 
 ## The database
 
-21 tables. Three kinds.
+18 tables. Three kinds.
 
 **Who people are**
 
@@ -115,18 +115,21 @@ api/src/
   server.ts          boot: connect db, configure passport, start
   app.ts             middleware, session, route mounting
   config/
-    database.ts      mysql pool, boot-time seeding
+    database.ts      mysql pool, Prisma client, boot-time seeding
     passport.ts      keycloak strategy
     socket.ts        ALL real-time behaviour
     steps.ts         step order, step -> route, and writing a step
   routes/            path -> controller, plus auth middleware per route
-  controller/        request handling and raw SQL
+  controller/        request handling, plus raw SQL in areas not yet moved
+  repository/        data access through Prisma, one file per area
   middleware/        requireAuth, requireAdmin, requireStudent
   models/            shared types: User, AuthRequest, SocketEvents (socket payloads), Barrier
 ```
 
-**Request flow:** `routes/ -> controller/ -> raw SQL`. No service layer, no ORM.
-SQL strings live inside controllers.
+**Request flow:** `routes/ -> controller/ -> repository/`. No service layer.
+Notes and waiting-room facts already query through repositories on Prisma.
+Every other area still has its SQL strings inside the controller, on mysql2,
+until its own ticket moves it.
 
 Reading an endpoint: start in `routes/`, which tells you the path, the middleware,
 and the controller method. Then read that method.
@@ -254,7 +257,7 @@ Next.js App Router: a folder under `app/` becomes a URL.
 
 ### How gating works, and why it's still weak
 
-`components/useProgress.tsx` decides whether you are allowed on a step page. It
+`hooks/useProgress.tsx` decides whether you are allowed on a step page. It
 waits for auth to resolve, fetches your step from the server, and takes
 whichever of the server value and the cached value is **further along** — so one
 failed request cannot throw a student back to the dashboard mid-activity.

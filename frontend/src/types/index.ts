@@ -60,6 +60,14 @@ export interface ClassInfo {
   class_name: string;
 }
 
+/** A row of `Moderator`: one teacher on one class. `GET /moderator/crns` and
+ *  `GET /moderator/classes-full/:email` return these. */
+export interface ClassModerator {
+  id: number;
+  crn: number;
+  admin_email: string;
+}
+
 /** A row of `Notes`. `id` is `int AUTO_INCREMENT`, not a string. */
 export interface Note {
   id: number;
@@ -84,7 +92,9 @@ export interface Resume {
   checked: DbBool;
 }
 
-/** A row of `InterviewPage`: one student's ratings of one candidate. */
+/** A row of `InterviewPage`: one student's ratings of one candidate.
+ *  `checked` is the shortlist tick makeOffer restores; the column has no
+ *  NOT NULL, so it can come back null. */
 export interface InterviewRating {
   student_id: number;
   group_id: number;
@@ -94,6 +104,7 @@ export interface InterviewRating {
   question2: number;
   question3: number;
   question4: number;
+  checked: DbBool | null;
 }
 
 /** A row of `Candidates`. */
@@ -104,6 +115,32 @@ export interface Candidate {
   l_name: string;
   interview?: string;
 }
+
+/** A row of `Resume_pdfs`. `id` is what `Candidates.resume_id` points at. */
+export interface ResumePdf {
+  id: number;
+  title: string;
+  file_path: string;
+  class_id: number;
+  uploaded_at: string | null;
+}
+
+/** What `GET /resume_pdf?class_id=` returns: each resume with its candidate,
+ *  whose fields are null when the resume has none (a LEFT JOIN). */
+export type ResumePdfWithCandidate = Pick<ResumePdf, 'id' | 'title' | 'file_path' | 'class_id'> & {
+  first_name: string | null;
+  last_name: string | null;
+  interview: string | null;
+};
+
+/** One card on the make-offer page: a candidate with their interview video and
+ *  resume file resolved. `candidate_id` is the candidate's `resume_id`, which is
+ *  what `InterviewPage.candidate_id` stores. */
+export type OfferCandidate = Pick<Candidate, 'f_name' | 'l_name'> & {
+  candidate_id: number;
+  video_path: string;
+  resume_path: string;
+};
 
 /** A `job_descriptions` row, trimmed to what the assignment dropdowns read. */
 export interface JobOption {
@@ -118,6 +155,16 @@ export interface CandidateOption {
 }
 
 /** An offer a group has made that the teacher has not answered yet. */
+/** A row of `Offers`: the one offer a group makes, which the professor accepts
+ *  or rejects. */
+export interface Offer {
+  id: number;
+  class_id: number;
+  group_id: number;
+  candidate_id: number;
+  status: 'pending' | 'accepted' | 'rejected';
+}
+
 export interface PendingOffer {
   classId: number;
   groupId: number;
@@ -146,3 +193,9 @@ export type LiveStudent = Pick<Student, 'id' | 'email' | 'f_name' | 'l_name'> & 
   confirmed_at: string | null;
   online: boolean;
 };
+
+/** What a `Popup` shows. */
+export interface PopupMessage {
+  headline: string;
+  message: string;
+}
