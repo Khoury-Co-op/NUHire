@@ -4,8 +4,7 @@ import { useState, useRef } from 'react';
 import Popup from './popup';
 import { useAuth } from './AuthContext';
 import { useModeratorClassList } from './useModeratorClassList';
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+import { API_BASE_URL } from '../../lib/api';
 
 /** Students per group when the professor has not said otherwise. Four members
  *  reviewing ten resumes is what the activity is written for. */
@@ -395,7 +394,7 @@ export function StudentCSVTab() {
 
   if (userloading) {
     return (
-      <div className="flex flex-col min-h-screen bg-northeasternWhite font-rubik">
+      <div className="flex flex-col min-h-screen bg-white">
         <div className="max-w-4xl mx-auto p-4">
           <div className="bg-white rounded-lg shadow-lg p-6">
             <div className="flex items-center justify-center h-40">
@@ -410,7 +409,7 @@ export function StudentCSVTab() {
 
   if (!user) {
     return (
-      <div className="flex flex-col min-h-screen bg-northeasternWhite font-rubik">
+      <div className="flex flex-col min-h-screen bg-white">
         <div className="max-w-4xl mx-auto p-4">
           <div className="bg-white rounded-lg shadow-lg p-6 text-center">
             <h2 className="text-xl font-semibold text-red-600 mb-2">Access Denied</h2>
@@ -422,7 +421,7 @@ export function StudentCSVTab() {
   }
 
   return (
-    <div className="bg-northeasternWhite font-rubik">
+    <div className="bg-white">
       <div className="w-full p-4">
         <div className="bg-white rounded-lg shadow-lg p-6 w-full">
           {/* Class Selection */}
@@ -477,7 +476,7 @@ export function StudentCSVTab() {
                   Drop your CSV file here or{' '}
                   <button
                     onClick={() => fileInputRef.current?.click()}
-                    className="text-blue-600 hover:text-blue-500 underline"
+                    className="text-blue-600 hover:text-blue-400 underline"
                   >
                     browse
                   </button>
