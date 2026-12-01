@@ -519,7 +519,7 @@ next student opens it with the previous student's selections and offer state.
 
 ```
 frontend/src/app/makeOffer/page.tsx:183-192                 localStorage.getItem('makeOffer_existingOffer') ...
-frontend/src/app/components/useInterviewProgress.tsx:8-21   the per-user version
+frontend/src/hooks/useInterviewProgress.tsx:8-21   the per-user version
 frontend/src/lib/userStorage.ts                             the shared helpers, with the reason
 ```
 
@@ -839,7 +839,7 @@ Page tracking and the job description fetch have their own entries (`CU-28`,
 
 ### For an agent
 
-- Extract **one** block into a hook in `frontend/src/app/components/`, used by
+- Extract **one** block into a hook in `frontend/src/hooks/`, used by
   every page that had a copy.
 - **Pure motion.** No behaviour change, no net line change beyond imports.
   Moving code and changing behaviour in one commit makes review impossible.

@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useAuth } from './AuthContext';
-import { useProgressManager } from './progress';
-import { useSocket } from './socketContext';
-import type { Step } from '../../types';
+import { useAuth } from '../app/components/AuthContext';
+import { useProgressManager } from '../app/components/progress';
+import { useSocket } from '../app/components/socketContext';
+import type { Step } from '../types';
 
 /**
  * Maps a Progress.step enum value to the route that renders it.
