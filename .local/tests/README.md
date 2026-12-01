@@ -65,7 +65,7 @@ all read it.
 
 **The stale `Progress` row.** `student12` is in group 3, but their `Progress` row
 still says group 2, as if they had been moved between groups. Group 2's progress
-list (`GET /progress/group/9001/2`) includes them, group 3's does not, and the
+list (`GET /groups/getProgress/9001/2`) includes them, group 3's does not, and the
 step the teacher dashboard shows for group 2 is worked out with their row
 counted. The student's own page still works, because the app looks `Progress` up
 by email.
