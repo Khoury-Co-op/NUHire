@@ -984,8 +984,15 @@ export default function ResumesPage() {
               className={`${fadingEffect ? 'fade-out' : 'fade-in'} h-full w-full overflow-auto flex [justify-content:safe_center]`}
               ref={resumeRef}
             >
+              {/* Keyed by URL so each PDF gets its own Document. react-pdf 9
+                  keeps a document that finishes loading after its file prop
+                  has changed, then destroys it, and the Page crashes asking it
+                  for page 1. On a reload after any decision, the saved
+                  decisions move the index off resume 1 while resume 1 is
+                  still loading, which crashed the page. */}
               {showJobDescription && currentJobDescFile ? (
                 <Document
+                  key={currentJobDescFile}
                   file={pdfSource(currentJobDescFile)}
                   onLoadError={console.error}
                   onLoadSuccess={({ numPages }) => {
@@ -1006,6 +1013,7 @@ export default function ResumesPage() {
                 </Document>
               ) : currentResumeFile ? (
                 <Document
+                  key={currentResumeFile}
                   file={pdfSource(currentResumeFile)}
                   onLoadError={console.error}
                   onLoadSuccess={() => {
