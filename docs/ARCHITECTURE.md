@@ -257,7 +257,7 @@ Next.js App Router: a folder under `app/` becomes a URL.
 
 ### How gating works, and why it's still weak
 
-`components/useProgress.tsx` decides whether you are allowed on a step page. It
+`hooks/useProgress.tsx` decides whether you are allowed on a step page. It
 waits for auth to resolve, fetches your step from the server, and takes
 whichever of the server value and the cached value is **further along** — so one
 failed request cannot throw a student back to the dashboard mid-activity.

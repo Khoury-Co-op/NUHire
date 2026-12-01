@@ -2,7 +2,7 @@
 export const dynamic = 'force-dynamic';
 import { API_BASE_URL } from '../../lib/api';
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
-import { useProgress } from '../components/useProgress';
+import { useProgress } from '../../hooks/useProgress';
 import Navbar from '../components/navbar';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
@@ -17,8 +17,9 @@ import { useProgressManager } from '../components/progress';
 import { useSocket } from '../components/socketContext';
 import Facts from '../components/facts';
 import { useAuth } from '../components/AuthContext';
-import { useJobDescription } from '../components/useJobDescription';
+import { useJobDescription } from '../../hooks/useJobDescription';
 import { PageLoader, Spinner } from '../components/spinner';
+import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -286,17 +287,7 @@ export default function ResumesPage() {
     localStorage.setItem(storageKeys(storageUserId).noResponse, String(noResponse));
   }, [storageUserId, noResponse]);
 
-  useEffect(() => {
-    const handleShowInstructions = () => {
-      setShowInstructions(true);
-    };
-
-    window.addEventListener('showInstructions', handleShowInstructions);
-
-    return () => {
-      window.removeEventListener('showInstructions', handleShowInstructions);
-    };
-  }, []);
+  useShowInstructionsListener(setShowInstructions);
 
   useEffect(() => {
     if (!socket || !user || !user.email) return;
@@ -992,7 +983,7 @@ export default function ResumesPage() {
 
           <div className="flex-1 flex justify-center items-start overflow-hidden bg-gray-100">
             <div
-              className={`${fadingEffect ? 'fade-out' : 'fade-in'} h-full w-full overflow-auto flex justify-center`}
+              className={`${fadingEffect ? 'fade-out' : 'fade-in'} h-full w-full overflow-auto flex [justify-content:safe_center]`}
               ref={resumeRef}
             >
               {showJobDescription && currentJobDescFile ? (
