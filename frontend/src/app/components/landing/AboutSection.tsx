@@ -7,7 +7,7 @@ export default function AboutSection() {
     <section
       id="about"
       aria-labelledby="about-heading"
-      className="mx-auto flex w-full max-w-[1440px] flex-col items-start gap-8 px-6 py-24 lg:min-h-[1024px] lg:flex-row lg:items-center lg:gap-2 lg:px-16"
+      className="mx-auto flex w-full max-w-[1440px] flex-col items-start gap-8 px-6 py-24 lg:flex-row lg:items-center lg:gap-2 lg:px-16 lg:py-12"
     >
       <div className="flex w-full flex-col gap-2 lg:max-w-[660px] lg:flex-1">
         <h2 id="about-heading" className="flex flex-col py-4">

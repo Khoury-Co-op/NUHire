@@ -4,7 +4,7 @@ import SignInCard from './SignInCard';
 export default function HeroSection() {
   return (
     // Side by side from 1280px; narrower than that, the sign-in card gets too thin.
-    <section className="mx-auto flex w-full max-w-[1440px] flex-col items-start gap-16 px-6 pb-32 pt-12 lg:px-16 xl:flex-row xl:gap-24 xl:pt-[79px]">
+    <section className="mx-auto flex w-full max-w-[1440px] flex-col items-start gap-16 px-6 pb-32 pt-12 lg:px-16 xl:flex-row xl:gap-24 xl:pb-8 xl:pt-[79px]">
       <div className="flex w-full flex-col gap-16 xl:w-[559px] xl:shrink-0">
         <div className="flex flex-col gap-4">
           <h1 className="text-5xl font-bold text-red-600 lg:text-[64px] lg:leading-[66px]">
