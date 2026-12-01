@@ -30,6 +30,7 @@ import uploadRoutes, { uploadedFileRoutes } from './routes/upload.routes';
 import csvRoutes from './routes/csv.routes';
 import deleteRoutes from './routes/delete.routes';
 import factsRoutes from './routes/facts.routes';
+import debriefRoutes from './routes/debrief.routes';
 
 const routeCallCount: Record<string, number> = {};
 const routeCallTimestamps: Record<string, number[]> = {};
@@ -217,6 +218,7 @@ export class App {
     this.app.use('/uploads', uploadedFileRoutes());
     this.app.use('/csv', csvRoutes(this.db, this.io));
     this.app.use('/facts', factsRoutes(this.prisma, this.io));
+    this.app.use('/debrief', debriefRoutes(this.db, this.prisma));
     this.app.use('/delete', deleteRoutes(this.db, this.io, this.onlineStudents));
 
     // Last. A throw inside a route used to become an unhandled rejection with
