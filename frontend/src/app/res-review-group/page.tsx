@@ -3,7 +3,6 @@ export const dynamic = 'force-dynamic';
 import { API_BASE_URL } from '../../lib/api';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Instructions from '../components/instructions';
-import Navbar from '../components/navbar';
 import { usePathname, useRouter } from 'next/navigation';
 import { useProgress } from '../../hooks/useProgress';
 import Footer from '../components/footer';
@@ -501,7 +500,7 @@ export default function ResReviewGroup() {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-white overflow-hidden">
+    <div className="h-full flex flex-col bg-white overflow-hidden">
       {showInstructions && (
         <Instructions
           instructions={resumeInstructions}
@@ -510,7 +509,6 @@ export default function ResReviewGroup() {
           progress={2}
         />
       )}
-      <Navbar />
 
       <div className="flex-1 flex px-8 py-4 gap-6 overflow-hidden">
         {/* Resume/Job Description Viewer */}
