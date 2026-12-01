@@ -23,7 +23,7 @@ export class UserController {
       const me = req.user!;
 
       if (!First_name || !Last_name || !Affiliation) {
-        res.status(400).json({ message: 'First name, last name, and affiliation are required' });
+        res.status(400).json({ error: 'First name, last name, and affiliation are required' });
         return;
       }
 
@@ -67,7 +67,7 @@ export class UserController {
               return;
             }
             if ((results as RowDataPacket[]).length === 0) {
-              res.status(403).json({ message: 'Please use an instructor email to sign up.' });
+              res.status(403).json({ error: 'Please use an instructor email to sign up.' });
               return;
             }
             finish('admin');
@@ -86,7 +86,7 @@ export class UserController {
         // to nobody's class yet.
         if (me.affiliation !== 'student' && me.class == null) {
           res.status(404).json({
-            message: 'Student not found. Please contact your instructor to be added to the class.',
+            error: 'Student not found. Please contact your instructor to be added to the class.',
             action: 'student_not_found',
           });
           return;
@@ -95,7 +95,7 @@ export class UserController {
         return;
       }
 
-      res.status(400).json({ message: 'Invalid affiliation' });
+      res.status(400).json({ error: 'Invalid affiliation' });
     } catch (error) {
       console.error('Unexpected error in createUser:', error);
       res.status(500).json({ error: 'Internal server error' });
@@ -143,7 +143,7 @@ export class UserController {
   updateUserSeen = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
       if (!req.isAuthenticated || !req.isAuthenticated()) {
-        res.status(401).json({ message: 'Unauthorized' });
+        res.status(401).json({ error: 'Unauthorized' });
         return;
       }
 
