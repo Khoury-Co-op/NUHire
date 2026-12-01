@@ -88,7 +88,7 @@ export default function MakeOffer() {
     socket,
     user?.class,
     user?.group_id,
-    !everyoneConfirmed && !offerPending && !acceptedOffer
+    hasConfirmed && !everyoneConfirmed && !offerPending && !acceptedOffer
   );
   const allConfirmed = everyoneConfirmed || gateReleased;
   // What the connect handler re-sends. It is registered once per user, so it
@@ -581,12 +581,14 @@ export default function MakeOffer() {
       studentId,
     }: {
       candidateId: number;
-      studentId: string;
+      studentId: string | number;
     }) => {
+      // The server relays the sender's numeric session id; hasConfirmed compares strings.
+      const confirmedBy = String(studentId);
       setOfferConfirmations((prev) => {
         const current = prev[candidateId] || [];
-        if (!current.includes(studentId)) {
-          return { ...prev, [candidateId]: [...current, studentId] };
+        if (!current.includes(confirmedBy)) {
+          return { ...prev, [candidateId]: [...current, confirmedBy] };
         }
         return prev;
       });

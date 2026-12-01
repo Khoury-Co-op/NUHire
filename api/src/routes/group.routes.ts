@@ -37,7 +37,7 @@ export default (db: Pool, io: SocketIOServer): Router => {
   router.post('/force-advance', requireAdmin, groupController.forceAdvance);
   // The same override for make offer's "everyone confirms" gate, which lets the
   // group make its offer instead of moving it past the step.
-  router.post('/release-offer-gate', requireAdmin, offerGateController.release);
+  router.post('/release-offer-gate', requireClassModerator(db), offerGateController.release);
   router.get('/live/:classId', requireClassModerator(db, 'classId'), groupController.getLiveClass);
 
   // Students read their own group's state from these.
