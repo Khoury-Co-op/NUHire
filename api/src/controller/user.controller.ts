@@ -1,32 +1,14 @@
 import { Response } from 'express';
 import { AuthRequest } from '../models/AuthRequest';
-import { isAdmin } from '../models/User';
 import { Pool, RowDataPacket } from 'mysql2';
 import { Server as SocketIOServer } from 'socket.io';
 import { emitToClassModerators, markPresent } from '../config/socket';
-import { dbErrorStatus } from '../config/database';
 
 export class UserController {
   constructor(
     private db: Pool,
     private io: SocketIOServer
   ) {}
-
-  getAllUsers = async (req: AuthRequest, res: Response): Promise<void> => {
-    try {
-      this.db.query('SELECT * FROM Users', (err, results) => {
-        if (err) {
-          console.error('Error fetching users:', err);
-          res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch users' });
-          return;
-        }
-        res.json(results);
-      });
-    } catch (error) {
-      console.error('Unexpected error in getAllUsers:', error);
-      res.status(500).json({ error: 'Internal server error' });
-    }
-  };
 
   // Completes signup for the logged-in user. The row already exists by the
   // time this runs: the Keycloak callback inserts it with affiliation 'none',
@@ -120,32 +102,6 @@ export class UserController {
     }
   };
 
-  getStudents = async (req: AuthRequest, res: Response): Promise<void> => {
-    try {
-      const { class: classId } = req.query;
-
-      let query = "SELECT f_name, l_name, email, group_id FROM Users WHERE affiliation = 'student'";
-      const params: any[] = [];
-
-      if (classId) {
-        query += ' AND class = ?';
-        params.push(classId);
-      }
-
-      this.db.query(query, params, (err, results) => {
-        if (err) {
-          console.error('Error fetching students:', err);
-          res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch students' });
-          return;
-        }
-        res.json(results);
-      });
-    } catch (error) {
-      console.error('Unexpected error in getStudents:', error);
-      res.status(500).json({ error: 'Internal server error' });
-    }
-  };
-
   updateCurrentPage = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
       const { page, user_email } = req.body;
@@ -180,50 +136,6 @@ export class UserController {
       );
     } catch (error) {
       console.error('Unexpected error in updateCurrentPage:', error);
-      res.status(500).json({ error: 'Internal server error' });
-    }
-  };
-
-  updateUserClass = async (req: AuthRequest, res: Response): Promise<void> => {
-    try {
-      if (!req.isAuthenticated || !req.isAuthenticated()) {
-        res.status(401).json({ message: 'Unauthorized' });
-        return;
-      }
-
-      const { email, class: classId } = req.body;
-
-      if (req.user?.email !== email && !isAdmin(req.user)) {
-        res.status(403).json({ message: 'Forbidden: You can only update your own profile' });
-        return;
-      }
-
-      if (!email || !classId) {
-        res.status(400).json({ error: 'Email and class are required.' });
-        return;
-      }
-
-      this.db.query(
-        'UPDATE Users SET `class` = ? WHERE email = ?',
-        [classId, email],
-        (err, result) => {
-          if (err) {
-            console.error('Database error:', err);
-            res.status(500).json({ error: 'Failed to update class.' });
-            return;
-          }
-
-          const updateResult = result as RowDataPacket;
-          if (updateResult.affectedRows === 0) {
-            res.status(404).json({ error: 'User not found.' });
-            return;
-          }
-
-          res.json({ message: 'Class updated successfully!' });
-        }
-      );
-    } catch (error) {
-      console.error('Unexpected error in updateUserClass:', error);
       res.status(500).json({ error: 'Internal server error' });
     }
   };
