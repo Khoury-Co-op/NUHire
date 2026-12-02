@@ -2,10 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DbClient, PrismaDb } from '../src/config/database';
 import { Prisma } from '../src/generated/prisma/client';
 import { createFactsRepository } from '../src/repository/facts.repository';
+import { createGroupsRepository } from '../src/repository/groups.repository';
 import { createModeratorRepository } from '../src/repository/moderator.repository';
 import { createNotesRepository } from '../src/repository/notes.repository';
 import { createPdfTextRepository } from '../src/repository/pdfText.repository';
 import { createScreeningRepository } from '../src/repository/screening.repository';
+import { createUsersRepository } from '../src/repository/users.repository';
 
 // The controllers are tested against fake repositories, so these check the
 // other half: each repository asks Prisma for the right rows.
@@ -33,6 +35,46 @@ describe('moderator repository', () => {
   it('says no for a class with no Moderator row', async () => {
     const { moderators } = withModerator(null);
     expect(await moderators.teaches(PROF, 101)).toBe(false);
+  });
+});
+
+describe('groups repository', () => {
+  function withGroup(row: { started: number } | null) {
+    const findFirst = vi.fn(async () => row);
+    const db = { groupsInfo: { findFirst } } as unknown as DbClient;
+    return { groups: createGroupsRepository(db), findFirst };
+  }
+
+  it('reads the started flag for the group in that class', async () => {
+    const { groups, findFirst } = withGroup({ started: 1 });
+    expect(await groups.isStarted({ groupId: 2, classId: 101 })).toBe(true);
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { class_id: 101, group_id: 2 } })
+    );
+  });
+
+  it('says not started for a group the professor has not started', async () => {
+    const { groups } = withGroup({ started: 0 });
+    expect(await groups.isStarted({ groupId: 2, classId: 101 })).toBe(false);
+  });
+
+  it('says not started for a group with no GroupsInfo row', async () => {
+    const { groups } = withGroup(null);
+    expect(await groups.isStarted({ groupId: 2, classId: 101 })).toBe(false);
+  });
+});
+
+describe('users repository', () => {
+  it('creates a first login with no roster as affiliation none', async () => {
+    const create = vi.fn(async () => ({}));
+    const db = { users: { create } } as unknown as DbClient;
+    await createUsersRepository(db).createFromLogin('new@northeastern.edu', {
+      firstName: 'Cher',
+      lastName: '',
+    });
+    expect(create).toHaveBeenCalledWith({
+      data: { email: 'new@northeastern.edu', f_name: 'Cher', l_name: '', affiliation: 'none' },
+    });
   });
 });
 
