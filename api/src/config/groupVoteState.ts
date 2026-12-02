@@ -8,7 +8,14 @@ import { Pool, RowDataPacket } from 'mysql2';
 import type { PoolConnection } from 'mysql2/promise';
 import { dbNow } from './database';
 import { presentMembers } from './socket';
-import { countedBallots, secondsLeft, tallyRound, voteResult, votedCount } from './votes';
+import {
+  countedBallots,
+  isVoteError,
+  secondsLeft,
+  tallyRound,
+  voteResult,
+  votedCount,
+} from './votes';
 import {
   MyVote,
   VOTE_KINDS,
@@ -87,9 +94,7 @@ export async function presentIds(db: Pool, classId: number, groupId: number): Pr
 // What round 1 is a vote between.
 //
 // resume_review: every resume uploaded for the class, the same list the review
-// pages show. final_pick: the shortlist the group's resume vote decided. A
-// group that never held a resume vote falls back to the shortlist checkboxes
-// (`Resume`.`checked`), which still exist beside this until OAS-366 removes them.
+// pages show. final_pick: the group's decidedShortlist.
 export async function firstRoundOptions(
   db: Pool,
   classId: number,
@@ -108,29 +113,41 @@ export async function firstRoundOptions(
     return rows.map((row) => Number(row.id));
   }
 
+  const shortlist = await decidedShortlist(db, classId, groupId);
+  if (isVoteError(shortlist)) return shortlist;
+  if (shortlist.length === 0) {
+    return { status: 409, error: 'Your group has no shortlisted candidates to choose from' };
+  }
+  return shortlist;
+}
+
+// The resumes a group shortlisted: what its resume vote decided, or, for a
+// group that never held one, the shortlist checkboxes (`Resume`.`checked`).
+// The final pick is a vote between these. OAS-366 should take the interview
+// candidates from here too, rather than reading `checked` itself, and then
+// drop the checkbox fallback.
+export async function decidedShortlist(
+  db: Pool,
+  classId: number,
+  groupId: number
+): Promise<number[] | VoteError> {
   const review = await loadRounds(db.promise(), classId, groupId, 'resume_review');
-  let shortlist: number[];
   if (review.length > 0) {
     const decided = voteResult('resume_review', review);
     if (decided === null) {
       return { status: 409, error: 'Your group has not finished voting on resumes' };
     }
-    shortlist = decided;
-  } else {
-    const [rows] = await db.promise().query<RowDataPacket[]>(
-      `SELECT resume_number FROM Resume
-        WHERE group_id = ? AND class = ?
-        GROUP BY resume_number
-       HAVING MAX(checked) = 1
-        ORDER BY resume_number`,
-      [groupId, classId]
-    );
-    shortlist = rows.map((row) => Number(row.resume_number));
+    return decided;
   }
-  if (shortlist.length === 0) {
-    return { status: 409, error: 'Your group has no shortlisted candidates to choose from' };
-  }
-  return shortlist;
+  const [rows] = await db.promise().query<RowDataPacket[]>(
+    `SELECT resume_number FROM Resume
+      WHERE group_id = ? AND class = ?
+      GROUP BY resume_number
+     HAVING MAX(checked) = 1
+      ORDER BY resume_number`,
+    [groupId, classId]
+  );
+  return rows.map((row) => Number(row.resume_number));
 }
 
 // The vote as the group page shows it.
