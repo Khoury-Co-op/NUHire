@@ -10,6 +10,7 @@ import {
   connectedEmails,
   evaluateGroupBarrier,
 } from '../config/socket';
+import { reevaluateVotes } from '../config/groupVote';
 import { STEP_ORDER, STEP_TO_ROUTE, leftmostStep, recordStep } from '../config/steps';
 import { dbNow } from '../config/database';
 
@@ -36,6 +37,11 @@ export class GroupController {
         console.error(`Error recounting the barrier for group ${groupId}/${classId}:`, error);
       }
     );
+    // A group vote is a gate too: an open round may have been waiting only on
+    // the student who just left, or now has to wait for one who just arrived.
+    reevaluateVotes(this.io, this.db, Number(classId), Number(groupId)).catch((error) => {
+      console.error(`Error re-checking the votes for group ${groupId}/${classId}:`, error);
+    });
   }
 
   // The group a student is in before a change moves them out of it, so that
