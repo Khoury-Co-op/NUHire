@@ -9,7 +9,6 @@ export default (db: Pool, io: SocketIOServer): Router => {
   const router = Router();
   const progressController = new ProgressController(db, io);
 
-  router.get('/group/:crn/:group_id', requireAuth, progressController.getProgressByGroup);
   router.get('/user/:email', requireAuth, progressController.getProgressByUser);
   router.post('/', requireAuth, progressController.updateProgress);
 
