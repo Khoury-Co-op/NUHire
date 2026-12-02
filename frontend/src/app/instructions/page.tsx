@@ -1,6 +1,5 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import Footer from '@/app/components/footer';
 import Slideshow from '@/app/components/slideshow';
 import { useAuth } from '@/app/components/AuthContext';
 import { PageLoader } from '@/app/components/spinner';
@@ -124,8 +123,6 @@ export default function InstructionsPage() {
           Continue to Dashboard
         </button>
       </div>
-
-      <Footer />
     </div>
   );
 }

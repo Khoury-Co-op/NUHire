@@ -2,7 +2,6 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Slideshow from '@/app/components/slideshow';
-import Footer from '@/app/components/footer';
 import { PageLoader } from '@/app/components/spinner';
 import { API_BASE_URL } from '@/lib/api';
 
@@ -95,8 +94,6 @@ export default function AboutPage() {
           Continue to Instructions
         </button>
       </div>
-
-      <Footer />
     </div>
   );
 }
