@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STEP_ORDER } from '../../../hooks/useProgress';
+import { STEP_ORDER } from '@/hooks/useProgress';
 import { SESSION_STAGES, stageStates, stepForRoute } from './sessionSteps';
 
 describe('SESSION_STAGES', () => {

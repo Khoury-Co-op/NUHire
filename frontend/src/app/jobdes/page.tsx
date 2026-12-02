@@ -1,23 +1,23 @@
 'use client';
 export const dynamic = 'force-dynamic';
-import { API_BASE_URL } from '../../lib/api';
+import { API_BASE_URL } from '@/lib/api';
 
 import { useState, useEffect, useRef } from 'react';
 import { Document, Page, pdfjs } from 'react-pdf';
-import { pdfSource } from '../../lib/pdfSource';
+import { pdfSource } from '@/lib/pdfSource';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
-import Popup from '../components/popup';
-import Footer from '../components/footer';
+import Popup from '@/app/components/popup';
+import Footer from '@/app/components/footer';
 import { usePathname } from 'next/navigation';
-import { useSocket } from '../components/socketContext';
-import { useAuth } from '../components/AuthContext';
-import { useCurrentPage } from '../../hooks/useCurrentPage';
-import Instructions from '../components/instructions';
-import { useProgressManager } from '../components/progress';
-import { useJobDescription } from '../../hooks/useJobDescription';
-import { PageLoader } from '../components/spinner';
-import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
+import { useSocket } from '@/app/components/socketContext';
+import { useAuth } from '@/app/components/AuthContext';
+import { useCurrentPage } from '@/hooks/useCurrentPage';
+import Instructions from '@/app/components/instructions';
+import { useProgressManager } from '@/app/components/progress';
+import { useJobDescription } from '@/hooks/useJobDescription';
+import { PageLoader } from '@/app/components/spinner';
+import { useShowInstructionsListener } from '@/hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -338,7 +338,7 @@ export default function JobDescriptionPage() {
       </div>
 
       {/* Fixed Footer */}
-      <footer className="flex-shrink-0">
+      <div className="flex-shrink-0">
         <div className="flex justify-end mt-4 mb-4 mr-4">
           <button
             onClick={async () => {
@@ -352,7 +352,7 @@ export default function JobDescriptionPage() {
             Next: Resume Review pt. 1 →
           </button>
         </div>
-      </footer>
+      </div>
       <Footer />
     </div>
   );

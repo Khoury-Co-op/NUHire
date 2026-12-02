@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Student } from '../../../types';
+import type { Student } from '@/types';
 import { fetchGroupJob, loadBoard } from './loadBoard';
 
 // loadBoard is everything the teacher's Manage Groups board draws for a class,

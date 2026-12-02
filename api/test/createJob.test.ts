@@ -28,7 +28,7 @@ function createJob(insertError: { code: string } | null) {
   } as unknown as Response;
 
   const body = { title: 'Data Analyst', filePath: 'uploads/jd.pdf', class_id: 9001 };
-  const controller = new JobController(db, {} as SocketIOServer, {});
+  const controller = new JobController(db, {} as SocketIOServer);
   return controller.createJob({ body } as AuthRequest, res).then(() => sent);
 }
 

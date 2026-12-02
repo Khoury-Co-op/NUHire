@@ -1,9 +1,9 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { useNotebook } from '../NotebookContext';
+import { useNotebook } from '@/app/components/NotebookContext';
 import SessionHeader from './SessionHeader';
-import NotebookPanel from '../notebook/NotebookPanel';
+import NotebookPanel from '@/app/components/notebook/NotebookPanel';
 
 // Each student step's layout.tsx renders this, which puts the session header
 // above the page and docks the notebook beside it without editing the page.
