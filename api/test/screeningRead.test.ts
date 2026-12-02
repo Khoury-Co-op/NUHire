@@ -118,11 +118,11 @@ describe('who may read a group’s screening results', () => {
     expect((await get('/101/3/jobs/7')).status).toBe(403);
   });
 
-  it('a student still on their own resume review gets 403 and reads nothing', async () => {
+  it('a student still on their own resume review gets 409 and reads nothing', async () => {
     vi.mocked(fake.finishedOwnReview).mockResolvedValue(false);
     const notYet = {
-      status: 403,
-      body: { error: 'Forbidden: scores open once you finish your own resume review' },
+      status: 409,
+      body: { error: 'Scores open once you finish your own resume review' },
     };
     expect(await get('/101/3/jobs/7')).toEqual(notYet);
     expect(await get('/101/3/jobs/7/resumes/42')).toEqual(notYet);
