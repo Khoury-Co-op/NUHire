@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 import { API_BASE_URL } from '../../lib/api';
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import Image from 'next/image';
+import Footer from '../components/footer';
 import Slideshow from '../components/slideshow';
 import { useSocket } from '../components/socketContext';
 import Facts from '../components/facts';
@@ -176,18 +176,7 @@ export default function WaitingGroupPage() {
         </div>
       </div>
 
-      {/* Footer */}
-      <footer className="w-full flex justify-center p-2 bg-black/90 backdrop-blur-sm shadow-md text-2xl z-20">
-        <a
-          className="flex items-center text-gray-200 hover:text-blue-300 transition-colors duration-200"
-          href="https://discord.com/invite/jyvzqyJHy6"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image src="/discord.svg" alt="Discord icon" width={25} height={25} />
-          <span className="ml-2">Join our Discord</span>
-        </a>
-      </footer>
+      <Footer />
     </div>
   );
 }

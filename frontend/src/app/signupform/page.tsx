@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import Slideshow from '../components/slideshow';
-import Image from 'next/image';
+import Footer from '../components/footer';
 import { API_BASE_URL } from '../../lib/api';
 
 export default function SignupDetails() {
@@ -168,7 +168,7 @@ export default function SignupDetails() {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-white">
+    <div className="flex flex-col min-h-screen bg-white">
       <div className="fixed inset-0 z-0">
         <Slideshow />
       </div>
@@ -176,7 +176,7 @@ export default function SignupDetails() {
       <div className="w-full flex justify-center p-4 bg-black/90 backdrop-blur-sm shadow-md text-lg fixed top-0 z-20">
         <h1 className="text-6xl font-extrabold mb-1 text-neu-red">NUHire</h1>
       </div>
-      <div className="z-10">
+      <div className="z-10 self-center my-auto">
         <h1 className="text-3xl font-bold text-black mb-6">Complete Your Signup</h1>
 
         <form
@@ -233,17 +233,7 @@ export default function SignupDetails() {
           </div>
         )}
       </div>
-      <footer className="w-full flex justify-center p-2 bg-black/90 backdrop-blur-sm shadow-md text-2xl fixed bottom-0 z-20">
-        <a
-          className="flex items-center text-gray-200 hover:text-blue-300 transition-colors duration-200"
-          href="https://discord.com/invite/jyvzqyJHy6"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image src="/discord.svg" alt="Discord icon" width={25} height={25} />
-          <span className="ml-2">Join our Discord</span>
-        </a>
-      </footer>
+      <Footer />
     </div>
   );
 }
