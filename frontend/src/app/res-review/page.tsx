@@ -1,26 +1,26 @@
 'use client';
 export const dynamic = 'force-dynamic';
-import { API_BASE_URL } from '../../lib/api';
+import { API_BASE_URL } from '@/lib/api';
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
-import { useProgress } from '../../hooks/useProgress';
+import { useProgress } from '@/hooks/useProgress';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
 import { Document, Page, pdfjs } from 'react-pdf';
-import { pdfSource } from '../../lib/pdfSource';
-import { dropOtherUsersKeys, userScope } from '../../lib/userStorage';
-import Footer from '../components/footer';
-import Popup from '../components/popup';
+import { pdfSource } from '@/lib/pdfSource';
+import { dropOtherUsersKeys, userScope } from '@/lib/userStorage';
+import Footer from '@/app/components/footer';
+import Popup from '@/app/components/popup';
 import { usePathname } from 'next/navigation';
-import Instructions from '../components/instructions';
-import { useProgressManager } from '../components/progress';
-import { useSocket } from '../components/socketContext';
-import Facts from '../components/facts';
-import { useAuth } from '../components/AuthContext';
-import { useCurrentPage } from '../../hooks/useCurrentPage';
-import { useJobDescription } from '../../hooks/useJobDescription';
-import { PageLoader, Spinner } from '../components/spinner';
-import type { BarrierStatus } from '../../types';
-import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
+import Instructions from '@/app/components/instructions';
+import { useProgressManager } from '@/app/components/progress';
+import { useSocket } from '@/app/components/socketContext';
+import Facts from '@/app/components/facts';
+import { useAuth } from '@/app/components/AuthContext';
+import { useCurrentPage } from '@/hooks/useCurrentPage';
+import { useJobDescription } from '@/hooks/useJobDescription';
+import { PageLoader, Spinner } from '@/app/components/spinner';
+import type { BarrierStatus } from '@/types';
+import { useShowInstructionsListener } from '@/hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -45,12 +45,10 @@ type SavedDecision = {
   vote: 'yes' | 'no' | 'unanswered';
 };
 
-// Every localStorage key is scoped by user id. The old keys were shared
-// constants, so a second student on the same lab machine inherited the
-// previous student's 10/10 counters (and was announced finished with zero
-// rows saved), and their Retry button replayed the previous student's queued
-// votes under that student's student_id. Nothing is read or written until
-// `user` is loaded, and keys that belong to anyone else are dropped on load.
+// Every localStorage key is scoped by user id, because a shared lab machine
+// would otherwise hand one student's counters and queued votes to the next.
+// Nothing is read or written until `user` is loaded, and keys that belong to
+// anyone else are dropped on load.
 const STORAGE_PREFIX = 'resumeReview';
 
 const storageKeys = (userId: string) => {
@@ -174,8 +172,7 @@ export default function ResumesPage() {
     const userId = String(user.id);
     const keys = storageKeys(userId);
 
-    // Another student's counters must never seed this one. Before this, a
-    // shared lab browser carried the previous student's 10/10 across logins.
+    // Another student's counters must never seed this one.
     dropOtherUsersKeys(STORAGE_PREFIX, userId);
 
     const savedIndex = localStorage.getItem(keys.index);
@@ -323,9 +320,8 @@ export default function ResumesPage() {
           console.error('Error updating progress while moving group:', err);
         }
         localStorage.setItem('progress', 'res_2');
-        // The saved counters used to be dropped when the tenth decision landed.
-        // Now that they survive until the student leaves, this path has to
-        // clear them too or a return visit restores a finished review.
+        // The saved counters survive until the student leaves, so this path has
+        // to clear them too or a return visit restores a finished review.
         clearSavedProgress(String(user.id));
         window.location.href = targetPage;
       }
@@ -453,18 +449,15 @@ export default function ResumesPage() {
   }, [userId, userGroupId, userClass, resumesList, fetchSavedDecisions, applySavedDecisions]);
 
   // Announce completion only once every decision is actually in the database,
-  // and the database says so. Three things used to let the announce run early,
-  // and each one opens the server barrier (Step_Completion, which does not
-  // count Resume rows) with fewer than ten rows saved:
+  // and the database says so. The announce opens the server barrier
+  // (Step_Completion, which does not count Resume rows), and the on-screen
+  // counters can run ahead of the rows:
   //
-  //  1. The counters are bumped on the click, before the POST resolves, so the
-  //     tenth click hit 10/10 with the tenth row still in flight. `pendingCount`
+  //  1. They are bumped on the click, before the POST resolves. `pendingCount`
   //     holds the announce until every POST has settled.
-  //  2. A tab closed mid-POST persisted the counter but never reached the
-  //     unsaved queue, so a reload showed 10/10, an empty queue, and no row.
-  //  3. Counters restored from localStorage (a previous student on a shared
-  //     browser, the old batch flow, or devtools) drove the announce with
-  //     nothing behind them.
+  //  2. A tab closed mid-POST keeps the counter but never queues the vote, so
+  //     a reload shows 10/10, an empty queue, and no row.
+  //  3. Counters restored from localStorage can have nothing behind them.
   //
   // So the counters only decide when to ask; the server decides the answer.
   // If it holds fewer than ten rows, the screen is reconciled to what is
@@ -546,7 +539,6 @@ export default function ResumesPage() {
       }
     }
 
-    // Wait for progress update before navigating
     await updateProgress(user, 'res_2');
     localStorage.setItem('progress', 'res_2');
     clearSavedProgress(String(user.id));
@@ -574,9 +566,8 @@ export default function ResumesPage() {
     }
   }, [currentResumeIndex, showInstructions]);
 
-  // One decision, one POST. /resume/vote upserts a single row and has been
-  // genuinely idempotent since uniq_resume_vote was added, so replaying a
-  // decision is safe.
+  // One decision, one POST. /resume/vote upserts a single row on
+  // uniq_resume_vote, so replaying a decision is safe.
   const persistVote = useCallback(async (voteData: VoteRecord): Promise<boolean> => {
     try {
       const response = await fetch(`${API_BASE_URL}/resume/vote`, {
@@ -633,11 +624,8 @@ export default function ResumesPage() {
     return stillFailing.length;
   };
 
-  // Previously the votes accumulated in React state and only POSTed when the
-  // array hit exactly 10. The counters persisted to localStorage but the array
-  // did not, so a refresh mid-review meant the array never reached 10, the POST
-  // never fired, the student was never counted finished, and the whole group's
-  // barrier stayed shut. Each decision is written as it is cast instead.
+  // Each decision is written as it is cast, so a refresh mid-review cannot
+  // lose decisions the group barrier is waiting on.
   const sendVoteToBackend = async (vote: 'yes' | 'no' | 'unanswered') => {
     if (!user || !user.id || !user.group_id || !user.class) {
       console.error('Missing user data, vote not saved');
@@ -924,8 +912,15 @@ export default function ResumesPage() {
               className={`${fadingEffect ? 'fade-out' : 'fade-in'} h-full w-full overflow-auto flex [justify-content:safe_center]`}
               ref={resumeRef}
             >
+              {/* Keyed by URL so each PDF gets its own Document. react-pdf 9
+                  keeps a document that finishes loading after its file prop
+                  has changed, then destroys it, and the Page crashes asking it
+                  for page 1. On a reload after any decision, the saved
+                  decisions move the index off resume 1 while resume 1 is
+                  still loading, which crashed the page. */}
               {showJobDescription && currentJobDescFile ? (
                 <Document
+                  key={currentJobDescFile}
                   file={pdfSource(currentJobDescFile)}
                   onLoadError={console.error}
                   onLoadSuccess={({ numPages }) => {
@@ -946,6 +941,7 @@ export default function ResumesPage() {
                 </Document>
               ) : currentResumeFile ? (
                 <Document
+                  key={currentResumeFile}
                   file={pdfSource(currentResumeFile)}
                   onLoadError={console.error}
                   onLoadSuccess={() => {

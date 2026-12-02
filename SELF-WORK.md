@@ -55,6 +55,18 @@ start.** Those break in ways you won't see until a full class is on it.
 - **Branch:** see [#106](https://github.com/Oasis-NEU/NUHire/pull/106)
 - **Linear:** OAS-236
 
+### Import frontend modules through the @/ alias
+
+- **Who:** Audrey Ng
+- **What:** Add a `@/*` path to `frontend/tsconfig.json` and `vitest.config.mts`, switch every parent-relative (`../`) import in `frontend/src` to it, and add an ESLint rule against new ones.
+- **Why it matters:** `../../../lib/...` chains break when a file moves. It edits an import line in about 60 files, so it conflicts with any open frontend branch.
+- **Files:** `frontend/src/**` (imports only), `frontend/tsconfig.json`, `frontend/vitest.config.mts`, `eslint.config.mjs`
+- **Touches auth / sockets / schema / deploy?** No
+- **Size:** hours
+- **Status:** in review
+- **Branch:** `audreyng/oas-391-use-path-alias-for-frontend-imports`
+- **Linear:** OAS-391
+
 ### Start the dev API only after its first compile
 
 - **Who:** Shlok Patel

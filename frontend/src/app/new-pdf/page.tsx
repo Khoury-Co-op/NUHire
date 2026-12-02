@@ -1,11 +1,11 @@
 'use client';
 export const dynamic = 'force-dynamic';
-import { API_BASE_URL } from '../../lib/api';
+import { API_BASE_URL } from '@/lib/api';
 import { useState, useEffect } from 'react';
-import NavbarAdmin from '../components/navbar-admin';
-import Popup from '../components/popup';
-import { useAuth } from '../components/AuthContext';
-import type { ClassModerator, ResumePdfWithCandidate } from '../../types';
+import NavbarAdmin from '@/app/components/navbar-admin';
+import Popup from '@/app/components/popup';
+import { useAuth } from '@/app/components/AuthContext';
+import type { ClassModerator, ResumePdfWithCandidate } from '@/types';
 
 interface Job {
   id: number;

@@ -428,27 +428,6 @@ export class GroupController {
     });
   };
 
-  getGroupStatus = (req: AuthRequest, res: Response): void => {
-    const { classId, groupId } = req.params;
-
-    const query = 'SELECT started FROM `GroupsInfo` WHERE class_id = ? AND group_id = ?';
-
-    this.db.query(query, [classId, groupId], (err, results: any[]) => {
-      if (err) {
-        console.error('Error fetching group status:', err);
-        res.status(500).json({ error: 'Failed to fetch group status' });
-        return;
-      }
-
-      if (results.length === 0) {
-        res.status(404).json({ error: 'Group not found' });
-        return;
-      }
-
-      res.json({ started: results[0].started });
-    });
-  };
-
   getGroupsSeen = (req: AuthRequest, res: Response): void => {
     const { email } = req.query;
 

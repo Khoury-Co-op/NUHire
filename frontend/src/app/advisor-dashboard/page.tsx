@@ -3,11 +3,11 @@ export const dynamic = 'force-dynamic';
 import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import NavbarAdmin from '../components/navbar-admin';
-import Slideshow from '../components/slideshow';
-import { useSocket } from '../components/socketContext';
-import { useAuth } from '../components/AuthContext';
-import { PageLoader } from '../components/spinner';
+import NavbarAdmin from '@/app/components/navbar-admin';
+import Slideshow from '@/app/components/slideshow';
+import { useSocket } from '@/app/components/socketContext';
+import { useAuth } from '@/app/components/AuthContext';
+import { PageLoader } from '@/app/components/spinner';
 
 const Dashboard = () => {
   const router = useRouter();
