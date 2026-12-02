@@ -477,6 +477,39 @@ describe('group vote', () => {
     expect(decided[0].room).toBe('group_2_class_1');
   });
 
+  it('waits for a student who arrives mid-vote, and never reopens a decided vote', async () => {
+    // Who counts is read fresh on every check, like every gate. A student
+    // stamped present while a round is open is waited for; one who arrives
+    // after it is decided cannot reopen it.
+    const [a, b] = [student(10), student(11)];
+    const late = student(12, 2, false);
+    const members = [a, b, late];
+    const { db, rounds } = fakeDb(members);
+    const controller = new VoteController(db, fakeIo().io);
+
+    await castAll(controller, 'resume_review', [[a, sheet({ 11: 'yes', 12: 'no', 13: 'no' })]]);
+    late.present = true;
+    const [second] = await castAll(controller, 'resume_review', [
+      [b, sheet({ 11: 'yes', 12: 'no', 13: 'yes' })],
+    ]);
+    expect(rounds[0].status).toBe('open');
+    expect(second.body).toMatchObject({ status: 'open', presentCount: 3, votedCount: 2 });
+
+    const [third] = await castAll(controller, 'resume_review', [
+      [late, sheet({ 11: 'no', 12: 'yes', 13: 'yes' })],
+    ]);
+    expect(third.body).toMatchObject({ status: 'decided', result: [11, 13], votedCount: 3 });
+
+    const after = student(13);
+    members.push(after);
+    const [refused] = await castAll(controller, 'resume_review', [
+      [after, sheet({ 11: 'no', 12: 'yes', 13: 'no' })],
+    ]);
+    expect(refused).toEqual({ status: 409, body: { error: 'This vote is closed' } });
+    expect(rounds).toHaveLength(1);
+    expect(rounds[0].status).toBe('decided');
+  });
+
   it('opens one revote on a tie, escalates a second tie, and lets the professor decide', async () => {
     const [a, b] = [student(10), student(11)];
     const { db, rounds, connections } = fakeDb([a, b]);
