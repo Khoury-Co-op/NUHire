@@ -2,15 +2,14 @@
 export const dynamic = 'force-dynamic';
 import { useState, useEffect } from 'react';
 import { useSocket } from '../components/socketContext';
-import Navbar from '../components/navbar';
 import { usePathname } from 'next/navigation';
 import { STEP_LABEL, useProgress } from '../../hooks/useProgress';
 import Footer from '../components/footer';
 import Popup from '../components/popup';
-import axios from 'axios';
 import Instructions from '../components/instructions';
 import { useProgressManager } from '../components/progress';
 import { useAuth } from '../components/AuthContext';
+import { useCurrentPage } from '../../hooks/useCurrentPage';
 import { PageLoader } from '../components/spinner';
 import {
   CURVEBALL_COLUMN,
@@ -40,6 +39,7 @@ export default function MakeOffer() {
   useProgress();
   const socket = useSocket();
   const { user, loading } = useAuth();
+  useCurrentPage('makeofferpage');
   const { updateProgress } = useProgressManager();
   const [checkedState, setCheckedState] = useState<{ [key: number]: boolean }>({});
   const [voteCounts, setVoteCounts] = useState<{ [key: number]: RatingTotals }>({});
@@ -253,23 +253,6 @@ export default function MakeOffer() {
         studentId: user.email,
         currentPage: pathname,
       });
-
-      const updateCurrentPage = async () => {
-        try {
-          await axios.post(
-            `${API_BASE_URL}/users/update-currentpage`,
-            {
-              page: 'makeofferpage',
-              user_email: user.email,
-            },
-            { withCredentials: true }
-          );
-        } catch (error) {
-          console.error('Error updating current page:', error);
-        }
-      };
-
-      updateCurrentPage();
     }
   }, [user, pathname]);
 
@@ -806,8 +789,7 @@ export default function MakeOffer() {
 
   if (videosLoading) {
     return (
-      <div className="min-h-screen bg-white">
-        <Navbar />
+      <div className="min-h-full bg-white">
         <div className="flex-1 flex flex-col px-4 py-8">
           <div className="w-full p-6">
             <h1 className="text-3xl font-bold text-center text-black mb-6">
@@ -830,7 +812,7 @@ export default function MakeOffer() {
   if (!user || user.affiliation !== 'student') return null;
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-full bg-white">
       {showInstructions && (
         <Instructions
           instructions={offerInstructions}
@@ -840,7 +822,6 @@ export default function MakeOffer() {
         />
       )}
 
-      <Navbar />
       <div className="flex-1 flex flex-col px-4 py-8">
         <div className="w-full p-6">
           <h1 className="text-3xl font-bold text-center text-black mb-6">
@@ -1048,7 +1029,7 @@ export default function MakeOffer() {
           )}
         </div>
 
-        <footer className="flex justify-between mt-6 px-4">
+        <div className="flex justify-between mt-6 px-4">
           <button
             onClick={() => (window.location.href = '/jobdes')}
             className="px-4 py-2 bg-neu-red text-white rounded-lg shadow-md cursor-not-allowed opacity-50 transition duration-300"
@@ -1065,7 +1046,7 @@ export default function MakeOffer() {
           >
             Next: {STEP_LABEL.employer} →
           </button>
-        </footer>
+        </div>
       </div>
       <Footer />
     </div>

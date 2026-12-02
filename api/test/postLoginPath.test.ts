@@ -1,29 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import type { Pool } from 'mysql2';
 import type { Response } from 'express';
 import { AuthController, postLoginPath } from '../src/controller/auth.controller';
 import type { AuthRequest } from '../src/models/AuthRequest';
 import type { User } from '../src/models/User';
+import type { GroupsRepository } from '../src/repository/groups.repository';
+import type { UsersRepository } from '../src/repository/users.repository';
 
 // postLoginPath is the single decision for where a user lands after login. The
 // callback, a repeat callback and the post-signup redirect each used to decide
 // on their own, and disagreed.
 
-type Row = Record<string, unknown>;
+function fakeGroups({ started = false, fails = false } = {}): GroupsRepository {
+  return {
+    isStarted: async () => {
+      if (fails) throw new Error('db down');
+      return started;
+    },
+  };
+}
 
-function fakeDb({ users = [] as Row[], groups = [] as Row[], groupError = false } = {}) {
-  const db = {
-    promise: () => ({
-      query: async (sql: string) => {
-        if (sql.includes('GroupsInfo')) {
-          if (groupError) throw new Error('db down');
-          return [groups];
-        }
-        return [users];
-      },
-    }),
-  } as unknown as Pool;
-  return db;
+function fakeUsers(user: User | null): UsersRepository {
+  const unused = async (): Promise<never> => {
+    throw new Error('not used here');
+  };
+  return { findByEmail: async () => user, findById: unused, createFromLogin: unused };
 }
 
 const student = (over: Partial<User> = {}): User => ({
@@ -42,54 +42,71 @@ const name = { firstName: 'Sam', lastName: 'Student' };
 
 describe('postLoginPath', () => {
   it('sends an admin to the advisor dashboard', async () => {
-    const path = await postLoginPath(fakeDb(), student({ affiliation: 'admin' }), 'a@x.edu', name);
+    const path = await postLoginPath(
+      fakeGroups(),
+      student({ affiliation: 'admin' }),
+      'a@x.edu',
+      name
+    );
     expect(path).toBe('/advisor-dashboard?name=Sam%20Student');
   });
 
   it('sends someone with no Users row to the signup form', async () => {
-    const path = await postLoginPath(fakeDb(), undefined, 'new@x.edu', name);
+    const path = await postLoginPath(fakeGroups(), null, 'new@x.edu', name);
     expect(path).toBe('/signupform?email=new%40x.edu&firstName=Sam&lastName=Student');
   });
 
   it('sends a first-time login (affiliation none) to the signup form', async () => {
-    const path = await postLoginPath(fakeDb(), student({ affiliation: 'none' }), 'n@x.edu', name);
+    const path = await postLoginPath(
+      fakeGroups(),
+      student({ affiliation: 'none' }),
+      'n@x.edu',
+      name
+    );
     expect(path).toMatch(/^\/signupform\?/);
   });
 
   it('sends a profile with no last name to the signup form', async () => {
-    const path = await postLoginPath(fakeDb(), student({ l_name: '' }), 'n@x.edu', name);
+    const path = await postLoginPath(fakeGroups(), student({ l_name: '' }), 'n@x.edu', name);
     expect(path).toMatch(/^\/signupform\?/);
   });
 
   it('does not print "undefined" into the signup form for a one-word name', async () => {
-    const path = await postLoginPath(fakeDb(), undefined, 'n@x.edu', { firstName: 'Cher' });
+    const path = await postLoginPath(fakeGroups(), null, 'n@x.edu', { firstName: 'Cher' });
     expect(path).toBe('/signupform?email=n%40x.edu&firstName=Cher&lastName=');
   });
 
   it('holds a student whose group has not started on the waiting page', async () => {
-    const db = fakeDb({ groups: [{ started: 0 }] });
-    expect(await postLoginPath(db, student(), 's@x.edu', name)).toBe('/waitingGroup');
+    expect(await postLoginPath(fakeGroups(), student(), 's@x.edu', name)).toBe('/waitingGroup');
   });
 
-  it('holds a student with no GroupsInfo row on the waiting page', async () => {
-    expect(await postLoginPath(fakeDb({ groups: [] }), student(), 's@x.edu', name)).toBe(
+  it('holds a student who is not in a group yet on the waiting page', async () => {
+    const groups = fakeGroups({ started: true });
+    expect(await postLoginPath(groups, student({ group_id: null }), 's@x.edu', name)).toBe(
+      '/waitingGroup'
+    );
+  });
+
+  it('holds a student with no class yet on the waiting page', async () => {
+    const groups = fakeGroups({ started: true });
+    expect(await postLoginPath(groups, student({ class: null }), 's@x.edu', name)).toBe(
       '/waitingGroup'
     );
   });
 
   it('holds a student on the waiting page when the group check fails', async () => {
-    const db = fakeDb({ groupError: true });
-    expect(await postLoginPath(db, student(), 's@x.edu', name)).toBe('/waitingGroup');
+    const groups = fakeGroups({ fails: true });
+    expect(await postLoginPath(groups, student(), 's@x.edu', name)).toBe('/waitingGroup');
   });
 
   it('sends a started student who has not seen the intro to /about', async () => {
-    const db = fakeDb({ groups: [{ started: 1 }] });
-    expect(await postLoginPath(db, student({ seen: 0 }), 's@x.edu', name)).toBe('/about');
+    const groups = fakeGroups({ started: true });
+    expect(await postLoginPath(groups, student({ seen: 0 }), 's@x.edu', name)).toBe('/about');
   });
 
   it('sends a started student who has seen the intro to the dashboard', async () => {
-    const db = fakeDb({ groups: [{ started: 1 }] });
-    expect(await postLoginPath(db, student(), 's@x.edu', name)).toBe(
+    const groups = fakeGroups({ started: true });
+    expect(await postLoginPath(groups, student(), 's@x.edu', name)).toBe(
       '/dashboard?name=Sam%20Student'
     );
   });
@@ -112,7 +129,7 @@ describe('the other two paths now use the same decision', () => {
 
   it('post-signup: an incomplete profile goes back to the signup form', async () => {
     const incomplete = student({ affiliation: 'none' });
-    const controller = new AuthController(fakeDb({ users: [incomplete] }));
+    const controller = new AuthController(fakeUsers(incomplete), fakeGroups());
     const { res, done } = captureRedirect();
     controller.handlePostSignupRedirect(loggedIn(incomplete), res);
     expect(await done).toMatch(/^http:\/\/front\/signupform\?/);
@@ -120,7 +137,7 @@ describe('the other two paths now use the same decision', () => {
 
   it('repeat callback: a student whose group has not started waits', async () => {
     const s = student();
-    const controller = new AuthController(fakeDb({ users: [s], groups: [{ started: 0 }] }));
+    const controller = new AuthController(fakeUsers(s), fakeGroups());
     const { res, done } = captureRedirect();
     const firstStep = controller.handleKeycloakCallback[0] as (
       req: AuthRequest,

@@ -6,6 +6,7 @@ import NavbarAdmin from '../components/navbar-admin';
 import Popup from '../components/popup';
 import { useAuth } from '../components/AuthContext';
 import { useSocket } from '../components/socketContext';
+import { PageLoader } from '../components/spinner';
 import { STEP_LABEL, STEP_ORDER } from '../../hooks/useProgress';
 import type { ClassInfo, LiveStudent, Step } from '../../types';
 
@@ -187,14 +188,7 @@ const LiveClass = () => {
   };
 
   if (userloading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-white">
-        <div className="text-center">
-          <h2 className="text-2xl font-bold mb-4">Loading...</h2>
-          <div className="w-16 h-16 border-t-4 border-black border-solid rounded-full animate-spin mx-auto"></div>
-        </div>
-      </div>
-    );
+    return <PageLoader />;
   }
 
   if (!user || user.affiliation !== 'admin') {
