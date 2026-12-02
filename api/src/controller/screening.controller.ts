@@ -43,7 +43,9 @@ const toView = (result: ScreeningResult): ScreeningView => ({
     result.status === 'done' && result.ai_summary ? parseScreenerReply(result.ai_summary) : null,
 });
 
-const NOT_YET = 'Forbidden: scores open once you finish your own resume review';
+// 409, like requireStep: the student is not there yet. 403 stays for a class,
+// group or job that is not theirs, so the two differ by status, not by message.
+const NOT_YET = 'Scores open once you finish your own resume review';
 const NOT_YOUR_JOB = "Forbidden: that job is not your group's";
 
 export class ScreeningController {
@@ -112,7 +114,7 @@ export class ScreeningController {
     }
     try {
       if (!(await this.mayReadScores(req, group))) {
-        res.status(403).json({ error: NOT_YET });
+        res.status(409).json({ error: NOT_YET });
         return;
       }
       if (!(await this.isGroupsJob(group, jobId))) {
@@ -138,7 +140,7 @@ export class ScreeningController {
     }
     try {
       if (!(await this.mayReadScores(req, group))) {
-        res.status(403).json({ error: NOT_YET });
+        res.status(409).json({ error: NOT_YET });
         return;
       }
       if (!(await this.isGroupsJob(group, jobId))) {
