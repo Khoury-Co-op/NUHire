@@ -53,7 +53,7 @@ verified; the detail is in git history.
 | `SEC-4` _(partial)_    | The three unauthenticated `/moderator/crns` routes now require a moderator session. Super-admin is still undefined — see `SEC-4b`                                             |
 | `SEC-6`                | `requireAdmin` applied across group/job/csv/facts/delete/upload/offer mutations                                                                                               |
 | `SEC-10`               | Path traversal in the resume download. `..%2f..%2f.env` resolved to the real `api/.env`; now contained by `basename` + `root`                                                 |
-| `SEC-11`               | `GET /users` is admin-only; `check/:email` answers only for the caller                                                                                                        |
+| `SEC-11`               | `GET /users` was made admin-only, then removed (OAS-118); `check/:email` answers only for the caller                                                                          |
 | `SEC-12` _(partial)_   | `saveUninitialized: false` — anonymous requests no longer write a MySQL session row. `SESSION_SECRET` length check still open                                                 |
 | `SEC-13`               | `/stats` requires admin; the route-timestamp arrays are bounded                                                                                                               |
 | `API-2`                | No `process.exit` on unhandled rejection, Express error middleware, `restart: unless-stopped`, `/health` healthcheck                                                          |
@@ -361,8 +361,9 @@ event's class, and student events act only on the sender's own group.
 - [x] Test: a student socket emitting an admin event is rejected and logged
 
 **SEC-11b [MED] [SEC] 5h — Scope admin reads to the classes the caller owns** — deps: SEC-6
-`GET /users` is admin-only now, but an admin for CRN 1 still reads every student
-in every section. The roster is real Canvas data, so this is the FERPA axis.
+`GET /users` is gone (OAS-118), but `GET /groups/students-by-class/:classId` is
+still admin-only with no ownership check, so an admin for CRN 1 can read every
+student in every section. The roster is real Canvas data, so this is the FERPA axis.
 
 - [ ] Admin reads filter to CRNs the caller has a `Moderator` row for
 - [ ] Named columns, never `SELECT *`
@@ -436,8 +437,8 @@ Genuinely clean: no `.env` file is or ever was in git.
 **SEC-18 [HARD] [SPEC] 20h — Scope every data endpoint to the caller's group** — deps: SEC-6, STU-16
 Role checks are in place; ownership checks largely are not. `POST /resume/vote`
 still takes `student_id` from the **body**, so a student can vote as a classmate.
-Note `updateUserClass` and `updateUserSeen` _do_ check ownership, so the pattern
-exists and just was not applied.
+Note `updateUserSeen` _does_ check ownership, so the pattern exists and just
+was not applied.
 
 **SEC-15 [MED] 12h — FERPA and data-handling policy** — deps: SEC-11b
 Real Canvas names and emails, and nobody has written down what is collected, who

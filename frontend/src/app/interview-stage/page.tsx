@@ -1,7 +1,6 @@
 'use client';
 export const dynamic = 'force-dynamic';
-import React, { useEffect, useState, useRef } from 'react';
-import Navbar from '../components/navbar';
+import React, { useEffect, useState } from 'react';
 import Instructions from '../components/instructions';
 import { useProgress } from '../../hooks/useProgress';
 import Footer from '../components/footer';
@@ -9,8 +8,8 @@ import { usePathname } from 'next/navigation';
 import { useSocket } from '../components/socketContext';
 import RatingSlider from '../components/ratingSlider';
 import Popup from '../components/popup';
-import axios from 'axios';
 import { useAuth } from '../components/AuthContext';
+import { useCurrentPage } from '../../hooks/useCurrentPage';
 import { useJobDescription } from '../../hooks/useJobDescription';
 import { useProgressManager } from '../components/progress';
 import { useInterviewProgress } from '../../hooks/useInterviewProgress';
@@ -43,6 +42,8 @@ interface CandidateInterview {
 type ResumeChoice = Pick<Resume, 'resume_number' | 'checked'>;
 
 type ViewMode = 'video' | 'resume' | 'jobDescription';
+
+const FETCH_TIMEOUT_MS = 8000;
 
 export default function Interview() {
   useProgress();
@@ -105,22 +106,29 @@ export default function Interview() {
     'Discuss with your group and submit your ratings for each candidate.',
   ];
 
-  const hasUpdatedPageRef = useRef(false);
+  useCurrentPage('interviewpage');
 
   const [groupSubmissions, setGroupSubmissions] = useState(0);
   const [groupSize, setGroupSize] = useState(0);
   const [groupFinished, setGroupFinished] = useState(false);
 
   const fetchFinished = async () => {
+    // A student with no group has nothing to count. Without this the query
+    // string would carry the text "null" and the API would count group "null".
+    if (!user?.group_id) return;
     try {
-      const response = await axios.get(`${API_BASE_URL}/interview/status/finished-count`, {
-        params: { group_id: user?.group_id, class_id: user?.class },
-        withCredentials: true,
+      const query = new URLSearchParams({
+        group_id: String(user.group_id),
+        class_id: String(user.class),
       });
+      const response = await fetch(`${API_BASE_URL}/interview/status/finished-count?${query}`, {
+        credentials: 'include',
+      });
+      if (!response.ok) throw new Error(`Finished count failed with ${response.status}`);
 
-      const newGroupSubmissions = response.data.finishedCount;
-      setGroupSubmissions(newGroupSubmissions);
-      setGroupFinished(groupSize > 0 && newGroupSubmissions >= groupSize);
+      const { finishedCount }: { finishedCount: number } = await response.json();
+      setGroupSubmissions(finishedCount);
+      setGroupFinished(groupSize > 0 && finishedCount >= groupSize);
     } catch (err) {
       console.error('Failed to fetch finished count:', err);
     }
@@ -184,12 +192,13 @@ export default function Interview() {
       setVideosLoading(true);
 
       try {
-        const resumeResponse = await axios.get(
+        const resumeResponse = await fetch(
           `${API_BASE_URL}/resume/group/${user.group_id}?class=${user.class}`,
-          { withCredentials: true, timeout: 8000 }
+          { credentials: 'include', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }
         );
+        if (!resumeResponse.ok) throw new Error(`Resumes failed with ${resumeResponse.status}`);
 
-        const allResumes: ResumeChoice[] = resumeResponse.data;
+        const allResumes: ResumeChoice[] = await resumeResponse.json();
 
         const checkedResumes = allResumes
           .filter((resume: ResumeChoice) => resume.checked === 1)
@@ -206,30 +215,30 @@ export default function Interview() {
           return;
         }
 
-        const candidatePromises = checkedResumes.map((resume) =>
-          axios
-            .get(`${API_BASE_URL}/candidates/resume-with-file/${resume.resume_number}`, {
-              timeout: 8000,
-              withCredentials: true,
-            })
-            .then((response) => {
-              const candidateData: CandidateInterview = {
-                resume_id: response.data.resume_id,
-                title: response.data.title || `Candidate ${response.data.resume_id}`,
-                interview: response.data.interview,
-                video_path: response.data.interview,
-                first_name: response.data.f_name,
-                last_name: response.data.l_name,
-                file_path: response.data.file_path,
-              };
+        const candidatePromises = checkedResumes.map(async (resume) => {
+          try {
+            const response = await fetch(
+              `${API_BASE_URL}/candidates/resume-with-file/${resume.resume_number}`,
+              { credentials: 'include', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }
+            );
+            if (!response.ok) throw new Error(`Candidate failed with ${response.status}`);
+            const data = await response.json();
+            const candidateData: CandidateInterview = {
+              resume_id: data.resume_id,
+              title: data.title || `Candidate ${data.resume_id}`,
+              interview: data.interview,
+              video_path: data.interview,
+              first_name: data.f_name,
+              last_name: data.l_name,
+              file_path: data.file_path,
+            };
 
-              return candidateData;
-            })
-            .catch((err) => {
-              console.error(`Error fetching candidate for resume ${resume.resume_number}:`, err);
-              return null;
-            })
-        );
+            return candidateData;
+          } catch (err) {
+            console.error(`Error fetching candidate for resume ${resume.resume_number}:`, err);
+            return null;
+          }
+        });
 
         const results = await Promise.allSettled(candidatePromises);
 
@@ -308,27 +317,6 @@ export default function Interview() {
     };
 
     socket.on('moveGroup', handleMoveGroup);
-
-    // Only update the database once per page visit
-    if (!hasUpdatedPageRef.current) {
-      const updateCurrentPage = async () => {
-        try {
-          await axios.post(
-            `${API_BASE_URL}/users/update-currentpage`,
-            {
-              page: 'interviewpage',
-              user_email: user.email,
-            },
-            { withCredentials: true }
-          );
-          hasUpdatedPageRef.current = true;
-        } catch (error) {
-          console.error('Error updating current page:', error);
-        }
-      };
-
-      updateCurrentPage();
-    }
 
     return () => {
       socket.off('moveGroup', handleMoveGroup);
@@ -575,7 +563,7 @@ export default function Interview() {
   // Error state
   if (error) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-white">
+      <div className="flex items-center justify-center min-h-full bg-white">
         <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded max-w-md">
           <h2 className="text-xl font-bold mb-2">Error</h2>
           <p>{error}</p>
@@ -594,7 +582,7 @@ export default function Interview() {
   // No user state
   if (!user) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-white">
+      <div className="flex items-center justify-center min-h-full bg-white">
         <div className="bg-yellow-100 border border-yellow-400 text-yellow-700 px-4 py-3 rounded max-w-md">
           <h2 className="text-xl font-bold mb-2">Authentication Required</h2>
           <p>Please log in to access this page.</p>
@@ -611,8 +599,7 @@ export default function Interview() {
 
   if (videosLoading) {
     return (
-      <div className="bg-white min-h-screen">
-        <Navbar />
+      <div className="bg-white min-h-full">
         <div className="container mx-auto px-4 py-8">
           <div className="bg-white p-8 rounded-lg shadow-lg">
             <h1 className="text-2xl font-bold text-center mb-6">Interview Stage</h1>
@@ -633,8 +620,7 @@ export default function Interview() {
   // No interviews state
   if (interviews.length === 0) {
     return (
-      <div className="bg-white min-h-screen">
-        <Navbar />
+      <div className="bg-white min-h-full">
         <div className="container mx-auto px-4 py-8">
           <div className="bg-white p-8 rounded-lg shadow-lg">
             <h1 className="text-2xl font-bold text-center mb-6">Interview Stage</h1>
@@ -664,7 +650,7 @@ export default function Interview() {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-white overflow-hidden">
+    <div className="h-full flex flex-col bg-white overflow-hidden">
       {showInstructions && (
         <Instructions
           instructions={interviewInstructions}
@@ -673,7 +659,6 @@ export default function Interview() {
           progress={3}
         />
       )}
-      <Navbar />
 
       <div className="flex justify-center items-center text-neu-red text-xl font-bold py-1">
         Interview Page
