@@ -8,7 +8,6 @@ import { pdfSource } from '@/lib/pdfSource';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
 import Popup from '@/app/components/popup';
-import Footer from '@/app/components/footer';
 import { usePathname } from 'next/navigation';
 import { useSocket } from '@/app/components/socketContext';
 import { useAuth } from '@/app/components/AuthContext';
@@ -341,7 +340,6 @@ export default function JobDescriptionPage() {
           </button>
         </div>
       </div>
-      <Footer />
     </div>
   );
 }
