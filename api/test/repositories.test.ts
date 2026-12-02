@@ -67,7 +67,8 @@ describe('groups repository', () => {
 describe('users repository', () => {
   it('creates a first login with no roster as affiliation none', async () => {
     const create = vi.fn(async () => ({}));
-    const db = { users: { create } } as unknown as DbClient;
+    const findUnique = vi.fn(async () => null);
+    const db = { users: { create, findUnique } } as unknown as DbClient;
     await createUsersRepository(db).createFromLogin('new@northeastern.edu', {
       firstName: 'Cher',
       lastName: '',
@@ -75,6 +76,23 @@ describe('users repository', () => {
     expect(create).toHaveBeenCalledWith({
       data: { email: 'new@northeastern.edu', f_name: 'Cher', l_name: '', affiliation: 'none' },
     });
+  });
+
+  it('returns the row a parallel first login created instead of failing', async () => {
+    const winner = { id: 7, email: 'new@northeastern.edu' };
+    const conflict = new Prisma.PrismaClientKnownRequestError('dup', {
+      code: 'P2002',
+      clientVersion: 'test',
+    });
+    const create = vi.fn().mockRejectedValueOnce(conflict);
+    const findUnique = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(winner);
+    const db = { users: { create, findUnique } } as unknown as DbClient;
+    const user = await createUsersRepository(db).createFromLogin('new@northeastern.edu', {
+      firstName: 'Cher',
+      lastName: '',
+    });
+    expect(user).toBe(winner);
+    expect(create).toHaveBeenCalledTimes(1);
   });
 });
 

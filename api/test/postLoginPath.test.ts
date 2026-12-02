@@ -87,6 +87,13 @@ describe('postLoginPath', () => {
     );
   });
 
+  it('holds a student with no class yet on the waiting page', async () => {
+    const groups = fakeGroups({ started: true });
+    expect(await postLoginPath(groups, student({ class: null }), 's@x.edu', name)).toBe(
+      '/waitingGroup'
+    );
+  });
+
   it('holds a student on the waiting page when the group check fails', async () => {
     const groups = fakeGroups({ fails: true });
     expect(await postLoginPath(groups, student(), 's@x.edu', name)).toBe('/waitingGroup');
