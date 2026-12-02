@@ -6,10 +6,10 @@ import { usePathname } from 'next/navigation';
 import { useProgress } from '../../hooks/useProgress';
 import Footer from '../components/footer';
 import Popup from '../components/popup';
-import axios from 'axios';
 import Instructions from '../components/instructions';
 import { useProgressManager } from '../components/progress';
 import { useAuth } from '../components/AuthContext';
+import { useCurrentPage } from '../../hooks/useCurrentPage';
 import { PageLoader } from '../components/spinner';
 import {
   CURVEBALL_COLUMN,
@@ -39,6 +39,7 @@ export default function MakeOffer() {
   useProgress();
   const socket = useSocket();
   const { user, loading } = useAuth();
+  useCurrentPage('makeofferpage');
   const { updateProgress } = useProgressManager();
   const [checkedState, setCheckedState] = useState<{ [key: number]: boolean }>({});
   const [voteCounts, setVoteCounts] = useState<{ [key: number]: RatingTotals }>({});
@@ -252,23 +253,6 @@ export default function MakeOffer() {
         studentId: user.email,
         currentPage: pathname,
       });
-
-      const updateCurrentPage = async () => {
-        try {
-          await axios.post(
-            `${API_BASE_URL}/users/update-currentpage`,
-            {
-              page: 'makeofferpage',
-              user_email: user.email,
-            },
-            { withCredentials: true }
-          );
-        } catch (error) {
-          console.error('Error updating current page:', error);
-        }
-      };
-
-      updateCurrentPage();
     }
   }, [user, pathname]);
 
@@ -1045,7 +1029,7 @@ export default function MakeOffer() {
           )}
         </div>
 
-        <footer className="flex justify-between mt-6 px-4">
+        <div className="flex justify-between mt-6 px-4">
           <button
             onClick={() => (window.location.href = '/jobdes')}
             className="px-4 py-2 bg-neu-red text-white rounded-lg shadow-md cursor-not-allowed opacity-50 transition duration-300"
@@ -1062,7 +1046,7 @@ export default function MakeOffer() {
           >
             Next: Employer Panel →
           </button>
-        </footer>
+        </div>
       </div>
       <Footer />
     </div>

@@ -1,31 +1,13 @@
 'use client';
-import { API_BASE_URL } from '../../lib/api';
 import Navbar from '../components/navbar';
 import NavbarAdmin from '../components/navbar-admin';
-import { useRouter } from 'next/navigation';
 import { useAuth } from '../components/AuthContext';
 import { PageLoader } from '../components/spinner';
+import { useLogout } from '../../hooks/useLogout';
 
 export default function UserProfile() {
-  const router = useRouter();
   const { user: authUser, loading: userloading } = useAuth();
-
-  const handleLogout = async () => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/auth/logout`, {
-        method: 'POST',
-        credentials: 'include', // Ensures cookies clear if using sessions
-      });
-
-      if (response.ok) {
-        router.push('/'); // Redirect to home page
-      } else {
-        console.error('Failed to logout:', response.statusText);
-      }
-    } catch (error) {
-      console.error('Error logging out:', error);
-    }
-  };
+  const { logout, loggingOut, failed: logoutFailed } = useLogout();
 
   if (userloading) {
     return <PageLoader />;
@@ -66,11 +48,17 @@ export default function UserProfile() {
           )}
 
           <button
-            onClick={handleLogout}
-            className="mt-6 px-6 py-3 bg-red-600 hover:bg-red-700 transition-all duration-300 rounded-lg shadow-md text-white font-semibold text-lg w-full border border-black"
+            onClick={logout}
+            disabled={loggingOut}
+            className="mt-6 px-6 py-3 bg-red-600 hover:bg-red-700 disabled:bg-gray-400 transition-all duration-300 rounded-lg shadow-md text-white font-semibold text-lg w-full border border-black"
           >
-            Logout
+            {loggingOut ? 'Logging out…' : 'Logout'}
           </button>
+          {logoutFailed && (
+            <p role="alert" className="mt-2 text-center text-sm text-neu-red">
+              Could not log out. Try again.
+            </p>
+          )}
         </div>
       </div>
     </div>
