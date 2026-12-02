@@ -22,14 +22,7 @@ const SELECTED = {
   ended_at: true,
 } as const;
 
-type SessionRow = {
-  id: number;
-  class_id: number;
-  status: 'live' | 'ended';
-  mode: SessionMode;
-  started_at: Date;
-  ended_at: Date | null;
-};
+type SessionRow = Prisma.Class_SessionsGetPayload<{ select: typeof SELECTED }>;
 
 function toSession(row: SessionRow): ClassSession {
   return {
