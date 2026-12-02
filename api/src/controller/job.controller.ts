@@ -10,6 +10,8 @@ import type { Pool as PromisePool, PoolConnection, RowDataPacket } from 'mysql2/
 import fs from 'fs';
 import path from 'path';
 import { extractPdfText } from '../config/pdfText';
+import { queueScreens, Screens } from '../config/screeningQueue';
+import { dbErrorStatus } from '../config/database';
 
 // Every group-scoped table a reset wipes. The reset deletes from this list and
 // the reset preview counts from it, so the warning the professor reads cannot
@@ -127,7 +129,8 @@ export class JobController {
   constructor(
     private db: Pool,
     private io: SocketIOServer,
-    private onlineStudents: Record<string, string>
+    private onlineStudents: Record<string, string>,
+    private screens: Screens
   ) {}
 
   getAllJobs = (req: AuthRequest, res: Response): void => {
@@ -143,7 +146,8 @@ export class JobController {
       [class_id],
       (err, results) => {
         if (err) {
-          res.status(500).json({ error: err.message });
+          console.error('Error fetching jobs:', err);
+          res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch jobs' });
           return;
         }
         res.json(results);
@@ -164,6 +168,12 @@ export class JobController {
       const sql =
         'INSERT INTO job_descriptions (title, file_path, class_id, extracted_text) VALUES (?, ?, ?, ?)';
       this.db.query(sql, [title, filePath, class_id, text], (err) => {
+        if (err?.code === 'ER_DUP_ENTRY') {
+          res.status(409).json({
+            error: `This class already has a job titled "${title}". Please choose a different title.`,
+          });
+          return;
+        }
         if (err) {
           console.error('Error inserting into DB:', err);
           res.status(500).json({ error: 'Database error' });
@@ -190,7 +200,8 @@ export class JobController {
       [title, class_id],
       (err, results: any[]) => {
         if (err) {
-          res.status(500).json({ error: err.message });
+          console.error('Error fetching job by title:', err);
+          res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch job' });
           return;
         }
 
@@ -377,6 +388,7 @@ export class JobController {
           reset,
         });
       }
+      await queueScreens(this.screens, classIdInt, { groupIds });
 
       res.json({
         message: reset
@@ -460,6 +472,7 @@ export class JobController {
         job: jobTitle,
         reset,
       });
+      await queueScreens(this.screens, classIdInt, { groupIds: [groupIdInt] });
 
       res.json({
         message: reset
@@ -498,7 +511,7 @@ export class JobController {
       (err, results: any[]) => {
         if (err) {
           console.error('Error fetching job assignment:', err);
-          res.status(500).json({ error: err.message });
+          res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch job assignment' });
           return;
         }
 

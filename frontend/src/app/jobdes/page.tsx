@@ -7,12 +7,12 @@ import { Document, Page, pdfjs } from 'react-pdf';
 import { pdfSource } from '../../lib/pdfSource';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
-import Navbar from '../components/navbar';
 import Popup from '../components/popup';
 import Footer from '../components/footer';
 import { usePathname } from 'next/navigation';
 import { useSocket } from '../components/socketContext';
 import { useAuth } from '../components/AuthContext';
+import { useCurrentPage } from '../../hooks/useCurrentPage';
 import Instructions from '../components/instructions';
 import { useProgressManager } from '../components/progress';
 import { useJobDescription } from '../../hooks/useJobDescription';
@@ -48,7 +48,7 @@ export default function JobDescriptionPage() {
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
   const [pdfLoaded, setPdfLoaded] = useState(false);
   const pathname = usePathname();
-  const hasUpdatedPageRef = useRef(false);
+  useCurrentPage('jobdes');
   const [showScrollUp, setShowScrollUp] = useState(false);
   const [showScrollDown, setShowScrollDown] = useState(false);
   const pdfContainerRef = useRef<HTMLDivElement>(null);
@@ -101,25 +101,6 @@ export default function JobDescriptionPage() {
 
     socket.emit('studentOnline', { studentId: user.email });
     socket.emit('studentPageChanged', { studentId: user.email, currentPage: pathname });
-
-    // Only update the database once per page visit
-    if (!hasUpdatedPageRef.current) {
-      const updateCurrentPage = async () => {
-        try {
-          await fetch(`${API_BASE_URL}/users/update-currentpage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ page: 'jobdes', user_email: user.email }),
-            credentials: 'include',
-          });
-          hasUpdatedPageRef.current = true; // Mark as updated
-        } catch (error) {
-          console.error('Error updating current page:', error);
-        }
-      };
-
-      updateCurrentPage();
-    }
   }, [socket, user?.email, pathname]);
 
   useEffect(() => {
@@ -212,7 +193,7 @@ export default function JobDescriptionPage() {
   if (!user) return <div>Error: User not found.</div>;
 
   return (
-    <div className="h-screen flex flex-col bg-white overflow-hidden">
+    <div className="h-full flex flex-col bg-white overflow-hidden">
       {showInstructions && (
         <Instructions
           instructions={jobDesInstructions}
@@ -221,7 +202,6 @@ export default function JobDescriptionPage() {
           progress={0}
         />
       )}
-      <Navbar />
 
       {/* Main content area with fixed height */}
       <div className="flex-1 flex flex-col px-4 py-8 overflow-hidden">

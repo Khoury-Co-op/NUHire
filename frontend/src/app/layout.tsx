@@ -3,6 +3,7 @@ import { Lato } from 'next/font/google';
 import './globals.css';
 import { SocketProvider } from './components/socketContext';
 import { AuthProvider } from './components/AuthContext';
+import { NotebookProvider } from './components/NotebookContext';
 
 const lato = Lato({
   variable: '--font-lato',
@@ -27,7 +28,9 @@ export default function RootLayout({
     <html lang="en" data-scroll-behavior="smooth" className="motion-safe:scroll-smooth">
       <body className={`${lato.variable} font-sans antialiased`}>
         <AuthProvider>
-          <SocketProvider>{children}</SocketProvider>
+          <SocketProvider>
+            <NotebookProvider>{children}</NotebookProvider>
+          </SocketProvider>
         </AuthProvider>
       </body>
     </html>
