@@ -30,7 +30,7 @@ does not page an on-call engineer, it derails a class.
 | ----------- | ---------------------------------------------------------------- |
 | `frontend/` | Next.js 15 App Router, React 19, Tailwind, Socket.IO client      |
 | `api/`      | Express + TypeScript, Socket.IO server, Passport + Keycloak OIDC |
-| MySQL       | 21 tables, schema in `database-files/Pandployer.sql`             |
+| MySQL       | 18 tables, schema in `database-files/Pandployer.sql`             |
 | Keycloak    | Login. Moving to Khoury IT SSO                                   |
 
 Deployed via Coolify on a Khoury self-hosted runner. `.github/workflows/deploy.yml`
@@ -271,6 +271,10 @@ frontend/src/app/
   jobdes/ res-review/ res-review-group/ interview-stage/ makeOffer/
   advisor-dashboard/ grouping/ new-pdf/ adminFacts/
   components/        shared UI + React contexts
+
+frontend/src/
+  hooks/             shared React hooks, and their tests
+  lib/ types/        helpers, shared types
 ```
 
 Request flow is `routes/ -> controller/ -> repository/`. The route file builds
@@ -347,7 +351,8 @@ of the existing code does not look like this yet; do not copy it.
 - **The frontend talks to the API with `fetch`** and `credentials: 'include'`.
   No axios. Read the base URL from one module, not a new `const` per file.
 - **The second copy becomes a hook.** If you are about to paste an effect from
-  another page, move it to `frontend/src/app/components/` and use it from both.
+  another page, move it to `frontend/src/hooks/` and use it from both. A hook is
+  logic, not UI, so it does not go in `components/`.
 - **Saved progress is per user.** Lab browsers are shared, so a `localStorage`
   key a student page saves progress under is built with `userScope` from
   `lib/userStorage.ts`, and the page calls `dropOtherUsersKeys` on load.
@@ -356,7 +361,7 @@ of the existing code does not look like this yet; do not copy it.
 - **Keep files small.** Aim for under 300 lines. Do not grow a file that is
   already over 800; extract first.
 - **Use the existing names.** Steps come from `STEP_ORDER` and `STEP_TO_ROUTE`
-  (`useProgress.tsx`, `api/src/config/steps.ts`), the barrier step from
+  (`hooks/useProgress.tsx`, `api/src/config/steps.ts`), the barrier step from
   `RES_REVIEW_BARRIER_STEP`. Export them where you need them; do not retype the
   strings.
 - **Delete dead code.** Do not comment it out or leave it "in case". Check both
@@ -411,7 +416,7 @@ Do not treat these as examples to follow:
 | `components/ManageGroupsTab.tsx`       | 2,051 lines, ~40 `useState` in one component                                                                                                  |
 | `api/src/config/socket.ts`             | `onlineStudents` is still in memory; the barrier moved to `Step_Completion`. Use `onTeacher` / `onStudent` for any new event, never bare `on` |
 | `api/src/controller/job.controller.ts` | destructive deletes (see rule 5); transactions are fixed                                                                                      |
-| `components/useProgress.tsx`           | client-side-only gating, redirects to a 404                                                                                                   |
+| `hooks/useProgress.tsx`                | client-side-only gating, redirects to a 404                                                                                                   |
 | `frontend/src/app/employerPanel/`      | stub; the final step does not work                                                                                                            |
 
 `TICKETS.md` has the full backlog with file references if you want the detail.

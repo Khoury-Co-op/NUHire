@@ -43,6 +43,40 @@ start.** Those break in ways you won't see until a full class is on it.
 
 ## In progress
 
+### Import frontend modules through the @/ alias
+
+- **Who:** Audrey Ng
+- **What:** Add a `@/*` path to `frontend/tsconfig.json` and `vitest.config.mts`, switch every parent-relative (`../`) import in `frontend/src` to it, and add an ESLint rule against new ones.
+- **Why it matters:** `../../../lib/...` chains break when a file moves. It edits an import line in about 60 files, so it conflicts with any open frontend branch.
+- **Files:** `frontend/src/**` (imports only), `frontend/tsconfig.json`, `frontend/vitest.config.mts`, `eslint.config.mjs`
+- **Touches auth / sockets / schema / deploy?** No
+- **Size:** hours
+- **Status:** in review
+- **Branch:** `audreyng/oas-391-use-path-alias-for-frontend-imports`
+- **Linear:** OAS-391
+
+### Start the dev API only after its first compile
+
+- **Who:** Shlok Patel
+- **What:** In the dev API container, start `node --watch` once `tsc --watch` has finished its first compile, rather than alongside it.
+- **Why it matters:** That first compile rewrites `dist/`, so the server restarts just after its healthcheck has passed. A request in that window gets `ECONNRESET`, which is why the "Simulated class" CI job fails now and then (#144 and #145 both hit it).
+- **Files:** `api/dockerfile.dev`, `compose.dev.yaml`
+- **Touches auth / sockets / schema / deploy?** No. Local dev and CI only; production builds from `api/dockerfile`.
+- **Size:** hours
+- **Status:** building
+- **Branch:** `patels15/dev-api-start-after-compile`
+
+### Keep the keyboard inside the reset confirmation
+
+- **Who:** Shlok Patel
+- **What:** Make the ERASE confirmation hold keyboard focus, so Tab cannot reach the job picker behind it and Escape still cancels after a click on the backdrop. Also make Cancel look disabled while an erase runs, and log a failed preview.
+- **Why it matters:** One Tab from Cancel left the dialog. From there a professor could change the selected job underneath it, which changes what the erase assigns.
+- **Files:** `frontend/src/app/components/manageGroups/ResetWorkConfirmModal.tsx`
+- **Touches auth / sockets / schema / deploy?** No
+- **Size:** hours
+- **Status:** building
+- **Branch:** `patels15/reset-confirm-modal-fixes`
+
 ## Done
 
 _Move entries here when they merge or get dropped._
