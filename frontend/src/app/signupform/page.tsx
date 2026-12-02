@@ -1,8 +1,8 @@
 'use client';
 import { useState, useEffect } from 'react';
-import Slideshow from '../components/slideshow';
-import Footer from '../components/footer';
-import { API_BASE_URL } from '../../lib/api';
+import Slideshow from '@/app/components/slideshow';
+import Footer from '@/app/components/footer';
+import { API_BASE_URL } from '@/lib/api';
 
 export default function SignupDetails() {
   const [firstName, setFirstName] = useState('');
@@ -22,7 +22,6 @@ export default function SignupDetails() {
       if (userEmail) {
         setEmail(userEmail);
 
-        // Set first and last name from URL parameters if available
         if (userFirstName) {
           setFirstName(userFirstName);
         }
@@ -43,7 +42,6 @@ export default function SignupDetails() {
     setMessage('');
     setSubmitting(true);
 
-    // Basic validation
     if (!firstName || !lastName || !email || affiliation === 'none') {
       setMessage('Please complete the form before submitting.');
       setSubmitting(false);
@@ -70,7 +68,7 @@ export default function SignupDetails() {
             'Student is not registered by instructor. Please contact your instructor to be added to the system.'
           );
           setSubmitting(false);
-          return; // CRITICAL: Stop execution here
+          return;
         }
       } catch (error) {
         console.error('Error checking email:', error);
@@ -134,7 +132,6 @@ export default function SignupDetails() {
       }
     }
 
-    // Create user object
     const user = {
       First_name: firstName,
       Last_name: lastName,

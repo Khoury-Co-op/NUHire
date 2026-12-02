@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { API_BASE_URL } from '../lib/api';
+import { API_BASE_URL } from '@/lib/api';
 import { STEP_TO_ROUTE } from './useProgress';
-import type { Step } from '../types';
+import type { Step } from '@/types';
 
 // The step a late student's group has reached, offered so they can join the
 // group there instead of starting from the beginning (GET /groups/catch-up).

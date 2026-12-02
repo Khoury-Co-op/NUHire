@@ -1,13 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Navbar from '../components/navbar';
-import Popup from '../components/popup';
-import { PageLoader } from '../components/spinner';
-import { useAuth } from '../components/AuthContext';
-import { useProgress } from '../../hooks/useProgress';
-import { API_BASE_URL } from '../../lib/api';
-import type { ClassDebrief, PopupMessage } from '../../types';
+import Navbar from '@/app/components/navbar';
+import Popup from '@/app/components/popup';
+import { PageLoader } from '@/app/components/spinner';
+import { useAuth } from '@/app/components/AuthContext';
+import { useProgress } from '@/hooks/useProgress';
+import { API_BASE_URL } from '@/lib/api';
+import type { ClassDebrief, PopupMessage } from '@/types';
 import { GroupDebriefCard } from './GroupDebriefCard';
 
 // The last step: every group in the section side by side, so the class can

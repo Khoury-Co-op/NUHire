@@ -1,14 +1,14 @@
 'use client';
-import { API_BASE_URL } from '../../lib/api';
+import { API_BASE_URL } from '@/lib/api';
 
 import React, { useState, useEffect } from 'react';
-import ModNavbarBrand from '../components/mod-navbar-brand';
-import Footer from '../components/footer';
-import Slideshow from '../components/slideshow';
-import Popup from '../components/popup';
+import ModNavbarBrand from '@/app/components/mod-navbar-brand';
+import Footer from '@/app/components/footer';
+import Slideshow from '@/app/components/slideshow';
+import Popup from '@/app/components/popup';
 import { useRouter } from 'next/navigation';
-import { PageLoader } from '../components/spinner';
-import type { ClassModerator } from '../../types';
+import { PageLoader } from '@/app/components/spinner';
+import type { ClassModerator } from '@/types';
 
 const ModDashboard = () => {
   const [info, setInfo] = useState<ClassModerator[]>([]);

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from './AuthContext';
 import NuhireLogo from './NuhireLogo';
-import { useLogout } from '../../hooks/useLogout';
+import { useLogout } from '@/hooks/useLogout';
 
 const MENU_LINKS = [
   { label: 'Account & class', path: '/userProfile' },

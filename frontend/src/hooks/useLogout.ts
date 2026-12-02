@@ -1,8 +1,8 @@
 'use client';
 import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { API_BASE_URL } from '../lib/api';
-import { useAuth } from '../app/components/AuthContext';
+import { API_BASE_URL } from '@/lib/api';
+import { useAuth } from '@/app/components/AuthContext';
 
 export function useLogout() {
   const router = useRouter();

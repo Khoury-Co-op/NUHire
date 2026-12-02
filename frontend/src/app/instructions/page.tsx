@@ -1,10 +1,10 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import Footer from '../components/footer';
-import Slideshow from '../components/slideshow';
-import { useAuth } from '../components/AuthContext';
-import { PageLoader } from '../components/spinner';
-import { API_BASE_URL } from '../../lib/api';
+import Footer from '@/app/components/footer';
+import Slideshow from '@/app/components/slideshow';
+import { useAuth } from '@/app/components/AuthContext';
+import { PageLoader } from '@/app/components/spinner';
+import { API_BASE_URL } from '@/lib/api';
 
 export default function InstructionsPage() {
   const { user, loading: userLoading } = useAuth();
