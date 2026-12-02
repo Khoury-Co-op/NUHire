@@ -1,6 +1,5 @@
 'use client';
 
-import Navbar from '@/app/components/navbar';
 import { useProgress } from '@/hooks/useProgress';
 
 export default function EmployerPannel() {
@@ -11,8 +10,7 @@ export default function EmployerPannel() {
     window.location.href = '/dashboard';
   };
   return (
-    <div>
-      <Navbar />
+    <div className="flex flex-1 flex-col">
       <h1>Here is a video about what an employer would do...</h1>
       <button onClick={completeAssignment}>Back to Dashboard</button>
     </div>
