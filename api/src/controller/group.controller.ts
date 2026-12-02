@@ -71,32 +71,6 @@ export class GroupController {
     }
   };
 
-  updateGroup = (req: AuthRequest, res: Response): void => {
-    const { group_id, students } = req.body;
-
-    if (!group_id || students.length === 0) {
-      res.status(400).json({ error: 'Group ID and students are required.' });
-      return;
-    }
-
-    const queries = students.map((email: string) => {
-      return new Promise((resolve, reject) => {
-        this.db.query(
-          'UPDATE Users SET `group_id` = ? WHERE email = ?',
-          [group_id, email],
-          (err, result) => {
-            if (err) reject(err);
-            resolve(result);
-          }
-        );
-      });
-    });
-
-    Promise.all(queries)
-      .then(() => res.json({ message: 'Group updated successfully!' }))
-      .catch((error) => res.status(500).json({ error: (error as any).message }));
-  };
-
   createGroups = (req: AuthRequest, res: Response): void => {
     const { class_id, num_groups } = req.body;
 
@@ -442,27 +416,6 @@ export class GroupController {
       if (err) {
         console.error('Error checking if group is started:', err);
         res.status(500).json({ error: 'Failed to check group status' });
-        return;
-      }
-
-      if (results.length === 0) {
-        res.status(404).json({ error: 'Group not found' });
-        return;
-      }
-
-      res.json({ started: results[0].started });
-    });
-  };
-
-  getGroupStatus = (req: AuthRequest, res: Response): void => {
-    const { classId, groupId } = req.params;
-
-    const query = 'SELECT started FROM `GroupsInfo` WHERE class_id = ? AND group_id = ?';
-
-    this.db.query(query, [classId, groupId], (err, results: any[]) => {
-      if (err) {
-        console.error('Error fetching group status:', err);
-        res.status(500).json({ error: 'Failed to fetch group status' });
         return;
       }
 

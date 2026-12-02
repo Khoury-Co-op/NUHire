@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { DbClient } from '../src/config/database';
+import type { DbClient, PrismaDb } from '../src/config/database';
 import { Prisma } from '../src/generated/prisma/client';
 import { createFactsRepository } from '../src/repository/facts.repository';
+import { createGroupsRepository } from '../src/repository/groups.repository';
 import { createModeratorRepository } from '../src/repository/moderator.repository';
 import { createNotesRepository } from '../src/repository/notes.repository';
 import { createPdfTextRepository } from '../src/repository/pdfText.repository';
 import { createScreeningRepository } from '../src/repository/screening.repository';
+import { createUsersRepository } from '../src/repository/users.repository';
 
 // The controllers are tested against fake repositories, so these check the
 // other half: each repository asks Prisma for the right rows.
@@ -33,6 +35,64 @@ describe('moderator repository', () => {
   it('says no for a class with no Moderator row', async () => {
     const { moderators } = withModerator(null);
     expect(await moderators.teaches(PROF, 101)).toBe(false);
+  });
+});
+
+describe('groups repository', () => {
+  function withGroup(row: { started: number } | null) {
+    const findFirst = vi.fn(async () => row);
+    const db = { groupsInfo: { findFirst } } as unknown as DbClient;
+    return { groups: createGroupsRepository(db), findFirst };
+  }
+
+  it('reads the started flag for the group in that class', async () => {
+    const { groups, findFirst } = withGroup({ started: 1 });
+    expect(await groups.isStarted({ groupId: 2, classId: 101 })).toBe(true);
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { class_id: 101, group_id: 2 } })
+    );
+  });
+
+  it('says not started for a group the professor has not started', async () => {
+    const { groups } = withGroup({ started: 0 });
+    expect(await groups.isStarted({ groupId: 2, classId: 101 })).toBe(false);
+  });
+
+  it('says not started for a group with no GroupsInfo row', async () => {
+    const { groups } = withGroup(null);
+    expect(await groups.isStarted({ groupId: 2, classId: 101 })).toBe(false);
+  });
+});
+
+describe('users repository', () => {
+  it('creates a first login with no roster as affiliation none', async () => {
+    const create = vi.fn(async () => ({}));
+    const findUnique = vi.fn(async () => null);
+    const db = { users: { create, findUnique } } as unknown as DbClient;
+    await createUsersRepository(db).createFromLogin('new@northeastern.edu', {
+      firstName: 'Cher',
+      lastName: '',
+    });
+    expect(create).toHaveBeenCalledWith({
+      data: { email: 'new@northeastern.edu', f_name: 'Cher', l_name: '', affiliation: 'none' },
+    });
+  });
+
+  it('returns the row a parallel first login created instead of failing', async () => {
+    const winner = { id: 7, email: 'new@northeastern.edu' };
+    const conflict = new Prisma.PrismaClientKnownRequestError('dup', {
+      code: 'P2002',
+      clientVersion: 'test',
+    });
+    const create = vi.fn().mockRejectedValueOnce(conflict);
+    const findUnique = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(winner);
+    const db = { users: { create, findUnique } } as unknown as DbClient;
+    const user = await createUsersRepository(db).createFromLogin('new@northeastern.edu', {
+      firstName: 'Cher',
+      lastName: '',
+    });
+    expect(user).toBe(winner);
+    expect(create).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -110,6 +170,7 @@ describe('screening repository', () => {
   const GROUP = { groupId: 3, classId: 101 };
   const KEY = { class: 101, group_id: 3, job_id: 7, resume_id: 42 };
   const TARGET = { jobId: 7, resumeId: 42 };
+  const RUN = { group: GROUP, ...TARGET, run: 2 };
 
   function withResults(count = 1, rows: unknown[] = []) {
     const createMany = vi.fn(async () => ({ count }));
@@ -118,7 +179,7 @@ describe('screening repository', () => {
     const updateMany = vi.fn(async () => ({ count }));
     const db = {
       screening_Results: { createMany, findMany, findUnique, updateMany },
-    } as unknown as DbClient;
+    } as unknown as PrismaDb;
     return {
       screening: createScreeningRepository(db),
       createMany,
@@ -184,15 +245,18 @@ describe('screening repository', () => {
       missed_keywords: ['python'],
       ai_summary: 'Strong on systems.',
     };
-    expect(await screening.saveDone(GROUP, TARGET, outcome)).toBe(true);
-    expect(updateMany).toHaveBeenCalledWith({ where: KEY, data: { status: 'done', ...outcome } });
+    expect(await screening.saveDone(RUN, outcome)).toBe(true);
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { ...KEY, run: 2 },
+      data: { status: 'done', ...outcome },
+    });
   });
 
   it('marks a screen failed and clears any earlier result', async () => {
     const { screening, updateMany } = withResults();
-    expect(await screening.markFailed(GROUP, TARGET)).toBe(true);
+    expect(await screening.markFailed(RUN)).toBe(true);
     expect(updateMany).toHaveBeenCalledWith({
-      where: KEY,
+      where: { ...KEY, run: 2 },
       data: {
         status: 'failed',
         score: null,
@@ -207,26 +271,227 @@ describe('screening repository', () => {
     const { screening, updateMany } = withResults();
     const outcome = { matched_keywords: [], missed_keywords: [], ai_summary: null };
     for (const score of [0, 100]) {
-      expect(await screening.saveDone(GROUP, TARGET, { ...outcome, score })).toBe(true);
+      expect(await screening.saveDone(RUN, { ...outcome, score })).toBe(true);
     }
     for (const score of [-1, 101, 75.5, NaN]) {
-      await expect(screening.saveDone(GROUP, TARGET, { ...outcome, score })).rejects.toThrow(
-        RangeError
-      );
+      await expect(screening.saveDone(RUN, { ...outcome, score })).rejects.toThrow(RangeError);
     }
     expect(updateMany).toHaveBeenCalledTimes(2);
   });
 
-  it('says so when a result is written for a resume that was never queued', async () => {
+  it('says so when a result is written for a resume never queued, or queued again since', async () => {
     const { screening } = withResults(0);
     expect(
-      await screening.saveDone(GROUP, TARGET, {
+      await screening.saveDone(RUN, {
         score: 1,
         matched_keywords: [],
         missed_keywords: [],
         ai_summary: null,
       })
     ).toBe(false);
-    expect(await screening.markFailed(GROUP, TARGET)).toBe(false);
+    expect(await screening.markFailed(RUN)).toBe(false);
+  });
+});
+
+describe('screening repository: the queue', () => {
+  const RUN = { group: { groupId: 3, classId: 101 }, jobId: 7, resumeId: 42, run: 2 };
+
+  function withQueue({
+    assignments = [] as unknown[],
+    resumes = [] as unknown[],
+    pending = null as unknown,
+    job = null as unknown,
+    resume = null as unknown,
+    count = 1,
+  } = {}) {
+    const fns = {
+      assignments: vi.fn(async () => assignments),
+      resumes: vi.fn(async () => resumes),
+      resumeOne: vi.fn(async () => resume),
+      job: vi.fn(async () => job),
+      createMany: vi.fn(async () => ({ count })),
+      findFirst: vi.fn(async () => pending),
+    };
+    const db = {
+      job_Assignment: { findMany: fns.assignments },
+      resume_pdfs: { findMany: fns.resumes, findUnique: fns.resumeOne },
+      job_descriptions: {
+        findUnique: fns.job,
+      },
+      screening_Results: {
+        createMany: fns.createMany,
+        findFirst: fns.findFirst,
+      },
+    } as unknown as PrismaDb;
+    return { screening: createScreeningRepository(db), ...fns };
+  }
+
+  it('queues every resume in the class for each group assigned a posting with keywords', async () => {
+    const q = withQueue({
+      assignments: [
+        { group: 1, job_descriptions: { id: 7, keywords: ['Python'] } },
+        { group: 2, job_descriptions: { id: 8, keywords: [] } },
+        { group: 3, job_descriptions: { id: 9, keywords: null } },
+        { group: 4, job_descriptions: null },
+      ],
+      resumes: [
+        { id: 42, file_path: 'uploads/resumes/sample3.pdf' },
+        { id: 43, file_path: 'uploads/resumes/0b6f1c2e-upload.pdf' },
+      ],
+      count: 2,
+    });
+    expect(await q.screening.queueAssigned(101)).toBe(2);
+    expect(q.assignments).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { class: 101, job_descriptions: { is: {} } } })
+    );
+    expect(q.resumes).toHaveBeenCalledWith(expect.objectContaining({ where: { class_id: 101 } }));
+    expect(q.createMany).toHaveBeenCalledWith({
+      data: [
+        { class: 101, group_id: 1, job_id: 7, resume_id: 42, is_sample: true },
+        { class: 101, group_id: 1, job_id: 7, resume_id: 43, is_sample: false },
+      ],
+      skipDuplicates: true,
+    });
+  });
+
+  it('narrows to one posting, one resume or some groups', async () => {
+    const q = withQueue({
+      assignments: [{ group: 5, job_descriptions: { id: 7, keywords: ['SQL'] } }],
+      resumes: [{ id: 42, file_path: 'uploads/resumes/sample1.pdf' }],
+    });
+    await q.screening.queueAssigned(101, { jobId: 7, resumeId: 42, groupIds: [5, 6] });
+    expect(q.assignments).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { class: 101, group: { in: [5, 6] }, job_descriptions: { is: { id: 7 } } },
+      })
+    );
+    expect(q.resumes).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { class_id: 101, id: 42 } })
+    );
+  });
+
+  it('queues nothing, without reading resumes, when no assigned posting has keywords', async () => {
+    const q = withQueue({ assignments: [{ group: 1, job_descriptions: { id: 7, keywords: [] } }] });
+    expect(await q.screening.queueAssigned(101)).toBe(0);
+    expect(q.resumes).not.toHaveBeenCalled();
+    expect(q.createMany).not.toHaveBeenCalled();
+  });
+
+  it('picks the next pending screen in key order, with its run', async () => {
+    const q = withQueue({
+      pending: { class: 101, group_id: 3, job_id: 7, resume_id: 42, run: 2 },
+    });
+    expect(await q.screening.nextPending()).toEqual(RUN);
+    expect(q.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { status: 'pending' },
+        orderBy: [{ class: 'asc' }, { group_id: 'asc' }, { job_id: 'asc' }, { resume_id: 'asc' }],
+      })
+    );
+    expect(await withQueue().screening.nextPending()).toBeNull();
+  });
+
+  it("reads a screen's posting and resume, with the candidate's names", async () => {
+    const q = withQueue({
+      job: { title: 'Backend Co-op', extracted_text: 'Python', keywords: ['Python', 3] },
+      resume: { extracted_text: 'Built APIs', Candidates: { f_name: 'Aisha', l_name: 'Patel' } },
+    });
+    expect(await q.screening.inputsFor(7, 42)).toEqual({
+      job: { title: 'Backend Co-op', text: 'Python', keywords: ['Python'] },
+      resume: { text: 'Built APIs', names: ['Aisha', 'Patel'] },
+    });
+    expect(q.job).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 7 } }));
+    expect(q.resumeOne).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 42 } }));
+  });
+
+  it('reads no inputs when the posting or resume is gone', async () => {
+    const resume = { extracted_text: 'x', Candidates: null };
+    expect(await withQueue({ resume }).screening.inputsFor(7, 42)).toBeNull();
+    const job = { title: 'T', extracted_text: 'x', keywords: [] };
+    expect(await withQueue({ job }).screening.inputsFor(7, 42)).toBeNull();
+  });
+
+  function withTransaction(before: unknown, count = 3) {
+    const tx = {
+      job_descriptions: {
+        findFirst: vi.fn(async () => (before === undefined ? null : { keywords: before })),
+        update: vi.fn(async () => ({})),
+      },
+      screening_Results: {
+        updateMany: vi.fn(async () => ({ count })),
+        deleteMany: vi.fn(async () => ({ count })),
+      },
+    };
+    const $transaction = vi.fn(async (run: (client: typeof tx) => Promise<unknown>) => run(tx));
+    const db = { $transaction } as unknown as PrismaDb;
+    return { screening: createScreeningRepository(db), tx, $transaction };
+  }
+
+  it('replaces the keywords and queues every result against the posting again, in one transaction', async () => {
+    const { screening, tx, $transaction } = withTransaction(['Python'], 30);
+    expect(await screening.replaceJobKeywords(101, 7, ['Python', 'SQL'])).toEqual({
+      changed: true,
+      requeued: 30,
+      cleared: 0,
+    });
+    expect($transaction).toHaveBeenCalledTimes(1);
+    expect(tx.job_descriptions.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 7, class_id: 101 } })
+    );
+    expect(tx.job_descriptions.update).toHaveBeenCalledWith({
+      where: { id: 7 },
+      data: { keywords: ['Python', 'SQL'] },
+    });
+    expect(tx.screening_Results.updateMany).toHaveBeenCalledWith({
+      where: { job_id: 7 },
+      data: {
+        status: 'pending',
+        score: null,
+        matched_keywords: Prisma.DbNull,
+        missed_keywords: Prisma.DbNull,
+        ai_summary: null,
+        run: { increment: 1 },
+      },
+    });
+    expect(tx.screening_Results.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('deletes the results when the posting is left with no keywords', async () => {
+    const { screening, tx } = withTransaction(['Python'], 4);
+    expect(await screening.replaceJobKeywords(101, 7, [])).toEqual({
+      changed: true,
+      requeued: 0,
+      cleared: 4,
+    });
+    expect(tx.screening_Results.deleteMany).toHaveBeenCalledWith({ where: { job_id: 7 } });
+    expect(tx.screening_Results.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('touches nothing when the keywords are the same', async () => {
+    const { screening, tx } = withTransaction(['Python', 'SQL']);
+    expect(await screening.replaceJobKeywords(101, 7, ['Python', 'SQL'])).toEqual({
+      changed: false,
+      requeued: 0,
+      cleared: 0,
+    });
+    expect(tx.job_descriptions.update).not.toHaveBeenCalled();
+    expect(tx.screening_Results.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('touches nothing when the same keywords come in a different order', async () => {
+    const { screening, tx } = withTransaction(['Python', 'SQL']);
+    expect((await screening.replaceJobKeywords(101, 7, ['SQL', 'Python']))?.changed).toBe(false);
+    expect(tx.screening_Results.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('treats a changed word as a change even when the lengths match', async () => {
+    const { screening } = withTransaction(['Python', 'Python']);
+    expect((await screening.replaceJobKeywords(101, 7, ['Python', 'SQL']))?.changed).toBe(true);
+  });
+
+  it('returns null for a posting that is not in the class', async () => {
+    const { screening, tx } = withTransaction(undefined);
+    expect(await screening.replaceJobKeywords(101, 7, ['Go'])).toBeNull();
+    expect(tx.job_descriptions.update).not.toHaveBeenCalled();
   });
 });

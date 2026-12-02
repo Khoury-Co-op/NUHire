@@ -10,13 +10,14 @@ import 'react-pdf/dist/esm/Page/TextLayer.css';
 import Popup from '@/app/components/popup';
 import Footer from '@/app/components/footer';
 import { usePathname } from 'next/navigation';
-import { useSocket } from '@/app/components/socketContext';
-import { useAuth } from '@/app/components/AuthContext';
-import Instructions from '@/app/components/instructions';
-import { useProgressManager } from '@/app/components/progress';
-import { useJobDescription } from '@/hooks/useJobDescription';
-import { PageLoader } from '@/app/components/spinner';
-import { useShowInstructionsListener } from '@/hooks/useShowInstructionsListener';
+import { useSocket } from '../components/socketContext';
+import { useAuth } from '../components/AuthContext';
+import { useCurrentPage } from '../../hooks/useCurrentPage';
+import Instructions from '../components/instructions';
+import { useProgressManager } from '../components/progress';
+import { useJobDescription } from '../../hooks/useJobDescription';
+import { PageLoader } from '../components/spinner';
+import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -47,7 +48,7 @@ export default function JobDescriptionPage() {
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
   const [pdfLoaded, setPdfLoaded] = useState(false);
   const pathname = usePathname();
-  const hasUpdatedPageRef = useRef(false);
+  useCurrentPage('jobdes');
   const [showScrollUp, setShowScrollUp] = useState(false);
   const [showScrollDown, setShowScrollDown] = useState(false);
   const pdfContainerRef = useRef<HTMLDivElement>(null);
@@ -100,25 +101,6 @@ export default function JobDescriptionPage() {
 
     socket.emit('studentOnline', { studentId: user.email });
     socket.emit('studentPageChanged', { studentId: user.email, currentPage: pathname });
-
-    // Only update the database once per page visit
-    if (!hasUpdatedPageRef.current) {
-      const updateCurrentPage = async () => {
-        try {
-          await fetch(`${API_BASE_URL}/users/update-currentpage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ page: 'jobdes', user_email: user.email }),
-            credentials: 'include',
-          });
-          hasUpdatedPageRef.current = true; // Mark as updated
-        } catch (error) {
-          console.error('Error updating current page:', error);
-        }
-      };
-
-      updateCurrentPage();
-    }
   }, [socket, user?.email, pathname]);
 
   useEffect(() => {
@@ -356,7 +338,7 @@ export default function JobDescriptionPage() {
       </div>
 
       {/* Fixed Footer */}
-      <footer className="flex-shrink-0">
+      <div className="flex-shrink-0">
         <div className="flex justify-end mt-4 mb-4 mr-4">
           <button
             onClick={async () => {
@@ -370,7 +352,7 @@ export default function JobDescriptionPage() {
             Next: Resume Review pt. 1 →
           </button>
         </div>
-      </footer>
+      </div>
       <Footer />
     </div>
   );

@@ -1,14 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import type { Step } from '@/types';
-import { useAuth } from '@/app/components/AuthContext';
-import { useNotebook } from '@/app/components/NotebookContext';
-import Popup from '@/app/components/popup';
-import { fetchProgress } from '@/app/components/progress';
-import { furthestStep } from '@/hooks/useProgress';
+import type { Step } from '../../../types';
+import { useAuth } from '../AuthContext';
+import { useNotebook } from '../NotebookContext';
+import NuhireLogo from '../NuhireLogo';
+import Popup from '../popup';
+import { fetchProgress } from '../progress';
+import { furthestStep } from '../../../hooks/useProgress';
 import SessionStepper from './SessionStepper';
 import { stepForRoute } from './sessionSteps';
 
@@ -45,13 +45,7 @@ export default function SessionHeader() {
 
   return (
     <header className="flex h-[72px] shrink-0 items-center gap-8 border-b border-gray-200 bg-white px-8">
-      <div className="flex shrink-0 items-end">
-        <Image src="/nuhire_husky.png" alt="" width={48} height={48} priority className="-mr-1" />
-        <span className="text-[32px] font-bold leading-none tracking-[-1.6px]">
-          <span className="text-neu-red">NU</span>
-          <span className="font-normal text-gray-900">Hire</span>
-        </span>
-      </div>
+      <NuhireLogo />
 
       <div className="min-w-0 flex-1" />
       <SessionStepper step={step} />

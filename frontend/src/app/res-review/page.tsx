@@ -11,14 +11,15 @@ import { dropOtherUsersKeys, userScope } from '@/lib/userStorage';
 import Footer from '@/app/components/footer';
 import Popup from '@/app/components/popup';
 import { usePathname } from 'next/navigation';
-import Instructions from '@/app/components/instructions';
-import { useProgressManager } from '@/app/components/progress';
-import { useSocket } from '@/app/components/socketContext';
-import Facts from '@/app/components/facts';
-import { useAuth } from '@/app/components/AuthContext';
-import { useJobDescription } from '@/hooks/useJobDescription';
-import { PageLoader, Spinner } from '@/app/components/spinner';
-import { useShowInstructionsListener } from '@/hooks/useShowInstructionsListener';
+import Instructions from '../components/instructions';
+import { useProgressManager } from '../components/progress';
+import { useSocket } from '../components/socketContext';
+import Facts from '../components/facts';
+import { useAuth } from '../components/AuthContext';
+import { useCurrentPage } from '../../hooks/useCurrentPage';
+import { useJobDescription } from '../../hooks/useJobDescription';
+import { PageLoader, Spinner } from '../components/spinner';
+import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -129,7 +130,7 @@ export default function ResumesPage() {
   const totalDecisions = accepted + rejected + noResponse;
   const maxDecisions = totalDecisions >= 10;
   const resumeRef = useRef<HTMLDivElement | null>(null);
-  const hasUpdatedPageRef = useRef(false);
+  useCurrentPage('resumepage');
   const hadSavedProgressRef = useRef(false);
   const serverRestoreDoneRef = useRef(false);
   const announcedFinishRef = useRef(false);
@@ -309,27 +310,6 @@ export default function ResumesPage() {
 
     if (socket.connected) announce();
     socket.on('connect', announce);
-
-    if (!hasUpdatedPageRef.current) {
-      const updateCurrentPage = async () => {
-        try {
-          await fetch(`${API_BASE_URL}/users/update-currentpage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              page: 'resumepage',
-              user_email: user.email,
-            }),
-            credentials: 'include',
-          });
-          hasUpdatedPageRef.current = true;
-        } catch (error) {
-          console.error('Error updating current page:', error);
-        }
-      };
-
-      updateCurrentPage();
-    }
 
     return () => {
       socket.off('connect', announce);
