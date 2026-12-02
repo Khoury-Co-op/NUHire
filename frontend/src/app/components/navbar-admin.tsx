@@ -1,5 +1,5 @@
-'use client'; // Declares that this page is a client component
-import React from 'react'; // Importing React
+'use client';
+import React from 'react';
 import Link from 'next/link';
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';

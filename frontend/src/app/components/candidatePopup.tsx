@@ -8,9 +8,9 @@ import {
   RATING_LABEL,
   RATINGS,
   VOTE_LABEL,
-} from '../../lib/ratings';
-import type { Candidate, InterviewRating, Resume, Student } from '../../types';
-import { API_BASE_URL } from '../../lib/api';
+} from '@/lib/ratings';
+import type { Candidate, InterviewRating, Resume, Student } from '@/types';
+import { API_BASE_URL } from '@/lib/api';
 
 // Students who haven't voted or rated yet come back with these fields null.
 type StudentVote = Pick<Student, 'id' | 'f_name' | 'l_name'> &

@@ -62,6 +62,21 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
+    // Parent-relative imports break when a file moves. `@/` resolves from
+    // frontend/src (tsconfig paths, mirrored in vitest.config.mts).
+    files: ['frontend/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['..', '../*'], message: "Import through the '@/' alias instead of '../'." },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Data access lives in api/src/repository. Keeping Prisma's generated types
     // there too means a column Prisma reads differently from mysql2, such as a
     // tinyint(1) arriving as a boolean, is mapped back in one place rather than

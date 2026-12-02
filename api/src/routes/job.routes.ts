@@ -7,14 +7,9 @@ import { ScreeningController } from '../controller/screening.controller';
 import { Screens } from '../config/screeningQueue';
 import { requireAuth, requireClassModerator } from '../middleware/auth.middleware';
 
-export default (
-  db: Pool,
-  io: SocketIOServer,
-  onlineStudents: Record<string, string>,
-  screens: Screens
-): Router => {
+export default (db: Pool, io: SocketIOServer, screens: Screens): Router => {
   const router = Router();
-  const jobController = new JobController(db, io, onlineStudents, screens);
+  const jobController = new JobController(db, io, screens);
   const screeningController = new ScreeningController(screens);
 
   router.get('/', requireAuth, jobController.getAllJobs);

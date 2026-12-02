@@ -1,5 +1,5 @@
-import type { ClassBoard, DbBool, Group, Student } from '../../../types';
-import { API_BASE_URL } from '../../../lib/api';
+import type { ClassBoard, DbBool, Group, Student } from '@/types';
+import { API_BASE_URL } from '@/lib/api';
 
 // Fetching and assembling the Manage Groups board. Kept out of the hook so the
 // hook only decides when to load and which load may draw.
