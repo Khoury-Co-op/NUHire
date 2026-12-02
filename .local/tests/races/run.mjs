@@ -15,8 +15,9 @@ import facts from './cases/facts.mjs';
 import writes from './cases/writes.mjs';
 import screening from './cases/screening.mjs';
 import sessions from './cases/sessions.mjs';
+import resumePack from './cases/resumePack.mjs';
 
-const AREAS = [writes, facts, screening, sessions];
+const AREAS = [writes, facts, screening, resumePack, sessions];
 
 const fromApi = createRequire(path.join(ROOT, 'api/package.json'));
 
