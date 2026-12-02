@@ -89,7 +89,10 @@ const Screener = () => {
     cleared
   );
 
-  const screened = candidates?.filter((c) => c.status !== 'pending').length ?? 0;
+  // Settled is everything the screener has finished with, done or not; only
+  // done ones were actually screened.
+  const settled = candidates?.filter((c) => c.status !== 'pending').length ?? 0;
+  const screened = candidates?.filter((c) => c.status === 'done').length ?? 0;
   const total = candidates?.length ?? 0;
   const subtitle = [job?.title, user?.group_id ? `Group ${user.group_id}` : null]
     .filter(Boolean)
@@ -188,12 +191,16 @@ const Screener = () => {
           </div>
           {total > 0 && (
             <div className="sm:pb-1" aria-live="polite">
-              {screened < total ? (
+              {settled < total ? (
                 <Chip kind="info">
-                  Screening · {screened} of {total} done
+                  Screening · {settled} of {total} done
                 </Chip>
-              ) : (
+              ) : screened === total ? (
                 <Chip kind="success">All {total} screened</Chip>
+              ) : (
+                <Chip kind="neutral">
+                  {screened} of {total} screened
+                </Chip>
               )}
             </div>
           )}

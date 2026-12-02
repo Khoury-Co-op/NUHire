@@ -87,6 +87,17 @@ export interface ScreeningRepository {
    * never queued or has been queued again since.
    */
   markFailed(screen: ScreeningRun): Promise<boolean>;
+  /**
+   * Marks a screen refused on the run it started on: the real-resume guard
+   * would not send it. False if the resume was never queued or has been
+   * queued again since.
+   */
+  markRefused(screen: ScreeningRun): Promise<boolean>;
+  /**
+   * Queues every refused screen again, one run higher. For a start with real
+   * resumes allowed, when the refusals no longer hold. Returns how many.
+   */
+  requeueRefused(): Promise<number>;
 }
 
 const rowKey = (classId: number, { jobId, resumeId }: ScreeningTarget) => ({
@@ -342,6 +353,22 @@ export function createScreeningRepository(db: PrismaDb): ScreeningRepository {
         data: { status: 'failed', ...CLEARED },
       });
       return count > 0;
+    },
+
+    markRefused: async (screen) => {
+      const { count } = await db.screening_Results.updateMany({
+        where: runKey(screen),
+        data: { status: 'refused', ...CLEARED },
+      });
+      return count > 0;
+    },
+
+    requeueRefused: async () => {
+      const { count } = await db.screening_Results.updateMany({
+        where: { status: 'refused' },
+        data: { status: 'pending', run: { increment: 1 } },
+      });
+      return count;
     },
   };
 }

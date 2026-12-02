@@ -155,6 +155,19 @@ function FailedCard({ candidate }: { candidate: ScreenedCandidate }) {
   );
 }
 
+function RefusedCard({ candidate }: { candidate: ScreenedCandidate }) {
+  return (
+    <Shell>
+      <Header candidate={candidate} aside={<Chip>Not screened</Chip>} />
+      <p className="text-[0.8125rem] leading-5 text-gray-600">
+        Only made-up sample resumes are sent to the AI screener, so this one wasn’t screened. Read
+        it yourself to decide.
+      </p>
+      <OpenResume filePath={candidate.filePath} />
+    </Shell>
+  );
+}
+
 function DoneCard({ candidate }: { candidate: ScreenedCandidate }) {
   const [open, setOpen] = useState(false);
   const notesId = useId();
@@ -239,6 +252,7 @@ function DoneCard({ candidate }: { candidate: ScreenedCandidate }) {
 const ScreenerCard = ({ candidate }: { candidate: ScreenedCandidate }) => {
   if (candidate.status === 'pending') return <PendingCard candidate={candidate} />;
   if (candidate.status === 'failed') return <FailedCard candidate={candidate} />;
+  if (candidate.status === 'refused') return <RefusedCard candidate={candidate} />;
   return <DoneCard candidate={candidate} />;
 };
 

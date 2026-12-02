@@ -88,7 +88,8 @@ CREATE TABLE `Step_Completion` (
 --
 -- The screener's result for each resume against each posting, shared by every
 -- group assigned that posting. Added by migrations/010-screening-results.sql
--- and keyed per job by 013-screening-results-per-job.sql; keep them in step.
+-- and keyed per job by 013-screening-results-per-job.sql. `refused` is from
+-- 014-screening-refused-status.sql. Keep them in step.
 --
 
 DROP TABLE IF EXISTS `Screening_Results`;
@@ -98,7 +99,7 @@ CREATE TABLE `Screening_Results` (
   `class` int NOT NULL,
   `job_id` int NOT NULL,
   `resume_id` int NOT NULL,
-  `status` enum('pending','done','failed') NOT NULL DEFAULT 'pending',
+  `status` enum('pending','done','failed','refused') NOT NULL DEFAULT 'pending',
   `score` tinyint unsigned DEFAULT NULL,
   `matched_keywords` json DEFAULT NULL,
   `missed_keywords` json DEFAULT NULL,

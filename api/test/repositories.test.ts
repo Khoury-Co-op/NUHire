@@ -282,6 +282,30 @@ describe('screening repository', () => {
     });
   });
 
+  it('marks a refused screen refused, not failed, and clears any earlier result', async () => {
+    const { screening, updateMany } = withResults();
+    expect(await screening.markRefused(RUN)).toBe(true);
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { ...KEY, run: 2 },
+      data: {
+        status: 'refused',
+        score: null,
+        matched_keywords: Prisma.DbNull,
+        missed_keywords: Prisma.DbNull,
+        ai_summary: null,
+      },
+    });
+  });
+
+  it('queues every refused screen again, one run higher, and says how many', async () => {
+    const { screening, updateMany } = withResults(4);
+    expect(await screening.requeueRefused()).toBe(4);
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { status: 'refused' },
+      data: { status: 'pending', run: { increment: 1 } },
+    });
+  });
+
   it('stores scores of 0 and 100 and refuses any other score outside 0 to 100 or a fraction', async () => {
     const { screening, updateMany } = withResults();
     const outcome = { matched_keywords: [], missed_keywords: [], ai_summary: null };

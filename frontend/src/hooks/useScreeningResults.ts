@@ -46,9 +46,12 @@ export function joinCandidates(
   });
 }
 
-const STATUS_ORDER = { done: 0, pending: 1, failed: 2 } as const;
+const STATUS_ORDER = { done: 0, pending: 1, failed: 2, refused: 3 } as const;
 
-/** Screened resumes first, highest score first, then those still screening, then failures. */
+/**
+ * Screened resumes first, highest score first, then those still screening,
+ * then failures, then resumes that were never sent.
+ */
 export function orderForScreen(candidates: readonly ScreenedCandidate[]): ScreenedCandidate[] {
   return [...candidates].sort(
     (a, b) =>

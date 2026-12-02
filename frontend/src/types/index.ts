@@ -228,7 +228,8 @@ export interface ScreenerReply {
 }
 
 /** A `Screening_Results` row's status. */
-export type ScreeningStatus = 'pending' | 'done' | 'failed';
+/** `refused`: not sent to the screener, because real resumes are off for this deployment. */
+export type ScreeningStatus = 'pending' | 'done' | 'failed' | 'refused';
 
 /**
  * One resume's screening result for a group's posting, from

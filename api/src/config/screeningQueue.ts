@@ -91,6 +91,20 @@ export async function fillDefaultKeywords(
   for (const classId of classes) await queueScreens(screens, classId);
 }
 
+/**
+ * At a start with real resumes allowed, queues every refused screen again:
+ * the setting that refused them is off now. Never throws, for the same reason
+ * as fillDefaultKeywords.
+ */
+export async function requeueRefused(screens: Screens, allowRealResumes: boolean): Promise<void> {
+  if (!allowRealResumes) return;
+  try {
+    if ((await screens.screening.requeueRefused()) > 0) screens.queue.wake();
+  } catch (err) {
+    console.error('Could not queue the refused screens again:', err);
+  }
+}
+
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export function startScreeningWorker({
