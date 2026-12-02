@@ -100,3 +100,4 @@ the way the API does at start, and then all of them twice more.
 | `009-drop-unused-tables.sql`        | Drops five unused tables (irreversible)                                     |
 | `010-screening-results.sql`         | `Screening_Results` table; the screener's result per resume, group and job  |
 | `011-job-keywords-and-screen-runs.sql` | `job_descriptions.keywords`, and `Screening_Results.run` so a re-run is not overwritten |
+| `012-class-sessions.sql`            | `Class_Sessions` table; one live session per class, past ones kept          |
