@@ -10,6 +10,7 @@
 // server.ts warns at boot when INSTANCE_COUNT is above 1. Keep the Coolify
 // service at 1 replica until that state lives in MySQL (rule 2).
 
+import { DEFAULT_JOB_DESCRIPTIONS } from './defaultJobs';
 import mysql, { Pool, PoolOptions } from 'mysql2';
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import type { ITXClientDenyList } from '@prisma/client/runtime/client';
@@ -476,25 +477,7 @@ export class DatabaseService {
       }
     }
 
-    const jobDescriptions = [
-      { title: 'Carbonite', file_path: 'uploads/jobdescription/carbonite-jobdes.pdf' },
-      {
-        title: 'Cygilant',
-        file_path: 'uploads/jobdescription/Cygilant Security Research Job Description.pdf',
-      },
-      {
-        title: 'Motionlogic',
-        file_path: 'uploads/jobdescription/QA Coop Motionlogic (Berlin, Germany).pdf',
-      },
-      { title: 'Source One', file_path: 'uploads/jobdescription/SourceOneJobDescription.pdf' },
-      {
-        title: 'Two Six Labs',
-        file_path:
-          'uploads/jobdescription/Two Six Labs Data Visualization Co-op Job Description.pdf',
-      },
-    ];
-
-    for (const job of jobDescriptions) {
+    for (const job of DEFAULT_JOB_DESCRIPTIONS) {
       try {
         await this.executeQuery(
           'INSERT IGNORE INTO job_descriptions (title, file_path, class_id) VALUES (?, ?, ?)',

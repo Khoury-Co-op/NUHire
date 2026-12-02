@@ -4,6 +4,7 @@ import { Pool } from 'mysql2';
 import { backfillPdfText } from '../config/pdfText';
 import { PdfTextRepository } from '../repository/pdfText.repository';
 import { dbErrorStatus } from '../config/database';
+import { DEFAULT_JOB_DESCRIPTIONS } from '../config/defaultJobs';
 
 export class ModeratorController {
   constructor(
@@ -31,25 +32,7 @@ export class ModeratorController {
         crn,
       ]);
 
-      const jobDescriptions = [
-        { title: 'Carbonite', file_path: 'uploads/jobdescription/carbonite-jobdes.pdf' },
-        {
-          title: 'Cygilant',
-          file_path: 'uploads/jobdescription/Cygilant Security Research Job Description.pdf',
-        },
-        {
-          title: 'Motionlogic',
-          file_path: 'uploads/jobdescription/QA Coop Motionlogic (Berlin, Germany).pdf',
-        },
-        { title: 'Source One', file_path: 'uploads/jobdescription/SourceOneJobDescription.pdf' },
-        {
-          title: 'Two Six Labs',
-          file_path:
-            'uploads/jobdescription/Two Six Labs Data Visualization Co-op Job Description.pdf',
-        },
-      ];
-
-      for (const job of jobDescriptions) {
+      for (const job of DEFAULT_JOB_DESCRIPTIONS) {
         await conn.query(
           'INSERT IGNORE INTO job_descriptions (title, file_path, class_id) VALUES (?, ?, ?)',
           [job.title, job.file_path, crn]
@@ -240,7 +223,7 @@ export class ModeratorController {
         admin_email,
         crn,
         seeded: {
-          jobs: jobDescriptions.length,
+          jobs: DEFAULT_JOB_DESCRIPTIONS.length,
           resumes: resumePdfs.length,
           candidates: candidates.length,
           interview_videos: interviewVids.length,
