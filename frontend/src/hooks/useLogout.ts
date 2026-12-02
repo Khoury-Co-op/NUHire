@@ -1,14 +1,18 @@
 'use client';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { API_BASE_URL } from '../../lib/api';
-import { useAuth } from './AuthContext';
+import { API_BASE_URL } from '../lib/api';
+import { useAuth } from '../app/components/AuthContext';
 
 export function useLogout() {
   const router = useRouter();
   const { refetchUser } = useAuth();
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [failed, setFailed] = useState(false);
 
-  return useCallback(async (): Promise<boolean> => {
+  const logout = useCallback(async () => {
+    setLoggingOut(true);
+    setFailed(false);
     try {
       const response = await fetch(`${API_BASE_URL}/auth/logout`, {
         method: 'POST',
@@ -16,14 +20,18 @@ export function useLogout() {
       });
       if (!response.ok) {
         console.error('Failed to logout:', response.statusText);
-        return false;
+        setFailed(true);
+        setLoggingOut(false);
+        return;
       }
       await refetchUser();
       router.push('/');
-      return true;
     } catch (error) {
       console.error('Error logging out:', error);
-      return false;
+      setFailed(true);
+      setLoggingOut(false);
     }
   }, [router, refetchUser]);
+
+  return { logout, loggingOut, failed };
 }

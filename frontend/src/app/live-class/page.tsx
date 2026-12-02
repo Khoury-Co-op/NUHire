@@ -4,9 +4,9 @@ import { API_BASE_URL } from '../../lib/api';
 import React, { useEffect, useRef, useState } from 'react';
 import NavbarAdmin from '../components/navbar-admin';
 import Popup from '../components/popup';
-import { PageLoader } from '../components/spinner';
 import { useAuth } from '../components/AuthContext';
 import { useSocket } from '../components/socketContext';
+import { PageLoader } from '../components/spinner';
 import { STEP_LABEL, STEP_ORDER } from '../../hooks/useProgress';
 import { useModeratorClassList } from '../components/useModeratorClassList';
 import Tabs from '../components/tabs';
@@ -28,6 +28,7 @@ const LiveClass = () => {
   const { user, loading: userloading } = useAuth();
   const socket = useSocket();
   const [selectedClass, setSelectedClass] = useState('');
+  const [tab, setTab] = useState<'overview' | 'students'>('overview');
   const [students, setStudents] = useState<LiveStudent[]>([]);
   const [groupSteps, setGroupSteps] = useState<Record<number, Step>>({});
   const [refreshKey, setRefreshKey] = useState(0);
@@ -229,71 +230,85 @@ const LiveClass = () => {
         )}
 
         {selectedClass && (
-          <Tabs>
-            <div title="Overview" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {groupIds.map((groupId) => {
-                const members = students.filter((student) => student.group_id === groupId);
-                const present = members.filter((member) => member.present_at !== null);
-                const waiting = waitingOn(groupId);
-                const next = nextStep(groupId);
-                const step = groupSteps[groupId];
-                const canUnstick =
-                  members[0].started === 1 && !!next && UNSTICK_STEPS.includes(step);
-                // Only flag a group that is partly done; at the start of a step everyone is waiting.
-                const stuck = waiting.length > 0 && waiting.length < present.length;
+          <Tabs
+            selected={tab}
+            onSelect={setTab}
+            tabs={[
+              {
+                id: 'overview',
+                label: 'Overview',
+                content: (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {groupIds.map((groupId) => {
+                      const members = students.filter((student) => student.group_id === groupId);
+                      const present = members.filter((member) => member.present_at !== null);
+                      const waiting = waitingOn(groupId);
+                      const next = nextStep(groupId);
+                      const step = groupSteps[groupId];
+                      const canUnstick =
+                        members[0].started === 1 && !!next && UNSTICK_STEPS.includes(step);
+                      // Only flag a group that is partly done; at the start of a step everyone is waiting.
+                      const stuck = waiting.length > 0 && waiting.length < present.length;
 
-                return (
-                  <div
-                    key={groupId}
-                    className={`bg-white rounded-lg shadow-sm p-6 flex flex-col ${stuck ? 'border-4 border-yellow-500' : 'border border-gray-200'}`}
-                  >
-                    <h3 className="text-lg font-semibold text-gray-900">Group {groupId}</h3>
-                    <p className="text-sm text-gray-600 mb-4">
-                      {STEP_LABEL[groupSteps[groupId] ?? 'none']}
-                    </p>
+                      return (
+                        <div
+                          key={groupId}
+                          className={`bg-white rounded-lg shadow-sm p-6 flex flex-col ${stuck ? 'border-4 border-yellow-500' : 'border border-gray-200'}`}
+                        >
+                          <h3 className="text-lg font-semibold text-gray-900">Group {groupId}</h3>
+                          <p className="text-sm text-gray-600 mb-4">
+                            {STEP_LABEL[groupSteps[groupId] ?? 'none']}
+                          </p>
 
-                    {stuck && (
-                      <p className="text-sm text-yellow-800 mb-4">
-                        {present.length - waiting.length} of {present.length} done. Waiting on:{' '}
-                        {waiting.map(studentName).join(', ')}
-                      </p>
-                    )}
+                          {stuck && (
+                            <p className="text-sm text-yellow-800 mb-4">
+                              {present.length - waiting.length} of {present.length} done. Waiting
+                              on: {waiting.map(studentName).join(', ')}
+                            </p>
+                          )}
 
-                    <ul className="flex-1 mb-4">
-                      {members.map((member) => (
-                        <li key={member.id} className="flex items-center gap-2 py-1 text-sm">
-                          <span
-                            className={`w-2.5 h-2.5 rounded-full ${member.online ? 'bg-green-500' : 'bg-gray-300'}`}
-                            title={member.online ? 'Online' : 'Offline'}
-                          />
-                          <span>{studentName(member)}</span>
-                          <span className="ml-auto text-gray-500">
-                            {member.present_at === null
-                              ? 'Not signed in'
-                              : STEP_LABEL[member.step ?? 'none']}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+                          <ul className="flex-1 mb-4">
+                            {members.map((member) => (
+                              <li key={member.id} className="flex items-center gap-2 py-1 text-sm">
+                                <span
+                                  className={`w-2.5 h-2.5 rounded-full ${member.online ? 'bg-green-500' : 'bg-gray-300'}`}
+                                  title={member.online ? 'Online' : 'Offline'}
+                                />
+                                <span>{studentName(member)}</span>
+                                <span className="ml-auto text-gray-500">
+                                  {member.present_at === null
+                                    ? 'Not signed in'
+                                    : STEP_LABEL[member.step ?? 'none']}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
 
-                    <button
-                      onClick={() =>
-                        next &&
-                        setUnstick({ classId: selectedClass, groupId, from: step, to: next })
-                      }
-                      disabled={!canUnstick}
-                      className="px-4 py-2 rounded-lg font-medium transition-colors bg-red-600 text-white hover:bg-white hover:text-red-600 border-2 border-red-600 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {next ? `Unstick → ${STEP_LABEL[next]}` : 'At the last step'}
-                    </button>
+                          <button
+                            onClick={() =>
+                              next &&
+                              setUnstick({ classId: selectedClass, groupId, from: step, to: next })
+                            }
+                            disabled={!canUnstick}
+                            className="px-4 py-2 rounded-lg font-medium transition-colors bg-red-600 text-white hover:bg-white hover:text-red-600 border-2 border-red-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {next ? `Unstick → ${STEP_LABEL[next]}` : 'At the last step'}
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
-                );
-              })}
-            </div>
-            <div title="Students">
-              <StudentsTab classId={selectedClass} students={students} onMoved={handleMoved} />
-            </div>
-          </Tabs>
+                ),
+              },
+              {
+                id: 'students',
+                label: 'Students',
+                content: (
+                  <StudentsTab classId={selectedClass} students={students} onMoved={handleMoved} />
+                ),
+              },
+            ]}
+          />
         )}
       </div>
 

@@ -2,15 +2,14 @@
 export const dynamic = 'force-dynamic';
 import { useState, useEffect } from 'react';
 import { useSocket } from '../components/socketContext';
-import Navbar from '../components/navbar';
 import { usePathname } from 'next/navigation';
 import { useProgress } from '../../hooks/useProgress';
 import Footer from '../components/footer';
 import Popup from '../components/popup';
-import axios from 'axios';
 import Instructions from '../components/instructions';
 import { useProgressManager } from '../components/progress';
 import { useAuth } from '../components/AuthContext';
+import { useCurrentPage } from '../../hooks/useCurrentPage';
 import { PageLoader } from '../components/spinner';
 import {
   CURVEBALL_COLUMN,
@@ -40,6 +39,7 @@ export default function MakeOffer() {
   useProgress();
   const socket = useSocket();
   const { user, loading } = useAuth();
+  useCurrentPage('makeofferpage');
   const { updateProgress } = useProgressManager();
   const [checkedState, setCheckedState] = useState<{ [key: number]: boolean }>({});
   const [voteCounts, setVoteCounts] = useState<{ [key: number]: RatingTotals }>({});
@@ -82,7 +82,6 @@ export default function MakeOffer() {
   const [ableToMakeOffer, setAbleToMakeOffer] = useState(true);
   const [checkedStateRestored, setCheckedStateRestored] = useState(false);
 
-  // Check if all candidates are rejected
   useEffect(() => {
     const totalCandidates = interviewsWithVideos.length;
     if (totalCandidates === 0) return;
@@ -111,11 +110,6 @@ export default function MakeOffer() {
 
       if (response.ok) {
         // This endpoint returns every offer the group has made, as an array.
-        // The check below used to read `.id` straight off that array: an array
-        // is truthy but has no `id`, so the guard was always false and this
-        // whole block never ran. That is why submitting twice created two
-        // offers, and why a refresh mid-review showed no pending state.
-        //
         // A group should only ever have one offer. Where the data says
         // otherwise, a decision the professor already made outranks one still
         // waiting, and the newest outranks an older rejection.
@@ -259,23 +253,6 @@ export default function MakeOffer() {
         studentId: user.email,
         currentPage: pathname,
       });
-
-      const updateCurrentPage = async () => {
-        try {
-          await axios.post(
-            `${API_BASE_URL}/users/update-currentpage`,
-            {
-              page: 'makeofferpage',
-              user_email: user.email,
-            },
-            { withCredentials: true }
-          );
-        } catch (error) {
-          console.error('Error updating current page:', error);
-        }
-      };
-
-      updateCurrentPage();
     }
   }, [user, pathname]);
 
@@ -620,7 +597,6 @@ export default function MakeOffer() {
 
     const handleStudentRemoved = ({ groupId, classId }: { groupId: number; classId: number }) => {
       if (groupId === user.group_id && classId == user.class) {
-        // Reset confirmations for the selected candidate
         if (selectedCandidateId) {
           setOfferConfirmations((prev) => ({
             ...prev,
@@ -634,7 +610,6 @@ export default function MakeOffer() {
 
     const handleStudentAdded = ({ groupId, classId }: { groupId: number; classId: number }) => {
       if (groupId === user.group_id && classId == user.class) {
-        // Reset confirmations for the selected candidate
         if (selectedCandidateId) {
           setOfferConfirmations((prev) => ({
             ...prev,
@@ -671,7 +646,6 @@ export default function MakeOffer() {
     if (groupSize > 0 && selectedCandidateId) {
       const currentConfirmations = offerConfirmations[selectedCandidateId] || [];
 
-      // If everyone confirmed but group size increased, reset confirmations
       if (currentConfirmations.length > 0 && currentConfirmations.length >= groupSize) {
         setOfferConfirmations((prev) => ({
           ...prev,
@@ -815,8 +789,7 @@ export default function MakeOffer() {
 
   if (videosLoading) {
     return (
-      <div className="min-h-screen bg-white">
-        <Navbar />
+      <div className="min-h-full bg-white">
         <div className="flex-1 flex flex-col px-4 py-8">
           <div className="w-full p-6">
             <h1 className="text-3xl font-bold text-center text-black mb-6">
@@ -839,7 +812,7 @@ export default function MakeOffer() {
   if (!user || user.affiliation !== 'student') return null;
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-full bg-white">
       {showInstructions && (
         <Instructions
           instructions={offerInstructions}
@@ -849,7 +822,6 @@ export default function MakeOffer() {
         />
       )}
 
-      <Navbar />
       <div className="flex-1 flex flex-col px-4 py-8">
         <div className="w-full p-6">
           <h1 className="text-3xl font-bold text-center text-black mb-6">
@@ -1057,7 +1029,7 @@ export default function MakeOffer() {
           )}
         </div>
 
-        <footer className="flex justify-between mt-6 px-4">
+        <div className="flex justify-between mt-6 px-4">
           <button
             onClick={() => (window.location.href = '/jobdes')}
             className="px-4 py-2 bg-neu-red text-white rounded-lg shadow-md cursor-not-allowed opacity-50 transition duration-300"
@@ -1074,7 +1046,7 @@ export default function MakeOffer() {
           >
             Next: Employer Panel →
           </button>
-        </footer>
+        </div>
       </div>
       <Footer />
     </div>

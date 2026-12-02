@@ -1,5 +1,5 @@
 'use client';
-import React from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Tabs from './tabs';
 import { Button } from './button';
@@ -161,6 +161,7 @@ export function ManageClassPanel({
   refreshing,
 }: RetryProps & { overview: ClassOverview }) {
   const router = useRouter();
+  const [tab, setTab] = useState<'students' | 'sessions' | 'jobs' | 'settings'>('students');
   return (
     <Card id="manage-class" className="mt-6 p-6 border border-gray1">
       <div className="flex items-start justify-between gap-4 mb-4">
@@ -172,32 +173,60 @@ export function ManageClassPanel({
           Open live view
         </Button>
       </div>
-      <Tabs>
-        <div title="Students & groups">
-          <StudentsAndGroups overview={overview} onRetry={onRetry} refreshing={refreshing} />
-        </div>
-        <div title="Sessions">
-          <p className="text-gray4">Set up sessions ahead of time, then start one during class.</p>
-          <p className="py-6 text-center text-gray3">No sessions yet.</p>
-        </div>
-        <div title="Jobs & résumés">
-          <JobsAndResumes overview={overview} onRetry={onRetry} refreshing={refreshing} />
-        </div>
-        <div title="Settings">
-          <div className="divide-y divide-gray1 border-y border-gray1">
-            <SettingRow label="Class number" detail={`CRN ${overview.crn}`} />
-            <SettingRow
-              label="Waiting facts"
-              detail="What students read while they wait for their group"
-              action={
-                <Button size="sm" variant="secondary" onClick={() => router.push('/adminFacts')}>
-                  Edit facts
-                </Button>
-              }
-            />
-          </div>
-        </div>
-      </Tabs>
+      <Tabs
+        selected={tab}
+        onSelect={setTab}
+        tabs={[
+          {
+            id: 'students',
+            label: 'Students & groups',
+            content: (
+              <StudentsAndGroups overview={overview} onRetry={onRetry} refreshing={refreshing} />
+            ),
+          },
+          {
+            id: 'sessions',
+            label: 'Sessions',
+            content: (
+              <div>
+                <p className="text-gray4">
+                  Set up sessions ahead of time, then start one during class.
+                </p>
+                <p className="py-6 text-center text-gray3">No sessions yet.</p>
+              </div>
+            ),
+          },
+          {
+            id: 'jobs',
+            label: 'Jobs & résumés',
+            content: (
+              <JobsAndResumes overview={overview} onRetry={onRetry} refreshing={refreshing} />
+            ),
+          },
+          {
+            id: 'settings',
+            label: 'Settings',
+            content: (
+              <div className="divide-y divide-gray1 border-y border-gray1">
+                <SettingRow label="Class number" detail={`CRN ${overview.crn}`} />
+                <SettingRow
+                  label="Waiting facts"
+                  detail="What students read while they wait for their group"
+                  action={
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => router.push('/adminFacts')}
+                    >
+                      Edit facts
+                    </Button>
+                  }
+                />
+              </div>
+            ),
+          },
+        ]}
+      />
     </Card>
   );
 }

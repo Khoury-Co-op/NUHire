@@ -54,6 +54,14 @@ export interface Group {
   progress?: string;
 }
 
+/** Everything the Manage Groups board draws for one class, loaded as one value
+ *  so the header's counts and the cards always come from the same moment. */
+export interface ClassBoard {
+  students: Student[];
+  groupIds: number[];
+  groups: Group[];
+}
+
 /** A course section. `crn` is the value every query and socket room calls
  *  `class`. */
 export interface ClassInfo {
@@ -157,6 +165,13 @@ export type OfferCandidate = Pick<Candidate, 'f_name' | 'l_name'> & {
 export interface JobOption {
   id: number;
   title: string;
+}
+
+/** The `jobUpdated` socket event: the professor changed a group's job.
+ *  `reset` is true only when that change also erased the group's work. */
+export interface JobUpdatedEvent {
+  job: string;
+  reset: boolean;
 }
 
 /** A candidate as the teacher panel lists one: id plus display name. */

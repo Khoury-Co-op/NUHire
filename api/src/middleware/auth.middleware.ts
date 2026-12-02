@@ -7,7 +7,7 @@ import { isAdmin } from '../models/User';
 
 export const requireAuth = (req: AuthRequest, res: Response, next: NextFunction): void => {
   if (!req.isAuthenticated || !req.isAuthenticated()) {
-    res.status(401).json({ message: 'Unauthorized: Please log in' });
+    res.status(401).json({ error: 'Unauthorized: Please log in' });
     return;
   }
   next();
@@ -15,12 +15,12 @@ export const requireAuth = (req: AuthRequest, res: Response, next: NextFunction)
 
 export const requireAdmin = (req: AuthRequest, res: Response, next: NextFunction): void => {
   if (!req.isAuthenticated || !req.isAuthenticated()) {
-    res.status(401).json({ message: 'Unauthorized: Please log in' });
+    res.status(401).json({ error: 'Unauthorized: Please log in' });
     return;
   }
 
   if (!isAdmin(req.user)) {
-    res.status(403).json({ message: 'Forbidden: Admin access required' });
+    res.status(403).json({ error: 'Forbidden: Admin access required' });
     return;
   }
 
@@ -72,12 +72,12 @@ export const requireModerator = (req: AuthRequest, res: Response, next: NextFunc
 
 export const requireStudent = (req: AuthRequest, res: Response, next: NextFunction): void => {
   if (!req.isAuthenticated || !req.isAuthenticated()) {
-    res.status(401).json({ message: 'Unauthorized: Please log in' });
+    res.status(401).json({ error: 'Unauthorized: Please log in' });
     return;
   }
 
   if (req.user?.affiliation !== 'student') {
-    res.status(403).json({ message: 'Forbidden: Student access required' });
+    res.status(403).json({ error: 'Forbidden: Student access required' });
     return;
   }
 

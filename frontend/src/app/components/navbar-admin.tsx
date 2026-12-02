@@ -4,16 +4,14 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from './AuthContext';
-import { useLogout } from './useLogout';
+import { useLogout } from '../../hooks/useLogout';
 import { PROFESSOR_MENU, PROFESSOR_TABS, isActiveTab } from './professorNav';
 
 const NavbarAdmin = () => {
   const pathname = usePathname() ?? '';
   const { user } = useAuth();
-  const logout = useLogout();
+  const { logout, loggingOut, failed: logoutFailed } = useLogout();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
-  const [logoutFailed, setLogoutFailed] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -34,16 +32,6 @@ const NavbarAdmin = () => {
 
   const name = [user?.f_name, user?.l_name].filter(Boolean).join(' ') || user?.email || '';
   const initial = (user?.f_name || user?.email || '?').charAt(0).toUpperCase();
-
-  const handleLogout = async () => {
-    setLoggingOut(true);
-    setLogoutFailed(false);
-    const ok = await logout();
-    if (!ok) {
-      setLoggingOut(false);
-      setLogoutFailed(true);
-    }
-  };
 
   return (
     <header className="relative z-40 w-full h-[72px] bg-white border-b border-gray1 flex items-center justify-between px-8">
@@ -128,7 +116,7 @@ const NavbarAdmin = () => {
             <button
               type="button"
               role="menuitem"
-              onClick={handleLogout}
+              onClick={logout}
               disabled={loggingOut}
               className="w-full text-left px-3 py-2.5 rounded-lg text-black hover:bg-gray0 disabled:text-gray2"
             >

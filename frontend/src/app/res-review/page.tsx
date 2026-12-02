@@ -3,7 +3,6 @@ export const dynamic = 'force-dynamic';
 import { API_BASE_URL } from '../../lib/api';
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { useProgress } from '../../hooks/useProgress';
-import Navbar from '../components/navbar';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
 import { Document, Page, pdfjs } from 'react-pdf';
@@ -17,6 +16,7 @@ import { useProgressManager } from '../components/progress';
 import { useSocket } from '../components/socketContext';
 import Facts from '../components/facts';
 import { useAuth } from '../components/AuthContext';
+import { useCurrentPage } from '../../hooks/useCurrentPage';
 import { useJobDescription } from '../../hooks/useJobDescription';
 import { PageLoader, Spinner } from '../components/spinner';
 import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
@@ -130,7 +130,7 @@ export default function ResumesPage() {
   const totalDecisions = accepted + rejected + noResponse;
   const maxDecisions = totalDecisions >= 10;
   const resumeRef = useRef<HTMLDivElement | null>(null);
-  const hasUpdatedPageRef = useRef(false);
+  useCurrentPage('resumepage');
   const hadSavedProgressRef = useRef(false);
   const serverRestoreDoneRef = useRef(false);
   const announcedFinishRef = useRef(false);
@@ -310,27 +310,6 @@ export default function ResumesPage() {
 
     if (socket.connected) announce();
     socket.on('connect', announce);
-
-    if (!hasUpdatedPageRef.current) {
-      const updateCurrentPage = async () => {
-        try {
-          await fetch(`${API_BASE_URL}/users/update-currentpage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              page: 'resumepage',
-              user_email: user.email,
-            }),
-            credentials: 'include',
-          });
-          hasUpdatedPageRef.current = true;
-        } catch (error) {
-          console.error('Error updating current page:', error);
-        }
-      };
-
-      updateCurrentPage();
-    }
 
     return () => {
       socket.off('connect', announce);
@@ -850,8 +829,7 @@ export default function ResumesPage() {
   }
 
   return (
-    <div className="h-screen flex flex-col">
-      <Navbar />
+    <div className="h-full flex flex-col">
       <div className="flex-1 flex flex-col overflow-hidden">
         <div className="flex justify-center items-center text-neu-red text-2xl font-bold py-2">
           <h1>Resume Review Part 1</h1>
@@ -983,7 +961,7 @@ export default function ResumesPage() {
 
           <div className="flex-1 flex justify-center items-start overflow-hidden bg-gray-100">
             <div
-              className={`${fadingEffect ? 'fade-out' : 'fade-in'} h-full w-full overflow-auto flex justify-center`}
+              className={`${fadingEffect ? 'fade-out' : 'fade-in'} h-full w-full overflow-auto flex [justify-content:safe_center]`}
               ref={resumeRef}
             >
               {showJobDescription && currentJobDescFile ? (
