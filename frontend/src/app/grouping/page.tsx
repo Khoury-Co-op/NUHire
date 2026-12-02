@@ -1,11 +1,11 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import NavbarAdmin from '../components/navbar-admin';
-import Tabs from '../components/tabs';
-import { StudentCSVTab } from '../components/StudentCSVTab';
-import { ManageGroupsTab } from '../components/ManageGroupsTab';
-import { useAuth } from '../components/AuthContext';
-import { PageLoader } from '../components/spinner';
+import NavbarAdmin from '@/app/components/navbar-admin';
+import Tabs from '@/app/components/tabs';
+import { StudentCSVTab } from '@/app/components/StudentCSVTab';
+import { ManageGroupsTab } from '@/app/components/ManageGroupsTab';
+import { useAuth } from '@/app/components/AuthContext';
+import { PageLoader } from '@/app/components/spinner';
 
 // Each tab sits centred in at least 60vh and only as wide as its content, the
 // way the page has always looked.

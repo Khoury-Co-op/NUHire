@@ -1,10 +1,10 @@
 'use client';
 export const dynamic = 'force-dynamic';
 import React from 'react';
-import Navbar from '../components/navbar';
-import NotesEditor from '../components/NotesEditor';
-import { useAuth } from '../components/AuthContext';
-import { PageLoader } from '../components/spinner';
+import Navbar from '@/app/components/navbar';
+import NotesEditor from '@/app/components/NotesEditor';
+import { useAuth } from '@/app/components/AuthContext';
+import { PageLoader } from '@/app/components/spinner';
 
 const NotesPage: React.FC = () => {
   const { user, loading } = useAuth();

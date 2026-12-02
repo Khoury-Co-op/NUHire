@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { API_BASE_URL } from '../../lib/api';
-import type { SamplePackLoad } from '../../types';
+import { API_BASE_URL } from '@/lib/api';
+import type { SamplePackLoad } from '@/types';
 
 interface SamplePackButtonProps {
   classId: string;

@@ -2,7 +2,7 @@
 // Each message tells the student whether retrying can help, because otherwise
 // a room of them clicks the login button again with no idea why it bounced.
 
-import type { PopupMessage } from '../types';
+import type { PopupMessage } from '@/types';
 
 const TRY_AGAIN = 'Try again, and tell your professor if it keeps happening.';
 

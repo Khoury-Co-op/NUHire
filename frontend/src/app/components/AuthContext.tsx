@@ -1,8 +1,8 @@
 // frontend/src/app/components/AuthContext.tsx
 'use client';
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import type { User } from '../../types';
-import { API_BASE_URL } from '../../lib/api';
+import type { User } from '@/types';
+import { API_BASE_URL } from '@/lib/api';
 
 interface AuthContextType {
   user: User | null;

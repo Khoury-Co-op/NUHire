@@ -15,7 +15,7 @@ import {
 } from '../config/socket';
 import { catchUpStep, recordStep } from '../config/steps';
 
-type Student = Pick<User, 'id' | 'email'> & Required<Pick<User, 'group_id' | 'class'>>;
+type Student = Pick<User, 'id' | 'email'> & { group_id: number; class: number };
 
 // A student who arrives after their group finished the solo resume review is
 // offered the group's current step instead of starting from the beginning.

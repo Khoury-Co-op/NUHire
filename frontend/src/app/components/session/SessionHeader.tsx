@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import type { Step } from '../../../types';
-import { useAuth } from '../AuthContext';
-import { useNotebook } from '../NotebookContext';
-import NuhireLogo from '../NuhireLogo';
-import Popup from '../popup';
-import { fetchProgress } from '../progress';
-import { furthestStep } from '../../../hooks/useProgress';
+import type { Step } from '@/types';
+import { useAuth } from '@/app/components/AuthContext';
+import { useNotebook } from '@/app/components/NotebookContext';
+import NuhireLogo from '@/app/components/NuhireLogo';
+import Popup from '@/app/components/popup';
+import { fetchProgress } from '@/app/components/progress';
+import { furthestStep } from '@/hooks/useProgress';
 import SessionStepper from './SessionStepper';
 import { stepForRoute } from './sessionSteps';
 

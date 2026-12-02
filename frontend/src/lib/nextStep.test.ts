@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STEP_LABEL, STEP_ORDER, STEP_TO_ROUTE } from '../hooks/useProgress';
+import { STEP_LABEL, STEP_ORDER, STEP_TO_ROUTE } from '@/hooks/useProgress';
 import { nextStep } from './nextStep';
 
 // The dashboard's one way into the activity. A wrong route here strands a
