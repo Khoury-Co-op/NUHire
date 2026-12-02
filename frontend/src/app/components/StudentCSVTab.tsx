@@ -3,9 +3,9 @@
 import { useState, useRef, useEffect } from 'react';
 import Popup from './popup';
 import { useAuth } from './AuthContext';
-import type { ClassInfo } from '../../types';
-import { API_BASE_URL } from '../../lib/api';
-import { emailColumnCandidates } from '../../lib/csvEmailColumn';
+import type { ClassInfo } from '@/types';
+import { API_BASE_URL } from '@/lib/api';
+import { emailColumnCandidates } from '@/lib/csvEmailColumn';
 
 /** Students per group when the professor has not said otherwise. Four members
  *  reviewing ten resumes is what the activity is written for. */
