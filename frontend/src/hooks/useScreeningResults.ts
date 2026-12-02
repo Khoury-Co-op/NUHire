@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { API_BASE_URL } from '@/lib/api';
 import type { ScreeningResult, User } from '@/types';
+import { usePollWhileVisible } from './usePollWhileVisible';
 
 /** One resume's result with the candidate it belongs to, as a card shows it. */
 export interface ScreenedCandidate extends ScreeningResult {
@@ -144,31 +145,7 @@ export const useScreeningResults = (
   const keepChecking =
     candidates !== null &&
     (candidates.length === 0 || candidates.some((candidate) => candidate.status === 'pending'));
-  useEffect(() => {
-    if (!keepChecking) return;
-    let timer: ReturnType<typeof setInterval> | undefined;
-    const start = () => {
-      timer ??= setInterval(refetch, SCREENING_POLL_MS);
-    };
-    const stop = () => {
-      clearInterval(timer);
-      timer = undefined;
-    };
-    const onVisibilityChange = () => {
-      if (document.hidden) {
-        stop();
-      } else {
-        refetch();
-        start();
-      }
-    };
-    if (!document.hidden) start();
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => {
-      stop();
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-    };
-  }, [keepChecking, refetch]);
+  usePollWhileVisible(keepChecking, refetch, SCREENING_POLL_MS);
 
   return { candidates, loading, error, retry, retrying };
 };
