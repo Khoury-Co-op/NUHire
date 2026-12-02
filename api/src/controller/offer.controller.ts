@@ -77,22 +77,6 @@ export class OfferController {
     });
   };
 
-  getOffersByClass = (req: AuthRequest, res: Response): void => {
-    const { class_id } = req.params;
-
-    const query = `SELECT * FROM Offers WHERE class_id = ?`;
-
-    this.db.query(query, [class_id], (err, results) => {
-      if (err) {
-        console.error('Error fetching pending offers:', err);
-        res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch offers' });
-        return;
-      }
-
-      res.json(results);
-    });
-  };
-
   getOfferVotes = (req: AuthRequest, res: Response): void => {
     const { group_id, class_id, candidate_id } = req.params;
 

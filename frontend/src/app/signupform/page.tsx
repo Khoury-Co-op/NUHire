@@ -157,7 +157,7 @@ export default function SignupDetails() {
         }, 1500);
       } else {
         const errorData = await response.json();
-        setMessage(errorData.message || 'There was an error submitting the form.');
+        setMessage(errorData.error || 'There was an error submitting the form.');
         setSubmitting(false);
       }
     } catch (error) {
