@@ -1,13 +1,14 @@
 'use client';
 export const dynamic = 'force-dynamic';
-import { API_BASE_URL } from '../../lib/api';
+import { API_BASE_URL } from '@/lib/api';
 import React, { useEffect, useRef, useState } from 'react';
-import NavbarAdmin from '../components/navbar-admin';
-import Popup from '../components/popup';
-import { useAuth } from '../components/AuthContext';
-import { useSocket } from '../components/socketContext';
-import { STEP_LABEL, STEP_ORDER } from '../components/useProgress';
-import type { ClassInfo, LiveStudent, Step } from '../../types';
+import NavbarAdmin from '@/app/components/navbar-admin';
+import Popup from '@/app/components/popup';
+import { useAuth } from '@/app/components/AuthContext';
+import { useSocket } from '@/app/components/socketContext';
+import { PageLoader } from '@/app/components/spinner';
+import { STEP_LABEL, STEP_ORDER } from '@/hooks/useProgress';
+import type { ClassInfo, LiveStudent, Step } from '@/types';
 
 // The gates saved server-side. Offer confirmations live only in the browser.
 const GATE_FIELD: Partial<Record<Step, 'review_completed_at' | 'confirmed_at'>> = {
@@ -187,14 +188,7 @@ const LiveClass = () => {
   };
 
   if (userloading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-sand">
-        <div className="text-center">
-          <h2 className="text-2xl font-bold mb-4">Loading...</h2>
-          <div className="w-16 h-16 border-t-4 border-navy border-solid rounded-full animate-spin mx-auto"></div>
-        </div>
-      </div>
-    );
+    return <PageLoader />;
   }
 
   if (!user || user.affiliation !== 'admin') {
@@ -204,12 +198,10 @@ const LiveClass = () => {
   const groupIds = [...new Set(students.map((student) => student.group_id))];
 
   return (
-    <div className="flex flex-col min-h-screen bg-sand font-rubik">
+    <div className="flex flex-col min-h-screen bg-white">
       <NavbarAdmin />
       <div className="flex justify-center items-center py-6">
-        <h1 className="text-4xl font-bold text-northeasternBlack text-center drop-shadow-lg">
-          Live Class
-        </h1>
+        <h1 className="text-4xl font-bold text-black text-center drop-shadow-lg">Live Class</h1>
       </div>
 
       <div className="flex-1 p-6">

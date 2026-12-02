@@ -1,4 +1,4 @@
-import type { InterviewRating, Resume } from '../types';
+import type { InterviewRating, Resume } from '@/types';
 
 export const RATING_LABEL = {
   overall: 'Overall',

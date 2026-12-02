@@ -1,27 +1,28 @@
 'use client';
 export const dynamic = 'force-dynamic';
-import React, { useEffect, useState, useRef } from 'react';
-import Navbar from '../components/navbar';
-import Instructions from '../components/instructions';
-import { useProgress } from '../components/useProgress';
-import Footer from '../components/footer';
+import React, { useEffect, useState } from 'react';
+import Instructions from '@/app/components/instructions';
+import { useProgress } from '@/hooks/useProgress';
+import Footer from '@/app/components/footer';
 import { usePathname } from 'next/navigation';
-import { useSocket } from '../components/socketContext';
-import RatingSlider from '../components/ratingSlider';
-import Popup from '../components/popup';
-import axios from 'axios';
-import { useAuth } from '../components/AuthContext';
-import { useJobDescription } from '../components/useJobDescription';
-import { useProgressManager } from '../components/progress';
-import { useInterviewProgress } from '../components/useInterviewProgress';
-import Facts from '../components/facts';
+import { useSocket } from '@/app/components/socketContext';
+import RatingSlider from '@/app/components/ratingSlider';
+import Popup from '@/app/components/popup';
+import { useAuth } from '@/app/components/AuthContext';
+import { useCurrentPage } from '@/hooks/useCurrentPage';
+import { useJobDescription } from '@/hooks/useJobDescription';
+import { useProgressManager } from '@/app/components/progress';
+import { useInterviewProgress } from '@/hooks/useInterviewProgress';
+import Facts from '@/app/components/facts';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
 import { Document, Page, pdfjs } from 'react-pdf';
-import { API_BASE_URL } from '../../lib/api';
-import { pdfSource } from '../../lib/pdfSource';
-import { PageLoader, Spinner } from '../components/spinner';
-import { CURVEBALL_COLUMN, NO_SHOW_SCORE, RATING_COLUMN, RATING_LABEL } from '../../lib/ratings';
+import { API_BASE_URL } from '@/lib/api';
+import { pdfSource } from '@/lib/pdfSource';
+import { PageLoader, Spinner } from '@/app/components/spinner';
+import { CURVEBALL_COLUMN, NO_SHOW_SCORE, RATING_COLUMN, RATING_LABEL } from '@/lib/ratings';
+import type { Resume } from '@/types';
+import { useShowInstructionsListener } from '@/hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -38,12 +39,11 @@ interface CandidateInterview {
   file_path?: string;
 }
 
-interface Resume {
-  resume_number: number;
-  checked: number;
-}
+type ResumeChoice = Pick<Resume, 'resume_number' | 'checked'>;
 
 type ViewMode = 'video' | 'resume' | 'jobDescription';
+
+const FETCH_TIMEOUT_MS = 8000;
 
 export default function Interview() {
   useProgress();
@@ -106,22 +106,29 @@ export default function Interview() {
     'Discuss with your group and submit your ratings for each candidate.',
   ];
 
-  const hasUpdatedPageRef = useRef(false);
+  useCurrentPage('interviewpage');
 
   const [groupSubmissions, setGroupSubmissions] = useState(0);
   const [groupSize, setGroupSize] = useState(0);
   const [groupFinished, setGroupFinished] = useState(false);
 
   const fetchFinished = async () => {
+    // A student with no group has nothing to count. Without this the query
+    // string would carry the text "null" and the API would count group "null".
+    if (!user?.group_id) return;
     try {
-      const response = await axios.get(`${API_BASE_URL}/interview/status/finished-count`, {
-        params: { group_id: user?.group_id, class_id: user?.class },
-        withCredentials: true,
+      const query = new URLSearchParams({
+        group_id: String(user.group_id),
+        class_id: String(user.class),
       });
+      const response = await fetch(`${API_BASE_URL}/interview/status/finished-count?${query}`, {
+        credentials: 'include',
+      });
+      if (!response.ok) throw new Error(`Finished count failed with ${response.status}`);
 
-      const newGroupSubmissions = response.data.finishedCount;
-      setGroupSubmissions(newGroupSubmissions);
-      setGroupFinished(groupSize > 0 && newGroupSubmissions >= groupSize);
+      const { finishedCount }: { finishedCount: number } = await response.json();
+      setGroupSubmissions(finishedCount);
+      setGroupFinished(groupSize > 0 && finishedCount >= groupSize);
     } catch (err) {
       console.error('Failed to fetch finished count:', err);
     }
@@ -162,17 +169,7 @@ export default function Interview() {
     }
   }, [finished, clearSavedProgress]);
 
-  useEffect(() => {
-    const handleShowInstructions = () => {
-      setShowInstructions(true);
-    };
-
-    window.addEventListener('showInstructions', handleShowInstructions);
-
-    return () => {
-      window.removeEventListener('showInstructions', handleShowInstructions);
-    };
-  }, []);
+  useShowInstructionsListener(setShowInstructions);
 
   // Reset video loaded state when video changes
   useEffect(() => {
@@ -195,16 +192,17 @@ export default function Interview() {
       setVideosLoading(true);
 
       try {
-        const resumeResponse = await axios.get(
+        const resumeResponse = await fetch(
           `${API_BASE_URL}/resume/group/${user.group_id}?class=${user.class}`,
-          { withCredentials: true, timeout: 8000 }
+          { credentials: 'include', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }
         );
+        if (!resumeResponse.ok) throw new Error(`Resumes failed with ${resumeResponse.status}`);
 
-        const allResumes: Resume[] = resumeResponse.data;
+        const allResumes: ResumeChoice[] = await resumeResponse.json();
 
         const checkedResumes = allResumes
-          .filter((resume: Resume) => resume.checked === 1)
-          .reduce<Resume[]>((unique, resume) => {
+          .filter((resume: ResumeChoice) => resume.checked === 1)
+          .reduce<ResumeChoice[]>((unique, resume) => {
             if (!unique.some((r) => r.resume_number === resume.resume_number)) {
               unique.push(resume);
             }
@@ -217,30 +215,30 @@ export default function Interview() {
           return;
         }
 
-        const candidatePromises = checkedResumes.map((resume) =>
-          axios
-            .get(`${API_BASE_URL}/candidates/resume-with-file/${resume.resume_number}`, {
-              timeout: 8000,
-              withCredentials: true,
-            })
-            .then((response) => {
-              const candidateData: CandidateInterview = {
-                resume_id: response.data.resume_id,
-                title: response.data.title || `Candidate ${response.data.resume_id}`,
-                interview: response.data.interview,
-                video_path: response.data.interview,
-                first_name: response.data.f_name,
-                last_name: response.data.l_name,
-                file_path: response.data.file_path,
-              };
+        const candidatePromises = checkedResumes.map(async (resume) => {
+          try {
+            const response = await fetch(
+              `${API_BASE_URL}/candidates/resume-with-file/${resume.resume_number}`,
+              { credentials: 'include', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }
+            );
+            if (!response.ok) throw new Error(`Candidate failed with ${response.status}`);
+            const data = await response.json();
+            const candidateData: CandidateInterview = {
+              resume_id: data.resume_id,
+              title: data.title || `Candidate ${data.resume_id}`,
+              interview: data.interview,
+              video_path: data.interview,
+              first_name: data.f_name,
+              last_name: data.l_name,
+              file_path: data.file_path,
+            };
 
-              return candidateData;
-            })
-            .catch((err) => {
-              console.error(`Error fetching candidate for resume ${resume.resume_number}:`, err);
-              return null;
-            })
-        );
+            return candidateData;
+          } catch (err) {
+            console.error(`Error fetching candidate for resume ${resume.resume_number}:`, err);
+            return null;
+          }
+        });
 
         const results = await Promise.allSettled(candidatePromises);
 
@@ -319,27 +317,6 @@ export default function Interview() {
     };
 
     socket.on('moveGroup', handleMoveGroup);
-
-    // Only update the database once per page visit
-    if (!hasUpdatedPageRef.current) {
-      const updateCurrentPage = async () => {
-        try {
-          await axios.post(
-            `${API_BASE_URL}/users/update-currentpage`,
-            {
-              page: 'interviewpage',
-              user_email: user.email,
-            },
-            { withCredentials: true }
-          );
-          hasUpdatedPageRef.current = true;
-        } catch (error) {
-          console.error('Error updating current page:', error);
-        }
-      };
-
-      updateCurrentPage();
-    }
 
     return () => {
       socket.off('moveGroup', handleMoveGroup);
@@ -586,14 +563,14 @@ export default function Interview() {
   // Error state
   if (error) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-sand">
+      <div className="flex items-center justify-center min-h-full bg-white">
         <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded max-w-md">
           <h2 className="text-xl font-bold mb-2">Error</h2>
           <p>{error}</p>
           <p className="mt-2">Please try refreshing the page or return to the dashboard.</p>
           <button
             onClick={() => (window.location.href = '/dashboard')}
-            className="mt-4 bg-redHeader text-white px-4 py-2 rounded hover:bg-navy transition"
+            className="mt-4 bg-neu-red text-white px-4 py-2 rounded hover:bg-black transition"
           >
             Return to Dashboard
           </button>
@@ -605,13 +582,13 @@ export default function Interview() {
   // No user state
   if (!user) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-sand">
+      <div className="flex items-center justify-center min-h-full bg-white">
         <div className="bg-yellow-100 border border-yellow-400 text-yellow-700 px-4 py-3 rounded max-w-md">
           <h2 className="text-xl font-bold mb-2">Authentication Required</h2>
           <p>Please log in to access this page.</p>
           <button
             onClick={() => (window.location.href = '/')}
-            className="mt-4 bg-redHeader text-white px-4 py-2 rounded hover:bg-navy transition"
+            className="mt-4 bg-neu-red text-white px-4 py-2 rounded hover:bg-black transition"
           >
             Go to Login
           </button>
@@ -622,14 +599,13 @@ export default function Interview() {
 
   if (videosLoading) {
     return (
-      <div className="bg-sand font-rubik min-h-screen">
-        <Navbar />
+      <div className="bg-white min-h-full">
         <div className="container mx-auto px-4 py-8">
           <div className="bg-white p-8 rounded-lg shadow-lg">
             <h1 className="text-2xl font-bold text-center mb-6">Interview Stage</h1>
             <div className="flex flex-col items-center justify-center py-12">
-              <div className="w-20 h-20 border-t-4 border-redHeader border-solid rounded-full animate-spin mb-6"></div>
-              <p className="text-lg font-semibold text-navy mb-2">Loading Interview Videos...</p>
+              <div className="w-20 h-20 border-t-4 border-neu-red border-solid rounded-full animate-spin mb-6"></div>
+              <p className="text-lg font-semibold text-black mb-2">Loading Interview Videos...</p>
               <p className="text-sm text-gray-600">
                 Please wait while we fetch the candidate interviews
               </p>
@@ -644,8 +620,7 @@ export default function Interview() {
   // No interviews state
   if (interviews.length === 0) {
     return (
-      <div className="bg-sand font-rubik min-h-screen">
-        <Navbar />
+      <div className="bg-white min-h-full">
         <div className="container mx-auto px-4 py-8">
           <div className="bg-white p-8 rounded-lg shadow-lg">
             <h1 className="text-2xl font-bold text-center mb-6">Interview Stage</h1>
@@ -656,13 +631,13 @@ export default function Interview() {
             <div className="flex justify-between">
               <button
                 onClick={() => (window.location.href = '/res-review-group')}
-                className="px-4 py-2 bg-redHeader text-white rounded-lg shadow-md hover:bg-navy transition duration-300 font-rubik"
+                className="px-4 py-2 bg-neu-red text-white rounded-lg shadow-md hover:bg-black transition duration-300"
               >
                 ← Go to Resume Review Group
               </button>
               <button
                 onClick={() => (window.location.href = '/dashboard')}
-                className="px-4 py-2 bg-redHeader text-white rounded-lg shadow-md hover:bg-navy transition duration-300 font-rubik"
+                className="px-4 py-2 bg-neu-red text-white rounded-lg shadow-md hover:bg-black transition duration-300"
               >
                 Return to Dashboard
               </button>
@@ -675,7 +650,7 @@ export default function Interview() {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-sand font-rubik overflow-hidden">
+    <div className="h-full flex flex-col bg-white overflow-hidden">
       {showInstructions && (
         <Instructions
           instructions={interviewInstructions}
@@ -684,9 +659,8 @@ export default function Interview() {
           progress={3}
         />
       )}
-      <Navbar />
 
-      <div className="flex justify-center items-center font-rubik text-redHeader text-xl font-bold py-1">
+      <div className="flex justify-center items-center text-neu-red text-xl font-bold py-1">
         Interview Page
       </div>
 
@@ -696,17 +670,17 @@ export default function Interview() {
           key={videoIndex}
           className="w-1/3 bg-blue-50 shadow-lg p-3 flex flex-col rounded-lg overflow-hidden"
         >
-          <h1 className="text-lg text-redHeader font-bold mb-1">Evaluation</h1>
-          <h3 className="text-xs text-navy text-center mb-2">
+          <h1 className="text-lg text-neu-red font-bold mb-1">Evaluation</h1>
+          <h3 className="text-xs text-black text-center mb-2">
             Watch the interview and rate on a scale from 1-10. Submit to move to the next interview.
           </h3>
 
           {/* View toggle buttons */}
           <div className="flex flex-col gap-1 w-full mb-2">
             <button
-              className={`px-2 py-1 rounded-lg shadow-md transition duration-300 font-rubik text-xs ${
+              className={`px-2 py-1 rounded-lg shadow-md transition duration-300 text-xs ${
                 viewMode === 'video'
-                  ? 'bg-redHeader text-white'
+                  ? 'bg-neu-red text-white'
                   : 'bg-gray-300 text-gray-700 hover:bg-gray-400'
               }`}
               onClick={() => {
@@ -717,9 +691,9 @@ export default function Interview() {
               Interview Video
             </button>
             <button
-              className={`px-2 py-1 rounded-lg shadow-md transition duration-300 font-rubik text-xs ${
+              className={`px-2 py-1 rounded-lg shadow-md transition duration-300 text-xs ${
                 viewMode === 'resume'
-                  ? 'bg-redHeader text-white'
+                  ? 'bg-neu-red text-white'
                   : 'bg-gray-300 text-gray-700 hover:bg-gray-400'
               }`}
               onClick={() => {
@@ -730,9 +704,9 @@ export default function Interview() {
               Resume
             </button>
             <button
-              className={`px-2 py-1 rounded-lg shadow-md transition duration-300 font-rubik text-xs ${
+              className={`px-2 py-1 rounded-lg shadow-md transition duration-300 text-xs ${
                 viewMode === 'jobDescription'
-                  ? 'bg-redHeader text-white'
+                  ? 'bg-neu-red text-white'
                   : 'bg-gray-300 text-gray-700 hover:bg-gray-400'
               }`}
               onClick={() => {
@@ -746,19 +720,19 @@ export default function Interview() {
 
           {/* Page navigation for resume */}
           {viewMode === 'resume' && resumeNumPages && resumeNumPages > 1 && (
-            <div className="flex items-center justify-between bg-navy p-1 rounded-lg w-full mb-2">
+            <div className="flex items-center justify-between bg-black p-1 rounded-lg w-full mb-2">
               <button
-                className="px-2 py-0.5 bg-sand text-navy rounded disabled:opacity-50 text-xs"
+                className="px-2 py-0.5 bg-white text-black rounded disabled:opacity-50 text-xs"
                 onClick={() => setResumePageNumber((prev) => Math.max(1, prev - 1))}
                 disabled={resumePageNumber <= 1}
               >
                 ←
               </button>
-              <span className="text-sand text-xs">
+              <span className="text-white text-xs">
                 {resumePageNumber}/{resumeNumPages}
               </span>
               <button
-                className="px-2 py-0.5 bg-sand text-navy rounded disabled:opacity-50 text-xs"
+                className="px-2 py-0.5 bg-white text-black rounded disabled:opacity-50 text-xs"
                 onClick={() => setResumePageNumber((prev) => Math.min(resumeNumPages, prev + 1))}
                 disabled={resumePageNumber >= resumeNumPages}
               >
@@ -769,19 +743,19 @@ export default function Interview() {
 
           {/* Page navigation for job description */}
           {viewMode === 'jobDescription' && jobDescNumPages && jobDescNumPages > 1 && (
-            <div className="flex items-center justify-between bg-navy p-1 rounded-lg w-full mb-2">
+            <div className="flex items-center justify-between bg-black p-1 rounded-lg w-full mb-2">
               <button
-                className="px-2 py-0.5 bg-sand text-navy rounded disabled:opacity-50 text-xs"
+                className="px-2 py-0.5 bg-white text-black rounded disabled:opacity-50 text-xs"
                 onClick={() => setJobDescPageNumber((prev) => Math.max(1, prev - 1))}
                 disabled={jobDescPageNumber <= 1}
               >
                 ←
               </button>
-              <span className="text-sand text-xs">
+              <span className="text-white text-xs">
                 {jobDescPageNumber}/{jobDescNumPages}
               </span>
               <button
-                className="px-2 py-0.5 bg-sand text-navy rounded disabled:opacity-50 text-xs"
+                className="px-2 py-0.5 bg-white text-black rounded disabled:opacity-50 text-xs"
                 onClick={() => setJobDescPageNumber((prev) => Math.min(jobDescNumPages, prev + 1))}
                 disabled={jobDescPageNumber >= jobDescNumPages}
               >
@@ -793,14 +767,12 @@ export default function Interview() {
           {/* Rating sliders - compact */}
           <div className="flex-1 flex flex-col justify-around">
             <div className="flex flex-col items-center text-center w-full">
-              <h2 className="text-xs text-redHeader font-semibold mb-0.5">
-                {RATING_LABEL.overall}
-              </h2>
+              <h2 className="text-xs text-neu-red font-semibold mb-0.5">{RATING_LABEL.overall}</h2>
               <RatingSlider onChange={handleOverallSliderChange} value={overall} />
             </div>
 
             <div className="flex flex-col items-center text-center w-full">
-              <h2 className="text-xs text-redHeader font-semibold mb-0.5">
+              <h2 className="text-xs text-neu-red font-semibold mb-0.5">
                 {RATING_LABEL.professionalPresence}
               </h2>
               <RatingSlider
@@ -810,14 +782,14 @@ export default function Interview() {
             </div>
 
             <div className="flex flex-col items-center text-center w-full">
-              <h2 className="text-xs text-redHeader font-semibold mb-0.5">
+              <h2 className="text-xs text-neu-red font-semibold mb-0.5">
                 {RATING_LABEL.qualityOfAnswer}
               </h2>
               <RatingSlider onChange={handleQualityOfAnswerSliderChange} value={qualityOfAnswer} />
             </div>
 
             <div className="flex flex-col items-center text-center w-full">
-              <h2 className="text-xs text-redHeader font-semibold mb-0.5">
+              <h2 className="text-xs text-neu-red font-semibold mb-0.5">
                 {RATING_LABEL.personality}
               </h2>
               <RatingSlider onChange={handlePersonalitySliderChange} value={personality} />
@@ -828,7 +800,7 @@ export default function Interview() {
           <button
             onClick={handleSubmit}
             disabled={finished || !videoLoaded || submitting}
-            className={`px-3 py-2 rounded-lg shadow-md transition duration-300 font-rubik text-xs mt-2 ${
+            className={`px-3 py-2 rounded-lg shadow-md transition duration-300 text-xs mt-2 ${
               finished || !videoLoaded || submitting
                 ? 'bg-gray-400 text-white opacity-50 cursor-not-allowed'
                 : 'bg-blue-500 text-white hover:bg-blue-900'
@@ -847,14 +819,14 @@ export default function Interview() {
 
         {/* Content display - video, resume, or job description */}
         <div className="flex-1 flex flex-col overflow-hidden">
-          <h1 className="text-lg font-rubik font-bold mb-2 text-center">
+          <h1 className="text-lg font-bold mb-2 text-center">
             {noShow
               ? 'Candidate No-Show'
               : currentVid && currentVid.first_name && currentVid.last_name
                 ? `Evaluating ${currentVid.first_name} ${currentVid.last_name}`
                 : 'Evaluation'}
           </h1>
-          <div className="flex-1 border-4 border-redHeader rounded-lg shadow-lg overflow-hidden bg-white">
+          <div className="flex-1 border-4 border-neu-red rounded-lg shadow-lg overflow-hidden bg-white">
             {viewMode === 'video' &&
               (noShow ? (
                 <div className="flex items-center justify-center h-full">
@@ -949,18 +921,18 @@ export default function Interview() {
       <div className="flex justify-between px-4 py-1">
         <button
           onClick={() => (window.location.href = '/res-review-group')}
-          className="px-3 py-1.5 bg-redHeader text-white rounded-lg shadow-md cursor-not-allowed opacity-50 transition duration-300 font-rubik text-xs"
+          className="px-3 py-1.5 bg-neu-red text-white rounded-lg shadow-md cursor-not-allowed opacity-50 transition duration-300 text-xs"
           disabled={true}
         >
           ← Back: Resume Review Pt.2
         </button>
         <button
           onClick={completeInterview}
-          className={`px-3 py-1.5 bg-redHeader text-white rounded-lg shadow-md transition duration-300 font-rubik text-xs
+          className={`px-3 py-1.5 bg-neu-red text-white rounded-lg shadow-md transition duration-300 text-xs
             ${
               !finished || !groupFinished
                 ? 'cursor-not-allowed opacity-50'
-                : 'cursor-pointer hover:bg-navy'
+                : 'cursor-pointer hover:bg-black'
             }`}
           disabled={!finished || !groupFinished}
         >
@@ -988,8 +960,8 @@ export default function Interview() {
 
       {finished && !groupFinished && (
         <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-40 z-50">
-          <div className="bg-white border-4 border-navy rounded-lg shadow-lg p-8 text-center max-w-md mx-auto">
-            <h2 className="text-2xl font-bold text-navy mb-4">Waiting for Teammates</h2>
+          <div className="bg-white border-4 border-black rounded-lg shadow-lg p-8 text-center max-w-md mx-auto">
+            <h2 className="text-2xl font-bold text-black mb-4">Waiting for Teammates</h2>
             <p className="text-lg text-gray-700 mb-4">
               You have completed your interviews and ratings.
               <br />

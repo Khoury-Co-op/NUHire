@@ -1,8 +1,9 @@
 import { Response, NextFunction } from 'express';
 import passport from 'passport';
 import { AuthRequest } from '../models/AuthRequest';
-import { User, isAdmin } from '../models/User';
-import { Pool, RowDataPacket } from 'mysql2';
+import { User, isAdmin, nameFromProfile } from '../models/User';
+import { GroupsRepository } from '../repository/groups.repository';
+import { UsersRepository } from '../repository/users.repository';
 
 // Pre-fills the signup form for someone who is not set up yet.
 interface SignupName {
@@ -14,8 +15,8 @@ interface SignupName {
 // callback, a repeat callback and the post-signup redirect so they cannot
 // disagree about who needs the signup form or whether a group has started.
 export async function postLoginPath(
-  db: Pool,
-  dbUser: User | undefined,
+  groups: GroupsRepository,
+  dbUser: User | null,
   email: string,
   name: SignupName
 ): Promise<string> {
@@ -31,24 +32,24 @@ export async function postLoginPath(
   if (isAdmin(dbUser)) return `/advisor-dashboard?name=${fullName}`;
   if (!dbUser.f_name || !dbUser.l_name || dbUser.affiliation === 'none') return signupPath;
 
-  try {
-    const [rows] = await db
-      .promise()
-      .query<RowDataPacket[]>(
-        'SELECT started FROM `GroupsInfo` WHERE class_id = ? AND group_id = ?',
-        [dbUser.class, dbUser.group_id]
-      );
-    if (rows.length === 0 || rows[0].started !== 1) return '/waitingGroup';
-  } catch (err) {
-    console.error('Error checking group start status:', err);
-    return '/waitingGroup';
-  }
+  // No group yet means no GroupsInfo row to find.
+  if (dbUser.group_id == null || dbUser.class == null) return '/waitingGroup';
+  const started = await groups
+    .isStarted({ groupId: dbUser.group_id, classId: dbUser.class })
+    .catch((err) => {
+      console.error('Error checking group start status:', err);
+      return false;
+    });
+  if (!started) return '/waitingGroup';
 
   return dbUser.seen === 1 ? `/dashboard?name=${fullName}` : '/about';
 }
 
 export class AuthController {
-  constructor(private db: Pool) {}
+  constructor(
+    private users: UsersRepository,
+    private groups: GroupsRepository
+  ) {}
 
   // Looks the user up and hands the decided URL to `send`, which is either a
   // plain redirect or the callback's cookie-setting redirect.
@@ -59,19 +60,16 @@ export class AuthController {
   ): Promise<void> => {
     const FRONT_URL = process.env.REACT_APP_FRONT_URL;
 
-    let dbUser: User | undefined;
+    let dbUser: User | null;
     try {
-      const [rows] = await this.db
-        .promise()
-        .query<RowDataPacket[]>('SELECT * FROM Users WHERE email = ?', [email]);
-      dbUser = rows[0] as User | undefined;
+      dbUser = await this.users.findByEmail(email);
     } catch (err) {
       console.error('Database error:', err);
       send(`${FRONT_URL}/?error=db_error`);
       return;
     }
 
-    send(`${FRONT_URL}${await postLoginPath(this.db, dbUser, email, name)}`);
+    send(`${FRONT_URL}${await postLoginPath(this.groups, dbUser, email, name)}`);
   };
 
   initiateKeycloakAuth = (req: AuthRequest, res: Response, next: NextFunction): void => {
@@ -151,12 +149,8 @@ export class AuthController {
           }
 
           const email = user.email;
-          const prof = user.keycloakProfile;
-          const parts = prof.name.split(' ');
-          const firstName = parts[0];
-          const lastName = parts[1];
-
-          void this.sendPostLoginRedirect(email, { firstName, lastName }, setCookieAndRedirect);
+          const name = nameFromProfile(user.keycloakProfile ?? {}, email);
+          void this.sendPostLoginRedirect(email, name, setCookieAndRedirect);
         });
       });
     },

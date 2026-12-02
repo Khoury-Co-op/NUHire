@@ -181,8 +181,8 @@ export class Student {
     await this.until(() => this.started, 'the class to start');
     await this.call(
       'GET',
-      '/groups/status/:classId/:groupId',
-      `/groups/status/${classId}/${group_id}`
+      '/groups/started/:classId/:groupId',
+      `/groups/started/${classId}/${group_id}`
     );
     const { seen } = await this.call(
       'GET',
