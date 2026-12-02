@@ -10,6 +10,7 @@ import Popup from '../components/popup';
 import { useProgressManager } from '../components/progress';
 import { useSocket } from '../components/socketContext';
 import { useAuth } from '../components/AuthContext';
+import { useCurrentPage } from '../../hooks/useCurrentPage';
 import { useJobDescription } from '../../hooks/useJobDescription';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
@@ -57,7 +58,7 @@ export default function ResReviewGroup() {
   const [selectedResumeNumber, setSelectedResumeNumber] = useState<number | ''>('');
   const socket = useSocket();
   const initialFetchDone = useRef(false);
-  const hasUpdatedPageRef = useRef(false);
+  useCurrentPage('resumepage2');
   const { user, loading: userloading } = useAuth();
 
   // Job description state
@@ -383,25 +384,6 @@ export default function ResReviewGroup() {
 
     socket.emit('studentOnline', { studentId: user.email });
     socket.emit('studentPageChanged', { studentId: user.email, currentPage: pathname });
-
-    // Only update the database once per page visit
-    if (!hasUpdatedPageRef.current) {
-      const updateCurrentPage = async () => {
-        try {
-          await fetch(`${API_BASE_URL}/users/update-currentpage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ page: 'resumepage2', user_email: user.email }),
-            credentials: 'include',
-          });
-          hasUpdatedPageRef.current = true; // Mark as updated
-        } catch (error) {
-          console.error('Error updating current page:', error);
-        }
-      };
-
-      updateCurrentPage();
-    }
   }, [socket, user?.email, pathname]);
 
   useShowInstructionsListener(setShowInstructions);
