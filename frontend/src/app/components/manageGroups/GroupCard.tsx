@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import type { AcceptedOffer, Group, PendingOffer, Student } from '../../../types';
-import CandidatePopup from '../candidatePopup';
+import type { AcceptedOffer, Group, PendingOffer, Student } from '@/types';
+import CandidatePopup from '@/app/components/candidatePopup';
 
 export interface ScrollState {
   canScrollDown: boolean;

@@ -1,9 +1,9 @@
 'use client';
-import Navbar from '../components/navbar';
-import NavbarAdmin from '../components/navbar-admin';
-import { useAuth } from '../components/AuthContext';
-import { PageLoader } from '../components/spinner';
-import { useLogout } from '../../hooks/useLogout';
+import Navbar from '@/app/components/navbar';
+import NavbarAdmin from '@/app/components/navbar-admin';
+import { useAuth } from '@/app/components/AuthContext';
+import { PageLoader } from '@/app/components/spinner';
+import { useLogout } from '@/hooks/useLogout';
 
 export default function UserProfile() {
   const { user: authUser, loading: userloading } = useAuth();

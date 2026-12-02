@@ -1,5 +1,5 @@
-import { STEP_LABEL, STEP_TO_ROUTE } from '../hooks/useProgress';
-import type { Step } from '../types';
+import { STEP_LABEL, STEP_TO_ROUTE } from '@/hooks/useProgress';
+import type { Step } from '@/types';
 
 // Where the dashboard's one button sends a student. Nothing opens until the
 // group has a job, and the employer panel is a stub, so a student past the
