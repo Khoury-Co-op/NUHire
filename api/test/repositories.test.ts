@@ -6,6 +6,7 @@ import { createGroupsRepository } from '../src/repository/groups.repository';
 import { createModeratorRepository } from '../src/repository/moderator.repository';
 import { createNotesRepository } from '../src/repository/notes.repository';
 import { createPdfTextRepository } from '../src/repository/pdfText.repository';
+import { RESUME_PACK } from '../src/config/resumePack';
 import { createScreeningRepository } from '../src/repository/screening.repository';
 import { createUsersRepository } from '../src/repository/users.repository';
 
@@ -237,6 +238,22 @@ describe('screening repository', () => {
     );
   });
 
+  it("fetches one result by the group's full key, or null if it was never queued", async () => {
+    const stored = {
+      ...KEY,
+      status: 'done',
+      score: 67,
+      matched_keywords: ['Python'],
+      missed_keywords: [],
+      ai_summary: '{}',
+      is_sample: true,
+    };
+    const { screening, findUnique } = withResults(1, [stored]);
+    expect(await screening.findOne(GROUP, TARGET)).toEqual({ ...stored, is_sample: 1 });
+    expect(findUnique).toHaveBeenCalledWith({ where: { class_group_id_job_id_resume_id: KEY } });
+    expect(await withResults(1, []).screening.findOne(GROUP, TARGET)).toBeNull();
+  });
+
   it('stores a finished screen on the queued row', async () => {
     const { screening, updateMany } = withResults();
     const outcome = {
@@ -290,6 +307,57 @@ describe('screening repository', () => {
       })
     ).toBe(false);
     expect(await screening.markFailed(RUN)).toBe(false);
+  });
+});
+
+describe('screening repository: whether a student has finished their own review', () => {
+  const GROUP = { groupId: 3, classId: 101 };
+  const STUDENT = { id: 9, email: 's@northeastern.edu' };
+
+  function withProgress(completion: unknown, progress: unknown) {
+    const completions = vi.fn(async () => completion);
+    const progresses = vi.fn(async () => progress);
+    const db = {
+      step_Completion: { findUnique: completions },
+      progress: { findUnique: progresses },
+    } as unknown as PrismaDb;
+    return { screening: createScreeningRepository(db), completions, progresses };
+  }
+
+  it('is true once the student completed the resume review barrier in this group', async () => {
+    const { screening, completions } = withProgress({ student_id: 9 }, null);
+    expect(await screening.finishedOwnReview(GROUP, STUDENT)).toBe(true);
+    expect(completions).toHaveBeenCalledWith({
+      where: {
+        student_id_class_group_id_step: { student_id: 9, class: 101, group_id: 3, step: 'res_1' },
+      },
+      select: { student_id: true },
+    });
+  });
+
+  it('is true when Progress in this class and group is past the review', async () => {
+    for (const step of ['res_2', 'interview', 'offer', 'employer']) {
+      const { screening } = withProgress(null, { crn: 101, group_id: 3, step });
+      expect(await screening.finishedOwnReview(GROUP, STUDENT)).toBe(true);
+    }
+  });
+
+  it('is false while the student is still on the review or before it', async () => {
+    for (const step of ['none', 'job_description', 'res_1', null]) {
+      const { screening } = withProgress(null, { crn: 101, group_id: 3, step });
+      expect(await screening.finishedOwnReview(GROUP, STUDENT)).toBe(false);
+    }
+    expect(await withProgress(null, null).screening.finishedOwnReview(GROUP, STUDENT)).toBe(false);
+  });
+
+  it('ignores Progress from another class or group', async () => {
+    for (const other of [
+      { crn: 202, group_id: 3 },
+      { crn: 101, group_id: 4 },
+    ]) {
+      const { screening } = withProgress(null, { ...other, step: 'offer' });
+      expect(await screening.finishedOwnReview(GROUP, STUDENT)).toBe(false);
+    }
   });
 });
 
@@ -352,6 +420,19 @@ describe('screening repository: the queue', () => {
       ],
       skipDuplicates: true,
     });
+  });
+
+  it('queues every sample pack resume as a sample', async () => {
+    const q = withQueue({
+      assignments: [{ group: 1, job_descriptions: { id: 7, keywords: ['Python'] } }],
+      resumes: RESUME_PACK.map((resume, i) => ({ id: 60 + i, file_path: resume.file_path })),
+    });
+    await q.screening.queueAssigned(101);
+    const [{ data }] = q.createMany.mock.calls[0] as unknown as [
+      { data: { is_sample: boolean }[] },
+    ];
+    expect(data).toHaveLength(RESUME_PACK.length);
+    expect(data.every((row) => row.is_sample)).toBe(true);
   });
 
   it('narrows to one posting, one resume or some groups', async () => {

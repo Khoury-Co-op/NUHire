@@ -93,6 +93,17 @@ start.** Those break in ways you won't see until a full class is on it.
 
 _Move entries here when they merge or get dropped._
 
+### Readable hover on the navbar's Notes and Instructions buttons
+
+- **Who:** Shlok Patel
+- **What:** Give the red Notes and Instructions buttons red text on their white hover background.
+- **Why it matters:** Both turn white on hover but keep their white text, so the label disappears. On a phone the hover sticks after a tap, so the Notes button stays blank while its panel is open.
+- **Files:** `frontend/src/app/components/note.tsx`, `frontend/src/app/components/navbar.tsx`
+- **Touches auth / sockets / schema / deploy?** No
+- **Size:** hours
+- **Status:** dropped 2026-12-01. #150 merged into #148's branch, then the notebook side panel (OAS-361) removed `note.tsx` and the navbar's Notes and Instructions buttons on `main`, so the fix had nothing left to apply to.
+- **Branch:** [#150](https://github.com/Oasis-NEU/NUHire/pull/150)
+
 ### Absent students no longer block their group
 
 - **Who:** Audrey
