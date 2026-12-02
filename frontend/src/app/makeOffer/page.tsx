@@ -9,6 +9,7 @@ import Popup from '../components/popup';
 import Instructions from '../components/instructions';
 import { useProgressManager } from '../components/progress';
 import { useAuth } from '../components/AuthContext';
+import { useCurrentPage } from '../../hooks/useCurrentPage';
 import { PageLoader } from '../components/spinner';
 import {
   CURVEBALL_COLUMN,
@@ -38,6 +39,7 @@ export default function MakeOffer() {
   useProgress();
   const socket = useSocket();
   const { user, loading } = useAuth();
+  useCurrentPage('makeofferpage');
   const { updateProgress } = useProgressManager();
   const [checkedState, setCheckedState] = useState<{ [key: number]: boolean }>({});
   const [voteCounts, setVoteCounts] = useState<{ [key: number]: RatingTotals }>({});
@@ -251,22 +253,6 @@ export default function MakeOffer() {
         studentId: user.email,
         currentPage: pathname,
       });
-
-      const updateCurrentPage = async () => {
-        try {
-          const response = await fetch(`${API_BASE_URL}/users/update-currentpage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ page: 'makeofferpage', user_email: user.email }),
-            credentials: 'include',
-          });
-          if (!response.ok) throw new Error(`Page update failed with ${response.status}`);
-        } catch (error) {
-          console.error('Error updating current page:', error);
-        }
-      };
-
-      updateCurrentPage();
     }
   }, [user, pathname]);
 

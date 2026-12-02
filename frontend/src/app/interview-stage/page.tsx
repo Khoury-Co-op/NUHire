@@ -1,6 +1,6 @@
 'use client';
 export const dynamic = 'force-dynamic';
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import Instructions from '../components/instructions';
 import { useProgress } from '../../hooks/useProgress';
 import Footer from '../components/footer';
@@ -9,6 +9,7 @@ import { useSocket } from '../components/socketContext';
 import RatingSlider from '../components/ratingSlider';
 import Popup from '../components/popup';
 import { useAuth } from '../components/AuthContext';
+import { useCurrentPage } from '../../hooks/useCurrentPage';
 import { useJobDescription } from '../../hooks/useJobDescription';
 import { useProgressManager } from '../components/progress';
 import { useInterviewProgress } from '../../hooks/useInterviewProgress';
@@ -105,7 +106,7 @@ export default function Interview() {
     'Discuss with your group and submit your ratings for each candidate.',
   ];
 
-  const hasUpdatedPageRef = useRef(false);
+  useCurrentPage('interviewpage');
 
   const [groupSubmissions, setGroupSubmissions] = useState(0);
   const [groupSize, setGroupSize] = useState(0);
@@ -316,26 +317,6 @@ export default function Interview() {
     };
 
     socket.on('moveGroup', handleMoveGroup);
-
-    // Only update the database once per page visit
-    if (!hasUpdatedPageRef.current) {
-      const updateCurrentPage = async () => {
-        try {
-          const response = await fetch(`${API_BASE_URL}/users/update-currentpage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ page: 'interviewpage', user_email: user.email }),
-            credentials: 'include',
-          });
-          if (!response.ok) throw new Error(`Page update failed with ${response.status}`);
-          hasUpdatedPageRef.current = true;
-        } catch (error) {
-          console.error('Error updating current page:', error);
-        }
-      };
-
-      updateCurrentPage();
-    }
 
     return () => {
       socket.off('moveGroup', handleMoveGroup);
