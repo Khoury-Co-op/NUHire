@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DbClient, PrismaDb } from '../src/config/database';
+import { DEFAULT_RESUME_PDFS } from '../src/config/database';
 import { Prisma } from '../src/generated/prisma/client';
 import { createFactsRepository } from '../src/repository/facts.repository';
 import { createGroupsRepository } from '../src/repository/groups.repository';
@@ -415,11 +416,25 @@ describe('screening repository: the queue', () => {
     expect(q.resumes).toHaveBeenCalledWith(expect.objectContaining({ where: { class_id: 101 } }));
     expect(q.createMany).toHaveBeenCalledWith({
       data: [
-        { class: 101, group_id: 1, job_id: 7, resume_id: 42, is_sample: true },
+        // A default resume is not sample data, and neither is an upload.
+        { class: 101, group_id: 1, job_id: 7, resume_id: 42, is_sample: false },
         { class: 101, group_id: 1, job_id: 7, resume_id: 43, is_sample: false },
       ],
       skipDuplicates: true,
     });
+  });
+
+  it('queues none of the ten default resumes as a sample', async () => {
+    const q = withQueue({
+      assignments: [{ group: 1, job_descriptions: { id: 7, keywords: ['Python'] } }],
+      resumes: DEFAULT_RESUME_PDFS.map((resume, i) => ({ id: 1 + i, file_path: resume.file_path })),
+    });
+    await q.screening.queueAssigned(101);
+    const [{ data }] = q.createMany.mock.calls[0] as unknown as [
+      { data: { is_sample: boolean }[] },
+    ];
+    expect(data).toHaveLength(DEFAULT_RESUME_PDFS.length);
+    expect(data.some((row) => row.is_sample)).toBe(false);
   });
 
   it('queues every sample pack resume as a sample', async () => {
