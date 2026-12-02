@@ -58,11 +58,15 @@ describe('requireResultsReleased', () => {
     expect(res.status).toHaveBeenCalledWith(409);
   });
 
-  it('answers 409 for a student with no class, without a lookup', async () => {
+  it('counts a student with no class as nothing released, without a lookup', async () => {
     const { findLatest, next, res } = await run(undefined, null);
     expect(findLatest).not.toHaveBeenCalled();
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith({
+      error: 'Results not released yet',
+      resultsReleased: false,
+    });
   });
 
   it('hides a database error behind a fixed message', async () => {
