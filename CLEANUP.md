@@ -518,7 +518,7 @@ next student opens it with the previous student's selections and offer state.
 
 ```
 frontend/src/app/makeOffer/page.tsx:183-192                 localStorage.getItem('makeOffer_existingOffer') ...
-frontend/src/app/components/useInterviewProgress.tsx:8-21   the per-user version
+frontend/src/hooks/useInterviewProgress.tsx:8-21   the per-user version
 frontend/src/lib/userStorage.ts                             the shared helpers, with the reason
 ```
 
@@ -651,10 +651,10 @@ grep -rnE "console\.[a-z]+\(\s*[\`'\"](❌|✅|🔄|🚀|🔥|⚠️|📊|🎉)"
 
 ### Done when
 
-- [ ] `grep -rn "console\.log" api/src frontend/src` returns only the example
+- [x] `grep -rn "console\.log" api/src frontend/src` returns only the example
       command in `server.ts:27` and the comment in `config/logger.ts`
-- [ ] The emoji grep returns 0
-- [ ] No message text changed beyond the prefix
+- [x] The emoji grep returns 0
+- [x] No message text changed beyond the prefix
 
 ---
 
@@ -808,8 +808,8 @@ done   # all 0
 
 ### Done when
 
-- [ ] Migration drops all five, guarded so a second run is a no-op
-- [ ] `Pandployer.sql` no longer defines them
+- [x] Migration drops all five, guarded so a second run is a no-op
+- [x] `Pandployer.sql` no longer defines them
 - [ ] Row counts from the live database are recorded in the PR
 
 ---
@@ -838,7 +838,7 @@ Page tracking and the job description fetch have their own entries (`CU-28`,
 
 ### For an agent
 
-- Extract **one** block into a hook in `frontend/src/app/components/`, used by
+- Extract **one** block into a hook in `frontend/src/hooks/`, used by
   every page that had a copy.
 - **Pure motion.** No behaviour change, no net line change beyond imports.
   Moving code and changing behaviour in one commit makes review impossible.
@@ -1152,8 +1152,8 @@ grep -rn "https://nuhire-api" frontend/src
 
 ### Done when
 
-- [ ] `grep -rn "process.env.NEXT_PUBLIC_API_BASE_URL" frontend/src` returns one line
-- [ ] Frontend typechecks, builds, and `npm test` passes
+- [x] `grep -rn "process.env.NEXT_PUBLIC_API_BASE_URL" frontend/src` returns one line
+- [x] Frontend typechecks, builds, and `npm test` passes
 
 ---
 
@@ -1328,7 +1328,6 @@ grep -rn "^// =" api/src | wc -l                                                
 
 Worst offenders: `advisor-dashboard/page.tsx:1-9` labels every import;
 `app.ts:69`, `:84`, `:93` (`// Now this.sessionStore exists!`);
-`group.controller.ts:729-757`, a 29-line header on `forceAdvance`;
 `res-review/page.tsx:558-576`.
 
 ### For an agent

@@ -1,9 +1,8 @@
 'use client';
 export const dynamic = 'force-dynamic';
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+import { API_BASE_URL } from '../../lib/api';
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
-import { useProgress } from '../components/useProgress';
-import Navbar from '../components/navbar';
+import { useProgress } from '../../hooks/useProgress';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
 import { Document, Page, pdfjs } from 'react-pdf';
@@ -17,7 +16,10 @@ import { useProgressManager } from '../components/progress';
 import { useSocket } from '../components/socketContext';
 import Facts from '../components/facts';
 import { useAuth } from '../components/AuthContext';
+import { useCurrentPage } from '../../hooks/useCurrentPage';
+import { useJobDescription } from '../../hooks/useJobDescription';
 import { PageLoader, Spinner } from '../components/spinner';
+import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -107,7 +109,7 @@ export default function ResumesPage() {
   const [restricted, setRestricted] = useState(false);
   const [showInstructions, setShowInstructions] = useState(true);
   const [showJobDescription, setShowJobDescription] = useState(false);
-  const [jobDescPath, setJobDescPath] = useState('');
+  const jobDescPath = useJobDescription(user).job?.filePath ?? '';
   const [jobDescNumPages, setJobDescNumPages] = useState<number | null>(null);
   const [jobDescPageNumber, setJobDescPageNumber] = useState(1);
   const [unsavedVotes, setUnsavedVotes] = useState<VoteRecord[]>([]);
@@ -128,7 +130,7 @@ export default function ResumesPage() {
   const totalDecisions = accepted + rejected + noResponse;
   const maxDecisions = totalDecisions >= 10;
   const resumeRef = useRef<HTMLDivElement | null>(null);
-  const hasUpdatedPageRef = useRef(false);
+  useCurrentPage('resumepage');
   const hadSavedProgressRef = useRef(false);
   const serverRestoreDoneRef = useRef(false);
   const announcedFinishRef = useRef(false);
@@ -151,12 +153,12 @@ export default function ResumesPage() {
 
       const missingPaths = data.filter((r: any) => !r.file_path);
       if (missingPaths.length > 0) {
-        console.warn(`⚠️ [FETCH] ${missingPaths.length} resumes are missing file_path!`);
+        console.warn(`${missingPaths.length} resumes are missing file_path!`);
       }
 
       setResumesList(data);
     } catch (error) {
-      console.error('❌ [FETCH] Error fetching resumes:', error);
+      console.error('Error fetching resumes:', error);
     }
   }, []);
 
@@ -171,7 +173,7 @@ export default function ResumesPage() {
         setGroupSize(data.count);
       }
     } catch (err) {
-      console.error('❌ [FETCH-GROUP-SIZE] Failed to fetch group size:', err);
+      console.error('Failed to fetch group size:', err);
     }
   };
 
@@ -189,38 +191,9 @@ export default function ResumesPage() {
         setGroupSubmissions(data.finishedCount);
       }
     } catch (err) {
-      console.error('❌ [FETCH-FINISHED] Failed to fetch finished count:', err);
+      console.error('Failed to fetch finished count:', err);
     }
   };
-
-  useEffect(() => {
-    const fetchJobDescription = async () => {
-      if (!user?.group_id || !user?.class) return;
-
-      try {
-        const assignmentResponse = await fetch(
-          `${API_BASE_URL}/jobs/assignment/${user.group_id}/${user.class}`,
-          { credentials: 'include' }
-        );
-        const assignmentData = await assignmentResponse.json();
-
-        if (assignmentData.job) {
-          const jobResponse = await fetch(
-            `${API_BASE_URL}/jobs/title?title=${encodeURIComponent(assignmentData.job)}&class_id=${user.class}`,
-            { credentials: 'include' }
-          );
-          const jobData = await jobResponse.json();
-          if (jobData.file_path) {
-            setJobDescPath(jobData.file_path);
-          }
-        }
-      } catch (error) {
-        console.error('Error fetching job description:', error);
-      }
-    };
-
-    fetchJobDescription();
-  }, [user?.group_id, user?.class]);
 
   // The saved counters used to be wiped the moment the tenth decision landed,
   // while the student was still sitting on this page waiting for teammates. A
@@ -267,7 +240,7 @@ export default function ResumesPage() {
             record.class === user.class
         );
       } catch (error) {
-        console.error('❌ [RESTORE] Unreadable unsaved votes, discarding:', error);
+        console.error('Unreadable unsaved votes, discarding:', error);
         localStorage.removeItem(keys.unsaved);
       }
     }
@@ -314,17 +287,7 @@ export default function ResumesPage() {
     localStorage.setItem(storageKeys(storageUserId).noResponse, String(noResponse));
   }, [storageUserId, noResponse]);
 
-  useEffect(() => {
-    const handleShowInstructions = () => {
-      setShowInstructions(true);
-    };
-
-    window.addEventListener('showInstructions', handleShowInstructions);
-
-    return () => {
-      window.removeEventListener('showInstructions', handleShowInstructions);
-    };
-  }, []);
+  useShowInstructionsListener(setShowInstructions);
 
   useEffect(() => {
     if (!socket || !user || !user.email) return;
@@ -347,27 +310,6 @@ export default function ResumesPage() {
 
     if (socket.connected) announce();
     socket.on('connect', announce);
-
-    if (!hasUpdatedPageRef.current) {
-      const updateCurrentPage = async () => {
-        try {
-          await fetch(`${API_BASE_URL}/users/update-currentpage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              page: 'resumepage',
-              user_email: user.email,
-            }),
-            credentials: 'include',
-          });
-          hasUpdatedPageRef.current = true;
-        } catch (error) {
-          console.error('Error updating current page:', error);
-        }
-      };
-
-      updateCurrentPage();
-    }
 
     return () => {
       socket.off('connect', announce);
@@ -405,7 +347,7 @@ export default function ResumesPage() {
         try {
           await updateProgress(user, 'res_2');
         } catch (err) {
-          console.error('[handleMoveGroup] Error updating progress:', err);
+          console.error('Error updating progress while moving group:', err);
         }
         localStorage.setItem('progress', 'res_2');
         // The saved counters used to be dropped when the tenth decision landed.
@@ -507,7 +449,7 @@ export default function ResumesPage() {
           row.group_id === userGroupId && row.class === userClass && shown.has(row.resume_number)
       );
     } catch (error) {
-      console.error('❌ [RESTORE] Failed to read saved decisions:', error);
+      console.error('Failed to read saved decisions:', error);
       return null;
     }
   }, [userId, userGroupId, userClass, resumesList]);
@@ -685,12 +627,12 @@ export default function ResumesPage() {
       });
 
       if (!response.ok) {
-        console.error('❌ [VOTE] Backend rejected vote:', response.status, response.statusText);
+        console.error('Backend rejected vote:', response.status, response.statusText);
         return false;
       }
       return true;
     } catch (error) {
-      console.error('❌ [VOTE] Network error saving vote:', error);
+      console.error('Network error saving vote:', error);
       return false;
     }
   }, []);
@@ -738,17 +680,17 @@ export default function ResumesPage() {
   // barrier stayed shut. Each decision is written as it is cast instead.
   const sendVoteToBackend = async (vote: 'yes' | 'no' | 'unanswered') => {
     if (!user || !user.id || !user.group_id || !user.class) {
-      console.error('❌ [VOTE] Missing user data');
+      console.error('Missing user data, vote not saved');
       return;
     }
 
     if (timeSpent < 0) {
-      console.error('❌ [VOTE] Invalid time spent:', timeSpent);
+      console.error('Invalid time spent, vote not saved:', timeSpent);
       return;
     }
 
     if (currentResumeIndex < 0) {
-      console.error('❌ [VOTE] Invalid resume index:', currentResumeIndex);
+      console.error('Invalid resume index, vote not saved:', currentResumeIndex);
       return;
     }
 
@@ -835,7 +777,7 @@ export default function ResumesPage() {
   const handleAccept = () => {
     if (maxDecisions) return;
     if (!user || userloading || resumeLoading) {
-      console.warn('⚠️ [ACTION] User data not ready or resume still loading, skipping vote');
+      console.warn('User data not ready or resume still loading, skipping vote');
       return;
     }
 
@@ -848,7 +790,7 @@ export default function ResumesPage() {
   const handleReject = () => {
     if (maxDecisions) return;
     if (!user || userloading || resumeLoading) {
-      console.warn('⚠️ [ACTION] User data not ready or resume still loading, skipping vote');
+      console.warn('User data not ready or resume still loading, skipping vote');
       return;
     }
     sendVoteToBackend('no');
@@ -860,7 +802,7 @@ export default function ResumesPage() {
   const handleNoResponse = () => {
     if (maxDecisions) return;
     if (!user || userloading || resumeLoading) {
-      console.warn('⚠️ [ACTION] User data not ready or resume still loading, skipping vote');
+      console.warn('User data not ready or resume still loading, skipping vote');
       return;
     }
     sendVoteToBackend('unanswered');
@@ -887,10 +829,9 @@ export default function ResumesPage() {
   }
 
   return (
-    <div className="h-screen flex flex-col">
-      <Navbar />
+    <div className="h-full flex flex-col">
       <div className="flex-1 flex flex-col overflow-hidden">
-        <div className="flex justify-center items-center font-rubik text-redHeader text-2xl font-bold py-2">
+        <div className="flex justify-center items-center text-neu-red text-2xl font-bold py-2">
           <h1>Resume Review Part 1</h1>
         </div>
 
@@ -905,12 +846,12 @@ export default function ResumesPage() {
 
         <div className="flex-1 flex gap-3 px-4 pb-2 overflow-hidden">
           <div className="flex flex-col gap-2 w-[280px] min-w-[280px]">
-            <div className="bg-navy shadow-lg rounded-lg p-3 text-sand text-center">
+            <div className="bg-black shadow-lg rounded-lg p-3 text-white text-center">
               <h2 className="text-sm font-semibold">Time Remaining:</h2>
               <h2 className="text-2xl font-bold">{timeRemaining} sec</h2>
             </div>
 
-            <div className="bg-navy shadow-lg rounded-lg p-3 text-sand text-sm">
+            <div className="bg-black shadow-lg rounded-lg p-3 text-white text-sm">
               <div className="grid grid-cols-2 gap-1">
                 <span className="text-left">Resume</span>
                 <span className="text-right">{Math.min(currentResumeIndex + 1, 10)} / 10</span>
@@ -930,7 +871,7 @@ export default function ResumesPage() {
                 </h2>
                 <p className="text-xs mb-2">Your group cannot move on until these are saved.</p>
                 <button
-                  className={`w-full bg-red-700 text-white font-rubik px-3 py-1.5 rounded-lg shadow-md text-sm transition duration-300 ${
+                  className={`w-full bg-red-700 text-white px-3 py-1.5 rounded-lg shadow-md text-sm transition duration-300 ${
                     retrying ? 'opacity-50 cursor-not-allowed' : 'hover:bg-red-800'
                   }`}
                   onClick={retryUnsavedVotes}
@@ -942,7 +883,7 @@ export default function ResumesPage() {
             )}
 
             <button
-              className="bg-blue-600 text-white font-rubik px-4 py-2 rounded-lg shadow-md transition duration-300 hover:bg-blue-700"
+              className="bg-blue-600 text-white px-4 py-2 rounded-lg shadow-md transition duration-300 hover:bg-blue-700"
               onClick={() => {
                 setShowJobDescription(!showJobDescription);
                 setJobDescPageNumber(1);
@@ -952,19 +893,19 @@ export default function ResumesPage() {
             </button>
 
             {showJobDescription && jobDescNumPages && jobDescNumPages > 1 && (
-              <div className="flex items-center justify-between bg-navy p-2 rounded-lg">
+              <div className="flex items-center justify-between bg-black p-2 rounded-lg">
                 <button
-                  className="px-3 py-1 bg-sand text-navy rounded disabled:opacity-50"
+                  className="px-3 py-1 bg-white text-black rounded disabled:opacity-50"
                   onClick={() => setJobDescPageNumber((prev) => Math.max(1, prev - 1))}
                   disabled={jobDescPageNumber <= 1}
                 >
                   ←
                 </button>
-                <span className="text-sand text-sm">
+                <span className="text-white text-sm">
                   Page {jobDescPageNumber} / {jobDescNumPages}
                 </span>
                 <button
-                  className="px-3 py-1 bg-sand text-navy rounded disabled:opacity-50"
+                  className="px-3 py-1 bg-white text-black rounded disabled:opacity-50"
                   onClick={() =>
                     setJobDescPageNumber((prev) => Math.min(jobDescNumPages, prev + 1))
                   }
@@ -979,7 +920,7 @@ export default function ResumesPage() {
               {!restricted && (
                 <>
                   <button
-                    className={`bg-[#a2384f] text-white font-rubik px-4 py-2 rounded-lg shadow-md transition duration-300 ${
+                    className={`bg-red-700 text-white px-4 py-2 rounded-lg shadow-md transition duration-300 ${
                       resumes > 10 || resumeLoading
                         ? 'opacity-50 cursor-not-allowed'
                         : 'hover:bg-red-600'
@@ -991,7 +932,7 @@ export default function ResumesPage() {
                   </button>
 
                   <button
-                    className={`bg-gray-500 text-white font-rubik px-4 py-2 rounded-lg shadow-md transition duration-300 ${
+                    className={`bg-gray-500 text-white px-4 py-2 rounded-lg shadow-md transition duration-300 ${
                       resumes > 10 || resumeLoading
                         ? 'opacity-50 cursor-not-allowed'
                         : 'hover:bg-gray-600'
@@ -1005,7 +946,7 @@ export default function ResumesPage() {
               )}
 
               <button
-                className={`bg-[#367b62] text-white font-rubik px-4 py-2 rounded-lg shadow-md transition duration-300 ${
+                className={`bg-[#367b62] text-white px-4 py-2 rounded-lg shadow-md transition duration-300 ${
                   resumes > 10 || resumeLoading
                     ? 'opacity-50 cursor-not-allowed'
                     : 'hover:bg-green-600'
@@ -1020,7 +961,7 @@ export default function ResumesPage() {
 
           <div className="flex-1 flex justify-center items-start overflow-hidden bg-gray-100">
             <div
-              className={`${fadingEffect ? 'fade-out' : 'fade-in'} h-full w-full overflow-auto flex justify-center`}
+              className={`${fadingEffect ? 'fade-out' : 'fade-in'} h-full w-full overflow-auto flex [justify-content:safe_center]`}
               ref={resumeRef}
             >
               {showJobDescription && currentJobDescFile ? (
@@ -1076,13 +1017,13 @@ export default function ResumesPage() {
         <div className="flex justify-between px-4 pb-2 gap-2">
           <button
             onClick={() => (window.location.href = '/jobdes')}
-            className="px-4 py-2 bg-redHeader text-white rounded-lg shadow-md hover:bg-blue-400 transition duration-300 font-rubik text-sm"
+            className="px-4 py-2 bg-neu-red text-white rounded-lg shadow-md hover:bg-blue-400 transition duration-300 text-sm"
           >
             ← Back: Job Description
           </button>
           <button
             onClick={completeResumes}
-            className={`px-4 py-2 bg-redHeader text-white rounded-lg shadow-md hover:bg-blue-400 transition duration-300 font-rubik text-sm
+            className={`px-4 py-2 bg-neu-red text-white rounded-lg shadow-md hover:bg-blue-400 transition duration-300 text-sm
               ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-blue-400'}`}
             disabled={disabled}
           >
@@ -1126,7 +1067,7 @@ export default function ResumesPage() {
                   Your group cannot move on until they are.
                 </p>
                 <button
-                  className={`bg-red-700 text-white font-rubik px-4 py-2 rounded-lg shadow-md transition duration-300 ${
+                  className={`bg-red-700 text-white px-4 py-2 rounded-lg shadow-md transition duration-300 ${
                     retrying ? 'opacity-50 cursor-not-allowed' : 'hover:bg-red-800'
                   }`}
                   onClick={retryUnsavedVotes}
@@ -1136,8 +1077,8 @@ export default function ResumesPage() {
                 </button>
               </div>
             ) : (
-              <div className="bg-white border-4 border-navy rounded-lg shadow-lg p-8 text-center max-w-md mx-auto">
-                <h2 className="text-2xl font-bold text-navy mb-4">Waiting for Teammates</h2>
+              <div className="bg-white border-4 border-black rounded-lg shadow-lg p-8 text-center max-w-md mx-auto">
+                <h2 className="text-2xl font-bold text-black mb-4">Waiting for Teammates</h2>
                 <p className="text-lg text-gray-700 mb-4">
                   You have completed your resume decisions.
                   <br />

@@ -1,31 +1,13 @@
 'use client';
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 import Navbar from '../components/navbar';
 import NavbarAdmin from '../components/navbar-admin';
-import { useRouter } from 'next/navigation';
 import { useAuth } from '../components/AuthContext';
 import { PageLoader } from '../components/spinner';
+import { useLogout } from '../../hooks/useLogout';
 
 export default function UserProfile() {
-  const router = useRouter();
   const { user: authUser, loading: userloading } = useAuth();
-
-  const handleLogout = async () => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/auth/logout`, {
-        method: 'POST',
-        credentials: 'include', // Ensures cookies clear if using sessions
-      });
-
-      if (response.ok) {
-        router.push('/'); // Redirect to home page
-      } else {
-        console.error('Failed to logout:', response.statusText);
-      }
-    } catch (error) {
-      console.error('Error logging out:', error);
-    }
-  };
+  const { logout, loggingOut, failed: logoutFailed } = useLogout();
 
   if (userloading) {
     return <PageLoader />;
@@ -34,16 +16,14 @@ export default function UserProfile() {
   return (
     <div>
       {authUser?.affiliation !== 'admin' ? <Navbar /> : <NavbarAdmin />}
-      <div className="bg-sand flex flex-col items-center justify-center p-6 min-h-screen">
-        <div className="bg-northeasternWhite p-8 rounded-2xl shadow-lg w-full max-w-lg border-2 border-black">
-          <h1 className="text-4xl font-bold mb-4 text-northeasternRed text-center">User Profile</h1>
+      <div className="bg-white flex flex-col items-center justify-center p-6 min-h-screen">
+        <div className="bg-white p-8 rounded-2xl shadow-lg w-full max-w-lg border-2 border-black">
+          <h1 className="text-4xl font-bold mb-4 text-neu-red text-center">User Profile</h1>
 
           {authUser && (
             <div className="space-y-6">
-              <div className="bg-northeasternWHite p-4 rounded-lg border border-black">
-                <h2 className="text-xl font-semibold text-northeasternRed mb-2">
-                  Personal Information
-                </h2>
+              <div className="p-4 rounded-lg border border-black">
+                <h2 className="text-xl font-semibold text-neu-red mb-2">Personal Information</h2>
                 <p className="text-black">
                   <span className="font-semibold">Name:</span> {authUser.f_name} {authUser.l_name}
                 </p>
@@ -68,11 +48,17 @@ export default function UserProfile() {
           )}
 
           <button
-            onClick={handleLogout}
-            className="mt-6 px-6 py-3 bg-red-600 hover:bg-red-700 transition-all duration-300 rounded-lg shadow-md text-white font-semibold text-lg w-full border border-black"
+            onClick={logout}
+            disabled={loggingOut}
+            className="mt-6 px-6 py-3 bg-red-600 hover:bg-red-700 disabled:bg-gray-400 transition-all duration-300 rounded-lg shadow-md text-white font-semibold text-lg w-full border border-black"
           >
-            Logout
+            {loggingOut ? 'Logging out…' : 'Logout'}
           </button>
+          {logoutFailed && (
+            <p role="alert" className="mt-2 text-center text-sm text-neu-red">
+              Could not log out. Try again.
+            </p>
+          )}
         </div>
       </div>
     </div>

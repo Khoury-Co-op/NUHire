@@ -14,8 +14,6 @@ export default (db: Pool): Router => {
     candidateController.getCandidatesByGroups
   );
   router.get('/by-class/:classId', requireAuth, candidateController.getCandidatesByClass);
-  router.get('/', requireAuth, candidateController.getAllCandidates);
-  router.get('/:id', requireAuth, candidateController.getCandidateById);
   router.get('/resume/:resume_number', requireAuth, candidateController.getCandidateByResumeNumber);
   router.get(
     '/resume-with-file/:resume_number',
