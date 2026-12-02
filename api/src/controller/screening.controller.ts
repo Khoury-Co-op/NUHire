@@ -10,8 +10,8 @@ import { isAdmin } from '../models/User';
 
 // Long enough for any real skill or tool, short enough that a pasted
 // paragraph is rejected rather than stored as one keyword.
-const MAX_KEYWORDS = 50;
-const MAX_KEYWORD_LENGTH = 100;
+export const MAX_KEYWORDS = 50;
+export const MAX_KEYWORD_LENGTH = 100;
 
 const positiveInt = (value: unknown): number | null => {
   const n = Number(value);

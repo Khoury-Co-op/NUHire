@@ -1,5 +1,6 @@
 import path from 'path';
 import { PrismaDb } from '../config/database';
+import { DefaultJob } from '../config/defaultJobs';
 import { RESUME_PACK } from '../config/resumePack';
 import { RES_REVIEW_BARRIER_STEP } from '../config/socket';
 import { STEP_ORDER } from '../config/steps';
@@ -43,6 +44,13 @@ export interface ScreeningRepository {
     jobId: number,
     keywords: string[]
   ): Promise<KeywordChange | null>;
+  /**
+   * Gives each default posting its keyword list in every class where the
+   * posting's keywords were never set. One a professor cleared, an empty list,
+   * is left alone. Returns the classes that changed, so their screens can be
+   * queued.
+   */
+  fillDefaultKeywords(defaults: readonly DefaultJob[]): Promise<number[]>;
   /** The pending screen to run next, in key order, or null when none is. */
   nextPending(): Promise<ScreeningRun | null>;
   /** The posting and resume a screen needs; null if either is gone. */
@@ -194,6 +202,26 @@ export function createScreeningRepository(db: PrismaDb): ScreeningRepository {
           return { changed: true, requeued: count, cleared: 0 };
         })
       ),
+
+    fillDefaultKeywords: async (defaults) => {
+      const changed = new Set<number>();
+      for (const job of defaults) {
+        // AnyNull: a SQL NULL, or a JSON null written by hand. Both mean never set.
+        const unset = { file_path: job.file_path, keywords: { equals: Prisma.AnyNull } };
+        const rows = await db.job_descriptions.findMany({
+          where: unset,
+          select: { class_id: true },
+        });
+        if (rows.length === 0) continue;
+        // The same filter again, so a list a professor saved in between is kept.
+        await db.job_descriptions.updateMany({
+          where: unset,
+          data: { keywords: [...job.keywords] },
+        });
+        for (const row of rows) changed.add(row.class_id);
+      }
+      return [...changed];
+    },
 
     nextPending: async () => {
       const row = await db.screening_Results.findFirst({

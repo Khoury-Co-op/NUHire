@@ -48,6 +48,7 @@ function database(resumeIds: number[], { keywords = ['Python', 'SQL'], isSample 
     queueAssigned: vi.fn(),
     listForGroup: vi.fn(),
     findOne: vi.fn(),
+    fillDefaultKeywords: vi.fn(),
     // What the keyword endpoint commits: new keywords, and every row queued again.
     replaceJobKeywords: vi.fn(async (_classId: number, _jobId: number, keywords: string[]) => {
       job.keywords = keywords;

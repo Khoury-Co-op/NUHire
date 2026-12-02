@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import NavbarAdmin from '@/app/components/navbar-admin';
 import Popup from '@/app/components/popup';
 import SamplePackButton from '@/app/components/samplePackButton';
+import JobKeywords from '@/app/components/jobKeywords';
 import { useAuth } from '@/app/components/AuthContext';
 import type { ClassModerator, ResumePdfWithCandidate } from '@/types';
 
@@ -13,6 +14,8 @@ interface Job {
   title: string;
   file_path: string;
   class_id: number;
+  /** The screener's keywords; null or empty when the job is not screened. */
+  keywords: string[] | null;
 }
 
 const Upload = () => {
@@ -463,27 +466,39 @@ const Upload = () => {
                   ) : (
                     <ul className="space-y-3">
                       {jobs.map((job) => (
-                        <li
-                          key={job.id}
-                          className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
-                        >
-                          <span className="font-medium text-gray-700">{job.title}</span>
-                          <div className="flex gap-2">
-                            <a
-                              href={`${API_BASE_URL}/${job.file_path.replace(/^\//, '')}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="px-3 py-1 bg-black text-white rounded hover:bg-opacity-90 transition duration-200"
-                            >
-                              View PDF
-                            </a>
-                            <button
-                              onClick={() => deleteJob(job.file_path, job.class_id)}
-                              className="px-3 py-1 bg-red-500 text-white rounded hover:bg-red-700 transition duration-200"
-                            >
-                              Delete
-                            </button>
+                        <li key={job.id} className="p-3 bg-gray-50 rounded-lg">
+                          <div className="flex items-center justify-between">
+                            <span className="font-medium text-gray-700">{job.title}</span>
+                            <div className="flex gap-2">
+                              <a
+                                href={`${API_BASE_URL}/${job.file_path.replace(/^\//, '')}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="px-3 py-1 bg-black text-white rounded hover:bg-opacity-90 transition duration-200"
+                              >
+                                View PDF
+                              </a>
+                              <button
+                                onClick={() => deleteJob(job.file_path, job.class_id)}
+                                className="px-3 py-1 bg-red-500 text-white rounded hover:bg-red-700 transition duration-200"
+                              >
+                                Delete
+                              </button>
+                            </div>
                           </div>
+                          <JobKeywords
+                            jobId={job.id}
+                            classId={job.class_id}
+                            title={job.title}
+                            keywords={job.keywords}
+                            onSaved={(keywords) =>
+                              setJobs((current) =>
+                                current.map((each) =>
+                                  each.id === job.id ? { ...each, keywords } : each
+                                )
+                              )
+                            }
+                          />
                         </li>
                       ))}
                     </ul>

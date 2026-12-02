@@ -55,6 +55,7 @@ function setup(isSample: DbBool | null, ...replies: (string | Error)[]) {
     queue: vi.fn(),
     queueAssigned: vi.fn(),
     replaceJobKeywords: vi.fn(),
+    fillDefaultKeywords: vi.fn(),
     nextPending: vi.fn(),
     inputsFor: vi.fn(),
     listForGroup: vi.fn(),

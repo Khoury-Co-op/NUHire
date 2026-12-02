@@ -34,8 +34,8 @@ export class ModeratorController {
 
       for (const job of DEFAULT_JOB_DESCRIPTIONS) {
         await conn.query(
-          'INSERT IGNORE INTO job_descriptions (title, file_path, class_id) VALUES (?, ?, ?)',
-          [job.title, job.file_path, crn]
+          'INSERT IGNORE INTO job_descriptions (title, file_path, class_id, keywords) VALUES (?, ?, ?, ?)',
+          [job.title, job.file_path, crn, JSON.stringify(job.keywords)]
         );
       }
 
