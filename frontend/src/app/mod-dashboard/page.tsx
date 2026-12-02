@@ -2,7 +2,7 @@
 import { API_BASE_URL } from '../../lib/api';
 
 import React, { useState, useEffect } from 'react';
-import NavbarBrand from '../components/navbar-brand';
+import ModNavbarBrand from '../components/mod-navbar-brand';
 import Footer from '../components/footer';
 import Slideshow from '../components/slideshow';
 import Popup from '../components/popup';
@@ -192,7 +192,7 @@ const ModDashboard = () => {
         <Slideshow />
       </div>
       <div className="fixed inset-0 bg-white/80 z-[5]" />
-      <NavbarBrand />
+      <ModNavbarBrand />
       <div className="flex-1 flex flex-col px-4 py-8 z-10">
         <h1 className="text-3xl font-extrabold text-neu-red text-center mb-8">
           Admin Class Management

@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Slideshow from '../components/slideshow';
-import NavbarBrand from '../components/navbar-brand';
+import ModNavbarBrand from '../components/mod-navbar-brand';
 import Popup from '../components/popup';
 import { API_BASE_URL } from '../../lib/api';
 
@@ -33,7 +33,7 @@ export default function ModeratorSignIn() {
         <Slideshow />
       </div>
       <div className="fixed inset-0 bg-white/80 z-[5]" />
-      <NavbarBrand />
+      <ModNavbarBrand />
 
       <div className="flex-1 flex flex-col justify-center items-center z-10 relative">
         <form
