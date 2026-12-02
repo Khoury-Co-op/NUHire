@@ -10,6 +10,7 @@ import { GroupKey } from '../models/GroupKey';
 import { User } from '../models/User';
 import { withUniqueRetry } from './writes';
 import {
+  ClassScreening,
   KeywordChange,
   QueueScope,
   ScreeningInputs,
@@ -98,6 +99,17 @@ export interface ScreeningRepository {
    * resumes allowed, when the refusals no longer hold. Returns how many.
    */
   requeueRefused(): Promise<number>;
+  /**
+   * The class's postings that have keywords or a group, with their groups;
+   * its resumes, with their candidates' names; and every result in the class.
+   */
+  classScreening(classId: number): Promise<ClassScreening>;
+  /**
+   * Queues a posting's failed screens again, one run higher. Refused ones are
+   * left alone: retrying cannot change them while real resumes are off. Null
+   * if the posting is not in this class; otherwise how many were queued.
+   */
+  retryFailed(classId: number, jobId: number): Promise<number | null>;
 }
 
 const rowKey = (classId: number, { jobId, resumeId }: ScreeningTarget) => ({
@@ -364,6 +376,63 @@ export function createScreeningRepository(db: PrismaDb): ScreeningRepository {
         data: { status: 'refused', ...CLEARED },
       });
       return count > 0;
+    },
+
+    classScreening: async (classId) => {
+      const [jobs, resumes, results] = await Promise.all([
+        db.job_descriptions.findMany({
+          where: { class_id: classId },
+          select: {
+            id: true,
+            title: true,
+            keywords: true,
+            Job_Assignment: { select: { group: true } },
+          },
+          orderBy: { title: 'asc' },
+        }),
+        db.resume_pdfs.findMany({
+          where: { class_id: classId },
+          select: {
+            id: true,
+            file_path: true,
+            Candidates: { select: { f_name: true, l_name: true } },
+          },
+          orderBy: { id: 'asc' },
+        }),
+        db.screening_Results.findMany({ where: { class: classId }, orderBy: { resume_id: 'asc' } }),
+      ]);
+      return {
+        // A posting with neither keywords nor a group is not being screened.
+        jobs: jobs
+          .map((job) => ({
+            id: job.id,
+            title: job.title,
+            keywords: keywords(job.keywords),
+            groups: job.Job_Assignment.map((assignment) => assignment.group).sort((a, b) => a - b),
+          }))
+          .filter((job) => job.keywords.length > 0 || job.groups.length > 0),
+        resumes: resumes.map((resume) => ({
+          id: resume.id,
+          name: resume.Candidates
+            ? `${resume.Candidates.f_name} ${resume.Candidates.l_name}`.trim()
+            : null,
+          file_path: resume.file_path,
+        })),
+        results: results.map(toResult),
+      };
+    },
+
+    retryFailed: async (classId, jobId) => {
+      const job = await db.job_descriptions.findFirst({
+        where: { id: jobId, class_id: classId },
+        select: { id: true },
+      });
+      if (!job) return null;
+      const { count } = await db.screening_Results.updateMany({
+        where: { class: classId, job_id: jobId, status: 'failed' },
+        data: { status: 'pending', ...CLEARED, run: { increment: 1 } },
+      });
+      return count;
     },
 
     requeueRefused: async () => {

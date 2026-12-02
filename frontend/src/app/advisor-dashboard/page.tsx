@@ -71,6 +71,15 @@ const Dashboard = () => {
             <span>Upload Job and Resumes</span>
           </Link>
           <Link
+            href="/screener-results"
+            className="px-8 py-8 bg-white text-neu-red border-4 border-neu-red font-semibold rounded-2xl shadow-xl hover:bg-neu-red hover:text-white transition flex flex-col items-center justify-center text-center text-lg w-72 h-72"
+          >
+            <span className="text-4xl mb-2" aria-hidden="true">
+              📊
+            </span>
+            <span>Screener Results</span>
+          </Link>
+          <Link
             href="/adminFacts"
             className="px-8 py-8 bg-white text-neu-red border-4 border-neu-red font-semibold rounded-2xl shadow-xl hover:bg-neu-red hover:text-white transition flex flex-col items-center justify-center text-center text-lg w-72 h-72"
           >
