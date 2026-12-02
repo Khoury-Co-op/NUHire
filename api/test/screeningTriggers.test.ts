@@ -45,7 +45,7 @@ describe('assigning a job queues its screens', () => {
   it('for the one group, after the assignment commits', async () => {
     const fake = fakeScreens();
     const { res, out } = fakeRes();
-    await new JobController(assignmentDb(), io, {}, fake.screens).updateJob(
+    await new JobController(assignmentDb(), io, fake.screens).updateJob(
       { body: { job_group_id: '3', class_id: '42', job: 'Carbonite' } } as AuthRequest,
       res
     );
@@ -57,7 +57,7 @@ describe('assigning a job queues its screens', () => {
   it('for every group in the class', async () => {
     const fake = fakeScreens();
     const { res, out } = fakeRes();
-    await new JobController(assignmentDb(), io, {}, fake.screens).assignJobToAllGroups(
+    await new JobController(assignmentDb(), io, fake.screens).assignJobToAllGroups(
       { body: { class_id: '42', job_title: 'Carbonite' } } as AuthRequest,
       res
     );
@@ -70,7 +70,7 @@ describe('assigning a job queues its screens', () => {
     const failing = fakeScreens();
     failing.queueAssigned.mockRejectedValueOnce(new Error('pool busy'));
     const { res, out } = fakeRes();
-    await new JobController(assignmentDb(), io, {}, failing.screens).updateJob(
+    await new JobController(assignmentDb(), io, failing.screens).updateJob(
       { body: { job_group_id: '3', class_id: '42', job: 'Carbonite' } } as AuthRequest,
       res
     );
@@ -78,7 +78,7 @@ describe('assigning a job queues its screens', () => {
     expect(failing.wake).not.toHaveBeenCalled();
 
     const nothing = fakeScreens(0);
-    await new JobController(assignmentDb(), io, {}, nothing.screens).updateJob(
+    await new JobController(assignmentDb(), io, nothing.screens).updateJob(
       { body: { job_group_id: '3', class_id: '42', job: 'Carbonite' } } as AuthRequest,
       fakeRes().res
     );
