@@ -129,6 +129,7 @@ const isSampleFile = (filePath: string): boolean => SAMPLE_FILES.has(path.basena
 const CLEARED = {
   score: null,
   matched_keywords: Prisma.DbNull,
+  listed_keywords: Prisma.DbNull,
   missed_keywords: Prisma.DbNull,
   ai_summary: null,
 };
@@ -140,6 +141,7 @@ const toResult = (row: Screening_Results): ScreeningResult => ({
   status: row.status,
   score: row.score,
   matched_keywords: keywords(row.matched_keywords),
+  listed_keywords: keywords(row.listed_keywords),
   missed_keywords: keywords(row.missed_keywords),
   ai_summary: row.ai_summary,
   // Prisma reads tinyint(1) as a boolean; the rest of the API uses 0 or 1.
@@ -340,6 +342,7 @@ export function createScreeningRepository(db: PrismaDb): ScreeningRepository {
           status: 'done',
           score: outcome.score,
           matched_keywords: outcome.matched_keywords,
+          listed_keywords: outcome.listed_keywords,
           missed_keywords: outcome.missed_keywords,
           ai_summary: outcome.ai_summary,
         },

@@ -19,8 +19,13 @@ export interface ScreeningResult {
   status: ScreeningStatus;
   /** 0 to 100; null until the screen is done. */
   score: number | null;
-  /** Empty until the screen is done. */
+  /**
+   * Empty until the screen is done. `matched` are the keywords the resume
+   * shows in its experience, projects or education; `listed` the ones it only
+   * names in a skills list or summary, which count half.
+   */
   matched_keywords: string[];
+  listed_keywords: string[];
   missed_keywords: string[];
   ai_summary: string | null;
   is_sample: DbBool;
@@ -35,7 +40,7 @@ export interface ScreeningTarget {
 /** What a finished screen stores. */
 export type ScreeningOutcome = Pick<
   ScreeningResult,
-  'matched_keywords' | 'missed_keywords' | 'ai_summary'
+  'matched_keywords' | 'listed_keywords' | 'missed_keywords' | 'ai_summary'
 > & { score: number };
 
 /**
@@ -81,6 +86,7 @@ export interface ScreeningView {
   status: ScreeningStatus;
   score: number | null;
   matched_keywords: string[];
+  listed_keywords: string[];
   missed_keywords: string[];
   summary: ScreenerReply | null;
 }

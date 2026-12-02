@@ -40,6 +40,9 @@ export function joinCandidates(
     const name = [resume?.first_name, resume?.last_name].filter(Boolean).join(' ').trim();
     return {
       ...result,
+      // An API from before OAS-396 sends no listed keywords; a page left open
+      // across that deploy must still render.
+      listed_keywords: result.listed_keywords ?? [],
       name: name || `Resume ${result.resume_id}`,
       filePath: resume?.file_path ?? null,
     };
