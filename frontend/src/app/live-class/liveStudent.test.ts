@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LiveStudent } from '../../types';
+import type { LiveStudent } from '@/types';
 import { initialOf, presenceOf, studentName } from './liveStudent';
 
 const student = (overrides: Partial<LiveStudent> = {}): LiveStudent => ({

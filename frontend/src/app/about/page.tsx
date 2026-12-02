@@ -1,10 +1,10 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import Slideshow from '../components/slideshow';
-import Footer from '../components/footer';
-import { PageLoader } from '../components/spinner';
-import { API_BASE_URL } from '../../lib/api';
+import Slideshow from '@/app/components/slideshow';
+import Footer from '@/app/components/footer';
+import { PageLoader } from '@/app/components/spinner';
+import { API_BASE_URL } from '@/lib/api';
 
 export default function AboutPage() {
   const router = useRouter();

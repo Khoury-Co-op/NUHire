@@ -1,13 +1,13 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { API_BASE_URL } from '../../lib/api';
-import { reassignStudent } from '../../lib/reassignStudent';
-import { Button } from '../components/button';
-import { Card } from '../components/card';
-import { Modal } from '../components/modal';
-import { Spinner } from '../components/spinner';
-import type { LiveStudent } from '../../types';
+import { API_BASE_URL } from '@/lib/api';
+import { reassignStudent } from '@/lib/reassignStudent';
+import { Button } from '@/app/components/button';
+import { Card } from '@/app/components/card';
+import { Modal } from '@/app/components/modal';
+import { Spinner } from '@/app/components/spinner';
+import type { LiveStudent } from '@/types';
 import { studentName } from './liveStudent';
 
 interface MoveGroupDialogProps {

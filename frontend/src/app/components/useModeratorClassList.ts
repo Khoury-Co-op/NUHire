@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { API_BASE_URL } from '../../lib/api';
-import type { ClassInfo } from '../../types';
+import { API_BASE_URL } from '@/lib/api';
+import type { ClassInfo } from '@/types';
 
 // The classes a professor teaches. Waits, loading, until there is an email.
 // A retry keeps the last list on screen while it reloads. Pages without their

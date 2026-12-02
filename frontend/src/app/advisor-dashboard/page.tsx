@@ -2,16 +2,16 @@
 export const dynamic = 'force-dynamic';
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import NavbarAdmin from '../components/navbar-admin';
-import { useSocket } from '../components/socketContext';
-import { useAuth } from '../components/AuthContext';
-import { PageLoader, Spinner } from '../components/spinner';
-import { Button } from '../components/button';
-import { Card } from '../components/card';
-import { useModeratorClasses } from '../components/useModeratorClasses';
-import { ManageClassPanel } from '../components/ManageClassPanel';
-import { plural } from '../../lib/plural';
-import type { ClassOverview } from '../../types';
+import NavbarAdmin from '@/app/components/navbar-admin';
+import { useSocket } from '@/app/components/socketContext';
+import { useAuth } from '@/app/components/AuthContext';
+import { PageLoader, Spinner } from '@/app/components/spinner';
+import { Button } from '@/app/components/button';
+import { Card } from '@/app/components/card';
+import { useModeratorClasses } from '@/app/components/useModeratorClasses';
+import { ManageClassPanel } from '@/app/components/ManageClassPanel';
+import { plural } from '@/lib/plural';
+import type { ClassOverview } from '@/types';
 
 const count = (list: unknown[] | null, word: string) =>
   list ? plural(list.length, word) : `— ${word}s`;

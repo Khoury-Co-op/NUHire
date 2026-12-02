@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { API_BASE_URL } from '../../lib/api';
-import type { ClassInfo, ClassOverview, JobOption, ResumePdf, Student } from '../../types';
+import { API_BASE_URL } from '@/lib/api';
+import type { ClassInfo, ClassOverview, JobOption, ResumePdf, Student } from '@/types';
 import { useModeratorClassList } from './useModeratorClassList';
 
 async function listOf<T>(url: string): Promise<T[] | null> {

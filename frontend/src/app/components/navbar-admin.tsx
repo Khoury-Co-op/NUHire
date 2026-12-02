@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from './AuthContext';
-import { useLogout } from '../../hooks/useLogout';
+import { useLogout } from '@/hooks/useLogout';
 import { PROFESSOR_MENU, PROFESSOR_TABS, isActiveTab } from './professorNav';
 
 const NavbarAdmin = () => {

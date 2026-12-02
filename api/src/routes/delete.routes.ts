@@ -7,15 +7,10 @@ import { requireAdmin } from '../middleware/auth.middleware';
 import { Server as SocketIOServer } from 'socket.io';
 import { Screens } from '../config/screeningQueue';
 
-export default (
-  db: Pool,
-  io: SocketIOServer,
-  onlineStudents: Record<string, string>,
-  screens: Screens
-): Router => {
+export default (db: Pool, io: SocketIOServer, screens: Screens): Router => {
   const router = Router();
   const resumeController = new ResumeController(db, io, screens);
-  const jobController = new JobController(db, io, onlineStudents, screens);
+  const jobController = new JobController(db, io, screens);
 
   router.delete('/resume/:fileName', requireAdmin, resumeController.deleteResumeFile);
   router.delete('/job/:fileName', requireAdmin, jobController.deleteJobFile);

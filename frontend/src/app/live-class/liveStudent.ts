@@ -1,4 +1,4 @@
-import type { LiveStudent } from '../../types';
+import type { LiveStudent } from '@/types';
 
 export const studentName = (student: LiveStudent) =>
   [student.f_name, student.l_name].filter(Boolean).join(' ') || student.email;

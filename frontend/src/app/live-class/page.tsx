@@ -1,16 +1,16 @@
 'use client';
 export const dynamic = 'force-dynamic';
-import { API_BASE_URL } from '../../lib/api';
+import { API_BASE_URL } from '@/lib/api';
 import React, { useEffect, useRef, useState } from 'react';
-import NavbarAdmin from '../components/navbar-admin';
-import Popup from '../components/popup';
-import { useAuth } from '../components/AuthContext';
-import { useSocket } from '../components/socketContext';
-import { PageLoader } from '../components/spinner';
-import { STEP_LABEL, STEP_ORDER } from '../../hooks/useProgress';
-import { useModeratorClassList } from '../components/useModeratorClassList';
-import Tabs from '../components/tabs';
-import type { LiveStudent, Step } from '../../types';
+import NavbarAdmin from '@/app/components/navbar-admin';
+import Popup from '@/app/components/popup';
+import { useAuth } from '@/app/components/AuthContext';
+import { useSocket } from '@/app/components/socketContext';
+import { PageLoader } from '@/app/components/spinner';
+import { STEP_LABEL, STEP_ORDER } from '@/hooks/useProgress';
+import { useModeratorClassList } from '@/app/components/useModeratorClassList';
+import Tabs from '@/app/components/tabs';
+import type { LiveStudent, Step } from '@/types';
 import { StudentsTab } from './StudentsTab';
 import { studentName } from './liveStudent';
 

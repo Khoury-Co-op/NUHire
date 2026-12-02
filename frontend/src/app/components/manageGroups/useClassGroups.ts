@@ -2,9 +2,9 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { Socket } from 'socket.io-client';
-import type { ClassBoard, Group, User } from '../../../types';
-import { useModeratorClassList } from '../useModeratorClassList';
-import { trailingThrottle } from '../../../lib/throttle';
+import type { ClassBoard, Group, User } from '@/types';
+import { useModeratorClassList } from '@/app/components/useModeratorClassList';
+import { trailingThrottle } from '@/lib/throttle';
 import { fetchGroupJob, loadBoard } from './loadBoard';
 
 // A reload is about three requests per group, and a class signing in sends one
