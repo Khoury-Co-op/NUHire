@@ -85,7 +85,9 @@ describe('loadScreening', () => {
     expect(loaded.candidates?.map((c) => c.name)).toEqual(['Resume 42', 'Resume 43']);
   });
 
-  it('reports a refused group as "forbidden", and any other error as "failed"', async () => {
+  it('reports an unfinished review as "notYet", a refused group as "forbidden", and any other error as "failed"', async () => {
+    stubFetch({ '/screening/': { ok: false, status: 409 } });
+    expect(await loadScreening(101, 3, 7)).toEqual({ candidates: null, error: 'notYet' });
     stubFetch({ '/screening/': { ok: false, status: 403 } });
     expect(await loadScreening(101, 3, 7)).toEqual({ candidates: null, error: 'forbidden' });
     stubFetch({ '/screening/': { ok: false, status: 500 } });
