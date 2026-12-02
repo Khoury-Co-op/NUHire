@@ -1,20 +1,36 @@
-// src/config/database.ts
-//
 // SINGLE REPLICA ONLY (API-1). This API cannot be scaled horizontally:
 // config/socket.ts keeps `onlineStudents` in process memory, and Socket.IO is
 // running without a room adapter. Run two replicas and a group's students land
 // on different processes, so an emit to the group's room reaches only the
 // students connected to the process that sent it. The barrier itself is in
-// Step_Completion and is not the problem. The pool
-// sizing below is also per-process, so N replicas open N * DB_POOL_SIZE
-// connections against the same MySQL server.
+// Step_Completion and is not the problem. The pool sizing below is also
+// per-process, so N replicas open N * DB_POOL_SIZE connections against the
+// same MySQL server.
 //
 // server.ts warns at boot when INSTANCE_COUNT is above 1. Keep the Coolify
 // service at 1 replica until that state lives in MySQL (rule 2).
 
 import mysql, { Pool, PoolOptions } from 'mysql2';
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
+import type { ITXClientDenyList } from '@prisma/client/runtime/client';
 import { PrismaClient } from '../generated/prisma/client';
+
+/**
+ * "Now" for the gate timestamps (`Users.present_at`, `Step_Completion.completed_at`,
+ * `GroupConfirmations.confirmed_at`), from the API's clock: UTC, cut to whole
+ * seconds. That is what MySQL's own clock writes into these TIMESTAMP(0)
+ * columns on a UTC server, and what Prisma writes for a Date, since it formats
+ * in UTC (MySQL would round the milliseconds Prisma sends, so they are dropped
+ * here). The gates compare these columns with each other, so every write has to
+ * come from one clock.
+ *
+ * It returns the literal rather than a Date on purpose: mysql2 formats a Date in
+ * the API host's local time zone, which lands hours away from MySQL's clock on
+ * any machine not running in UTC.
+ */
+export function dbNow(now: Date = new Date()): string {
+  return now.toISOString().slice(0, 19).replace('T', ' ');
+}
 
 /**
  * mysql2 keeps its pool bookkeeping in these three queues. They are not in the
@@ -125,7 +141,7 @@ function positiveIntFromEnv(name: string, fallback: number): number {
   }
   const parsed = Number.parseInt(raw, 10);
   if (!Number.isFinite(parsed) || parsed <= 0) {
-    console.error(`⚠️ ${name}="${raw}" is not a positive integer; falling back to ${fallback}`);
+    console.error(`${name}="${raw}" is not a positive integer; falling back to ${fallback}`);
     return fallback;
   }
   return parsed;
@@ -168,8 +184,8 @@ function createPrismaClient(settings: typeof POOL_DEFAULTS) {
   });
 
   // The mariadb pool has no queueLimit. It queues every acquire and fails each
-  // one only after its 10s acquireTimeout, which is the slow failure API-7 got
-  // rid of. Counting the queries in flight gives the same immediate 503 instead.
+  // one only after its 10s acquireTimeout. Counting the queries in flight gives
+  // the same immediate 503 as the mysql2 pool's queueLimit (API-7).
   const maxInFlight = settings.connectionLimit + settings.queueLimit;
   let inFlight = 0;
   return client.$extends({
@@ -190,6 +206,29 @@ function createPrismaClient(settings: typeof POOL_DEFAULTS) {
 }
 
 export type PrismaDb = ReturnType<typeof createPrismaClient>;
+
+/**
+ * What a repository queries through: the shared client, or the one
+ * `$transaction` hands its callback. Repositories take this rather than
+ * `PrismaDb`, so the same methods also run inside a transaction. The exception
+ * is a repository with a method that opens a transaction itself: it takes
+ * `PrismaDb`, because a transaction client cannot open another one.
+ */
+export type DbClient = Omit<PrismaDb, ITXClientDenyList>;
+
+/** The made-up sample resumes seeded into every class. */
+export const DEFAULT_RESUME_PDFS = [
+  { title: 'sample1', file_path: 'uploads/resumes/sample1.pdf' },
+  { title: 'sample2', file_path: 'uploads/resumes/sample2.pdf' },
+  { title: 'sample3', file_path: 'uploads/resumes/sample3.pdf' },
+  { title: 'sample4', file_path: 'uploads/resumes/sample4.pdf' },
+  { title: 'sample5', file_path: 'uploads/resumes/sample5.pdf' },
+  { title: 'sample6', file_path: 'uploads/resumes/sample6.pdf' },
+  { title: 'sample7', file_path: 'uploads/resumes/sample7.pdf' },
+  { title: 'sample8', file_path: 'uploads/resumes/sample8.pdf' },
+  { title: 'sample9', file_path: 'uploads/resumes/sample9.pdf' },
+  { title: 'sample10', file_path: 'uploads/resumes/sample10.pdf' },
+];
 
 export class DatabaseService {
   private pool: Pool | null = null;
@@ -218,19 +257,19 @@ export class DatabaseService {
         this.pool = await this.createPool();
         this.prisma = await this.connectPrisma();
         await this.initializeDatabase();
-        console.log('✅ Database connection pool established successfully');
+        console.info('Database connection pool established successfully');
         return this.pool;
       } catch (error) {
         retryCount++;
-        console.error(`❌ Database pool creation attempt ${retryCount} failed:`, error);
+        console.error(`Database pool creation attempt ${retryCount} failed:`, error);
         await this.closeFailedAttempt();
 
         if (retryCount < this.maxRetries) {
           const delay = Math.min(10000, retryCount * 1000);
-          console.log(`🔄 Retrying in ${delay / 1000} seconds...`);
+          console.warn(`Retrying in ${delay / 1000} seconds...`);
           await this.sleep(delay);
         } else {
-          console.error('❌ All database connection attempts failed. Exiting application.');
+          console.error('All database connection attempts failed. Exiting application.');
           process.exit(1);
         }
       }
@@ -269,11 +308,9 @@ export class DatabaseService {
         ...connectionFromEnv(),
         connectionLimit: this.connectionLimit,
         waitForConnections: true,
-        // `queueLimit: 0` meant an unbounded acquire queue with no timeout: once
-        // all connections were busy every further request waited forever, so 30
-        // laptops spun while the logs stayed completely clean. A finite queue
-        // makes mysql2 fail the acquire immediately, and dbErrorStatus turns
-        // that into a 503 the frontend can actually surface (API-7).
+        // A finite queue makes mysql2 fail an acquire immediately once every
+        // connection is busy, rather than wait forever with clean logs.
+        // dbErrorStatus turns that into a 503 the frontend can surface (API-7).
         queueLimit: this.queueLimit,
         // Without this a MySQL host that accepts the TCP connection and then
         // stalls holds the boot retry loop, and later every acquire, open until
@@ -286,26 +323,23 @@ export class DatabaseService {
         },
       };
 
-      console.log(
+      console.info(
         `Creating pool: host=${poolConfig.host}, port=${poolConfig.port}, database=${poolConfig.database}, connectionLimit=${poolConfig.connectionLimit}, queueLimit=${poolConfig.queueLimit}`
       );
 
       const pool = mysql.createPool(poolConfig);
 
       // Before the test acquire below, not after. mysql2 emits 'connection'
-      // when a connection is created, so attaching afterwards missed the very
-      // first one entirely: under classroom load that connection is the one
-      // that gets reused, and it would have been the only one in the pool
-      // running without the query timeout set.
+      // when a connection is created, so attaching afterwards would miss the
+      // first one and leave it running without the query timeout.
       this.setupErrorHandling(pool);
 
-      // Test the pool with a connection
       pool.getConnection((err, connection) => {
         if (err) {
-          console.error('❌ Database pool connection test failed:', err.message);
+          console.error('Database pool connection test failed:', err.message);
           reject(err);
         } else {
-          connection.release(); // Release test connection back to pool
+          connection.release();
           resolve(pool);
         }
       });
@@ -337,22 +371,22 @@ export class DatabaseService {
     pool.on('connection', (connection) => {
       // A server-side cap is the only query timeout mysql2 exposes. Without it
       // one pathological SELECT holds a pooled connection, and therefore a slot
-      // in the now-bounded queue, for as long as MySQL is willing to run it.
+      // in the bounded queue, for as long as MySQL is willing to run it.
       // Text protocol, not execute(), because MySQL rejects a placeholder in a
       // prepared SET; mysql2 escapes the value into the statement instead.
       // MySQL applies this to read-only SELECTs only, and a server that does
       // not know the variable just errors, so failure here is not fatal.
       connection.query('SET SESSION max_execution_time = ?', [this.queryTimeoutMs], (err) => {
         if (err) {
-          console.error('⚠️ Could not set max_execution_time on pooled connection:', err.code);
+          console.error('Could not set max_execution_time on pooled connection:', err.code);
         }
       });
     });
 
     pool.on('error', (err) => {
-      console.error('❌ Database pool error:', err);
+      console.error('Database pool error:', err);
       if (err.code === 'PROTOCOL_CONNECTION_LOST') {
-        console.log('🔄 Database connection lost. Pool will reconnect automatically.');
+        console.warn('Database connection lost. Pool will reconnect automatically.');
       } else {
         console.error('Unexpected pool error:', err);
       }
@@ -366,7 +400,6 @@ export class DatabaseService {
       "INSERT IGNORE INTO `Moderator` (`admin_email`, `crn`) VALUES ('labit.z@northeastern.edu', 1)",
     ];
 
-    // Execute initial queries
     for (const query of queries) {
       try {
         await this.executeQuery(query);
@@ -375,7 +408,6 @@ export class DatabaseService {
       }
     }
 
-    // Seed job descriptions
     const jobDescriptions = [
       { title: 'Carbonite', file_path: 'uploads/jobdescription/carbonite-jobdes.pdf' },
       {
@@ -406,20 +438,7 @@ export class DatabaseService {
     }
 
     // Seed resume PDFs
-    const resumePdfs = [
-      { title: 'sample1', file_path: 'uploads/resumes/sample1.pdf' },
-      { title: 'sample2', file_path: 'uploads/resumes/sample2.pdf' },
-      { title: 'sample3', file_path: 'uploads/resumes/sample3.pdf' },
-      { title: 'sample4', file_path: 'uploads/resumes/sample4.pdf' },
-      { title: 'sample5', file_path: 'uploads/resumes/sample5.pdf' },
-      { title: 'sample6', file_path: 'uploads/resumes/sample6.pdf' },
-      { title: 'sample7', file_path: 'uploads/resumes/sample7.pdf' },
-      { title: 'sample8', file_path: 'uploads/resumes/sample8.pdf' },
-      { title: 'sample9', file_path: 'uploads/resumes/sample9.pdf' },
-      { title: 'sample10', file_path: 'uploads/resumes/sample10.pdf' },
-    ];
-
-    for (const resume of resumePdfs) {
+    for (const resume of DEFAULT_RESUME_PDFS) {
       try {
         await this.executeQuery(
           'INSERT IGNORE INTO Resume_pdfs (title, file_path, class_id) VALUES (?, ?, ?)',
@@ -526,13 +545,6 @@ export class DatabaseService {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
-  getConnection(): Pool {
-    if (!this.pool) {
-      throw new Error('Database pool not established');
-    }
-    return this.pool;
-  }
-
   getPrisma(): PrismaDb {
     if (!this.prisma) {
       throw new Error('Prisma client not established');
@@ -542,8 +554,7 @@ export class DatabaseService {
 
   /**
    * Backs /health/db. `queued` above zero means requests are already waiting on
-   * a connection, which is the state that used to be invisible: the process
-   * looked healthy right up to the point where every student's page hung.
+   * a connection, which shows up here before every student's page hangs.
    */
   getPoolStats(): PoolStats {
     if (!this.pool) {
