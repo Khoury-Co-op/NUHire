@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { API_BASE_URL } from '../../../lib/api';
+import { API_BASE_URL } from '@/lib/api';
 
 const CONFIRM_WORD = 'ERASE';
 

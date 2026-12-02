@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback } from 'react';
-import { API_BASE_URL } from '../../lib/api';
-import type { Step, User as FullUser } from '../../types';
+import { API_BASE_URL } from '@/lib/api';
+import type { Step, User as FullUser } from '@/types';
 
 type User = Pick<FullUser, 'email' | 'class' | 'group_id'>;
 
