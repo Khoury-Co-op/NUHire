@@ -147,6 +147,24 @@ export interface SamplePackLoad {
   alreadyLoaded: number;
   /** Pack titles another resume in the class already has, so they were not added. */
   blocked: string[];
+  /** Default resumes removed to make room for the pack. */
+  replaced: number;
+}
+
+/** Students' work on a class's default resumes, which stops them being swapped out. */
+export interface SamplePackInUse {
+  votes: number;
+  ratings: number;
+  offers: number;
+}
+
+/** What `GET /resume_pdf/sample-pack/:class_id` says a load would do. */
+export interface SamplePackPreview {
+  /** Titles of the default resumes it would remove. */
+  replaces: string[];
+  /** Sample resumes the class does not have yet. */
+  adds: number;
+  inUse: SamplePackInUse | null;
 }
 
 /** One card on the make-offer page: a candidate with their interview video and
