@@ -121,8 +121,9 @@ CREATE TABLE `Screening_Results` (
 -- session and any number of ended ones: `live_class_id` is the class id while
 -- live and NULL after, and its unique key allows many NULLs. VIRTUAL because
 -- MySQL rejects a cascading foreign key on a column a STORED generated column
--- is built from. Added by migrations/012-class-sessions.sql; keep the two in
--- step.
+-- is built from. `results_released_at` is when the professor let students see
+-- the session's results. Added by migrations/012-class-sessions.sql and
+-- 013-session-results-released.sql; keep them in step.
 --
 
 DROP TABLE IF EXISTS `Class_Sessions`;
@@ -135,6 +136,7 @@ CREATE TABLE `Class_Sessions` (
   `mode` enum('instructor','self') NOT NULL DEFAULT 'self',
   `started_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `ended_at` timestamp NULL DEFAULT NULL,
+  `results_released_at` timestamp NULL DEFAULT NULL,
   `live_class_id` int GENERATED ALWAYS AS (IF(`status` = 'live', `class_id`, NULL)) VIRTUAL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `one_live_session_per_class` (`live_class_id`),

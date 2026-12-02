@@ -11,6 +11,10 @@ export interface SessionRepository {
   findLive(classId: number): Promise<ClassSession | null>;
   /** Every session the class has had, newest first. */
   list(classId: number): Promise<ClassSession[]>;
+  /** The class's newest session, live or ended, or null if it has had none. */
+  findLatest(classId: number): Promise<ClassSession | null>;
+  /** Lets students see the session's results. False if the class has no such session. */
+  releaseResults(classId: number, sessionId: number): Promise<boolean>;
 }
 
 const SELECTED = {
@@ -20,7 +24,13 @@ const SELECTED = {
   mode: true,
   started_at: true,
   ended_at: true,
+  results_released_at: true,
 } as const;
+
+const NEWEST_FIRST: Prisma.Class_SessionsOrderByWithRelationInput[] = [
+  { started_at: 'desc' },
+  { id: 'desc' },
+];
 
 type SessionRow = Prisma.Class_SessionsGetPayload<{ select: typeof SELECTED }>;
 
@@ -32,6 +42,7 @@ function toSession(row: SessionRow): ClassSession {
     mode: row.mode,
     startedAt: row.started_at,
     endedAt: row.ended_at,
+    resultsReleasedAt: row.results_released_at,
   };
 }
 
@@ -77,10 +88,29 @@ export function createSessionRepository(db: DbClient): SessionRepository {
     list: async (classId) => {
       const rows = await db.class_Sessions.findMany({
         where: { class_id: classId },
-        orderBy: [{ started_at: 'desc' }, { id: 'desc' }],
+        orderBy: NEWEST_FIRST,
         select: SELECTED,
       });
       return rows.map(toSession);
+    },
+
+    findLatest: async (classId) => {
+      const row = await db.class_Sessions.findFirst({
+        where: { class_id: classId },
+        orderBy: NEWEST_FIRST,
+        select: SELECTED,
+      });
+      return row ? toSession(row) : null;
+    },
+
+    // The class is in the where clause so a professor cannot release another
+    // class's session by its id.
+    releaseResults: async (classId, sessionId) => {
+      const { count } = await db.class_Sessions.updateMany({
+        where: { id: sessionId, class_id: classId },
+        data: { results_released_at: new Date() },
+      });
+      return count > 0;
     },
   };
 }

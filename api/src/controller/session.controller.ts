@@ -55,6 +55,25 @@ export class SessionController {
     }
   };
 
+  releaseResults = async (req: AuthRequest, res: Response): Promise<void> => {
+    const sessionId = Number(req.params.sessionId);
+    if (!Number.isInteger(sessionId)) {
+      res.status(400).json({ error: 'Invalid session' });
+      return;
+    }
+
+    try {
+      if (!(await this.sessions.releaseResults(classIdOf(req), sessionId))) {
+        res.status(404).json({ error: 'This class has no such session' });
+        return;
+      }
+      res.json({ message: 'Results released' });
+    } catch (error) {
+      console.error('Error releasing results:', error);
+      res.status(dbErrorStatus(error)).json({ error: 'Failed to release results' });
+    }
+  };
+
   list = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
       res.json(await this.sessions.list(classIdOf(req)));

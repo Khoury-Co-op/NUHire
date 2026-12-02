@@ -12,6 +12,7 @@ const ROUTES = [
   ['POST', '/101/start'],
   ['POST', '/101/end'],
   ['GET', '/101/live'],
+  ['POST', '/101/7/release-results'],
   ['GET', '/101'],
 ] as const;
 

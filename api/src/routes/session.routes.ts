@@ -13,6 +13,11 @@ export default (db: Pool, prisma: PrismaDb): Router => {
   router.post('/:classId/start', teachesClass, sessionController.start);
   router.post('/:classId/end', teachesClass, sessionController.end);
   router.get('/:classId/live', teachesClass, sessionController.getLive);
+  router.post(
+    '/:classId/:sessionId/release-results',
+    teachesClass,
+    sessionController.releaseResults
+  );
   router.get('/:classId', teachesClass, sessionController.list);
 
   return router;

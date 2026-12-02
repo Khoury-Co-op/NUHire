@@ -17,4 +17,6 @@ export interface ClassSession {
   mode: SessionMode;
   startedAt: Date;
   endedAt: Date | null;
+  /** When the professor let students see this session's results; null while hidden. */
+  resultsReleasedAt: Date | null;
 }

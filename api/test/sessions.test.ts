@@ -20,6 +20,7 @@ const SESSION: ClassSession = {
   mode: 'self',
   startedAt: new Date('2026-12-02T15:00:00Z'),
   endedAt: null,
+  resultsReleasedAt: null,
 };
 
 function fakeRepo() {
@@ -28,11 +29,13 @@ function fakeRepo() {
     end: vi.fn<SessionRepository['end']>(async () => true),
     findLive: vi.fn<SessionRepository['findLive']>(async () => SESSION),
     list: vi.fn<SessionRepository['list']>(async () => [SESSION]),
+    findLatest: vi.fn<SessionRepository['findLatest']>(async () => SESSION),
+    releaseResults: vi.fn<SessionRepository['releaseResults']>(async () => true),
   };
 }
 
-function fakeReq(body?: object) {
-  return { params: { classId: '101' }, body } as unknown as AuthRequest;
+function fakeReq(body?: object, params: Record<string, string> = {}) {
+  return { params: { classId: '101', ...params }, body } as unknown as AuthRequest;
 }
 
 function fakeRes() {
@@ -128,6 +131,44 @@ describe('getLive and list', () => {
   });
 });
 
+describe('releaseResults', () => {
+  it("releases the session in the URL for the URL's class", async () => {
+    const repo = fakeRepo();
+    const res = fakeRes();
+    await new SessionController(repo).releaseResults(fakeReq({}, { sessionId: '7' }), res);
+    expect(repo.releaseResults).toHaveBeenCalledWith(101, 7);
+    expect(res.json).toHaveBeenCalledWith({ message: 'Results released' });
+  });
+
+  it('answers 404 for a session the class does not have', async () => {
+    const repo = fakeRepo();
+    repo.releaseResults.mockResolvedValueOnce(false);
+    const res = fakeRes();
+    await new SessionController(repo).releaseResults(fakeReq({}, { sessionId: '8' }), res);
+    expect(res.status).toHaveBeenCalledWith(404);
+  });
+
+  it('answers 400 for a session id that is not a number', async () => {
+    const repo = fakeRepo();
+    const res = fakeRes();
+    await new SessionController(repo).releaseResults(fakeReq({}, { sessionId: 'x' }), res);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(repo.releaseResults).not.toHaveBeenCalled();
+  });
+});
+
+describe('createSessionRepository.releaseResults', () => {
+  it("stamps only that class's session, so another class's id finds nothing", async () => {
+    const updateMany = vi.fn(async () => ({ count: 0 }));
+    const repo = createSessionRepository({ class_Sessions: { updateMany } } as unknown as DbClient);
+    expect(await repo.releaseResults(101, 7)).toBe(false);
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: 7, class_id: 101 },
+      data: { results_released_at: expect.any(Date) },
+    });
+  });
+});
+
 describe('createSessionRepository.start', () => {
   const row = {
     id: 7,
@@ -136,6 +177,7 @@ describe('createSessionRepository.start', () => {
     mode: 'self' as const,
     started_at: new Date(),
     ended_at: null,
+    results_released_at: null,
   };
 
   function repoWith(create: () => Promise<unknown>) {
