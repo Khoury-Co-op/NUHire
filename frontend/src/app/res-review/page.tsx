@@ -11,15 +11,15 @@ import { dropOtherUsersKeys, userScope } from '@/lib/userStorage';
 import Footer from '@/app/components/footer';
 import Popup from '@/app/components/popup';
 import { usePathname } from 'next/navigation';
-import Instructions from '../components/instructions';
-import { useProgressManager } from '../components/progress';
-import { useSocket } from '../components/socketContext';
-import Facts from '../components/facts';
-import { useAuth } from '../components/AuthContext';
-import { useCurrentPage } from '../../hooks/useCurrentPage';
-import { useJobDescription } from '../../hooks/useJobDescription';
-import { PageLoader, Spinner } from '../components/spinner';
-import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
+import Instructions from '@/app/components/instructions';
+import { useProgressManager } from '@/app/components/progress';
+import { useSocket } from '@/app/components/socketContext';
+import Facts from '@/app/components/facts';
+import { useAuth } from '@/app/components/AuthContext';
+import { useCurrentPage } from '@/hooks/useCurrentPage';
+import { useJobDescription } from '@/hooks/useJobDescription';
+import { PageLoader, Spinner } from '@/app/components/spinner';
+import { useShowInstructionsListener } from '@/hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',

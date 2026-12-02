@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef } from 'react';
-import { API_BASE_URL } from '../lib/api';
-import { useAuth } from '../app/components/AuthContext';
+import { API_BASE_URL } from '@/lib/api';
+import { useAuth } from '@/app/components/AuthContext';
 
 // fetch does not throw on an error status, so the check is here: the caller
 // only treats the page as recorded when the server said so.

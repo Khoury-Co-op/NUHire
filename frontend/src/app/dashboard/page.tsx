@@ -4,18 +4,18 @@ import { API_BASE_URL } from '@/lib/api';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import Navbar from '../components/navbar';
+import Navbar from '@/app/components/navbar';
 import { usePathname } from 'next/navigation';
-import Popup from '../components/popup';
-import { fetchProgress, useProgressManager } from '../components/progress';
-import { STEP_LABEL } from '../../hooks/useProgress';
-import { useAuth } from '../components/AuthContext';
-import { useSocket } from '../components/socketContext';
-import { PageLoader } from '../components/spinner';
-import { useCatchUp } from '../../hooks/useCatchUp';
-import { useJobDescription } from '../../hooks/useJobDescription';
-import { nextStep } from '../../lib/nextStep';
-import type { Step } from '../../types';
+import Popup from '@/app/components/popup';
+import { fetchProgress, useProgressManager } from '@/app/components/progress';
+import { STEP_LABEL } from '@/hooks/useProgress';
+import { useAuth } from '@/app/components/AuthContext';
+import { useSocket } from '@/app/components/socketContext';
+import { PageLoader } from '@/app/components/spinner';
+import { useCatchUp } from '@/hooks/useCatchUp';
+import { useJobDescription } from '@/hooks/useJobDescription';
+import { nextStep } from '@/lib/nextStep';
+import type { Step } from '@/types';
 
 const PRIMARY_BUTTON =
   'inline-flex rounded-[10px] bg-neu-red px-7 py-3.5 text-[15px] font-bold leading-6 text-white hover:bg-red-700';
