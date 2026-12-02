@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Popup from '../popup';
-import { API_BASE_URL } from '../../../lib/api';
-import type { ClassCode } from '../../../types';
+import Popup from '@/app/components/popup';
+import { API_BASE_URL } from '@/lib/api';
+import type { ClassCode } from '@/types';
 
 interface ClassCodeCardProps {
   classId: string;
