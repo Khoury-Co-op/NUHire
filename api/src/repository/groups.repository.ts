@@ -1,8 +1,9 @@
 import { DbClient } from '../config/database';
+import { GroupKey } from '../models/GroupKey';
 
 export interface GroupsRepository {
   /** Whether the professor has started this group. False when it has no GroupsInfo row. */
-  isStarted(group: { groupId: number; classId: number }): Promise<boolean>;
+  isStarted(group: GroupKey): Promise<boolean>;
 }
 
 export function createGroupsRepository(db: DbClient): GroupsRepository {
