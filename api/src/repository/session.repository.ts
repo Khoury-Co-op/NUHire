@@ -1,6 +1,6 @@
 import { DbClient } from '../config/database';
 import { Prisma } from '../generated/prisma/client';
-import { ClassSession, SessionMode } from '../models/ClassSession';
+import { ClassSession, ReleaseOutcome, SessionMode } from '../models/ClassSession';
 
 export interface SessionRepository {
   /** The new live session, or null if the class already has one. */
@@ -13,8 +13,8 @@ export interface SessionRepository {
   list(classId: number): Promise<ClassSession[]>;
   /** The class's newest session, live or ended, or null if it has had none. */
   findLatest(classId: number): Promise<ClassSession | null>;
-  /** Lets students see the session's results. False if the class has no such session. */
-  releaseResults(classId: number, sessionId: number): Promise<boolean>;
+  /** Lets students see the session's results, if it is the class's newest session. */
+  releaseResults(classId: number, sessionId: number): Promise<ReleaseOutcome>;
 }
 
 const SELECTED = {
@@ -103,14 +103,28 @@ export function createSessionRepository(db: DbClient): SessionRepository {
       return row ? toSession(row) : null;
     },
 
-    // The class is in the where clause so a professor cannot release another
-    // class's session by its id.
+    // Only the newest session can be released, because it is the only one
+    // requireResultsReleased reads; releasing an older one would answer
+    // "released" while students still see nothing. The class is in every where
+    // clause so a professor cannot release another class's session by its id.
     releaseResults: async (classId, sessionId) => {
-      const { count } = await db.class_Sessions.updateMany({
-        where: { id: sessionId, class_id: classId },
+      const latest = await db.class_Sessions.findFirst({
+        where: { class_id: classId },
+        orderBy: NEWEST_FIRST,
+        select: { id: true },
+      });
+      if (latest?.id !== sessionId) {
+        const exists = await db.class_Sessions.count({
+          where: { id: sessionId, class_id: classId },
+        });
+        return exists ? 'not_latest' : 'missing';
+      }
+      // A second release keeps the first time, so the column means "first released".
+      await db.class_Sessions.updateMany({
+        where: { id: sessionId, class_id: classId, results_released_at: null },
         data: { results_released_at: new Date() },
       });
-      return count > 0;
+      return 'released';
     },
   };
 }

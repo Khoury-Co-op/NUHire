@@ -30,7 +30,7 @@ function fakeRepo() {
     findLive: vi.fn<SessionRepository['findLive']>(async () => SESSION),
     list: vi.fn<SessionRepository['list']>(async () => [SESSION]),
     findLatest: vi.fn<SessionRepository['findLatest']>(async () => SESSION),
-    releaseResults: vi.fn<SessionRepository['releaseResults']>(async () => true),
+    releaseResults: vi.fn<SessionRepository['releaseResults']>(async () => 'released'),
   };
 }
 
@@ -142,10 +142,21 @@ describe('releaseResults', () => {
 
   it('answers 404 for a session the class does not have', async () => {
     const repo = fakeRepo();
-    repo.releaseResults.mockResolvedValueOnce(false);
+    repo.releaseResults.mockResolvedValueOnce('missing');
     const res = fakeRes();
     await new SessionController(repo).releaseResults(fakeReq({}, { sessionId: '8' }), res);
     expect(res.status).toHaveBeenCalledWith(404);
+  });
+
+  it('answers 409 for a session that is not the newest, since students would still see nothing', async () => {
+    const repo = fakeRepo();
+    repo.releaseResults.mockResolvedValueOnce('not_latest');
+    const res = fakeRes();
+    await new SessionController(repo).releaseResults(fakeReq({}, { sessionId: '6' }), res);
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith({
+      error: "Only the newest session's results can be released",
+    });
   });
 
   it('answers 400 for a session id that is not a number', async () => {
@@ -158,14 +169,41 @@ describe('releaseResults', () => {
 });
 
 describe('createSessionRepository.releaseResults', () => {
-  it("stamps only that class's session, so another class's id finds nothing", async () => {
-    const updateMany = vi.fn(async () => ({ count: 0 }));
-    const repo = createSessionRepository({ class_Sessions: { updateMany } } as unknown as DbClient);
-    expect(await repo.releaseResults(101, 7)).toBe(false);
+  function repoWith(newestId: number | null, matching: number) {
+    const findFirst = vi.fn(async () => (newestId === null ? null : { id: newestId }));
+    const count = vi.fn(async () => matching);
+    const updateMany = vi.fn(async () => ({ count: 1 }));
+    const db = { class_Sessions: { findFirst, count, updateMany } } as unknown as DbClient;
+    return { repo: createSessionRepository(db), findFirst, count, updateMany };
+  }
+
+  it("stamps the class's newest session, keeping the first release time", async () => {
+    const { repo, findFirst, updateMany } = repoWith(7, 1);
+    expect(await repo.releaseResults(101, 7)).toBe('released');
+    expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { class_id: 101 } }));
     expect(updateMany).toHaveBeenCalledWith({
-      where: { id: 7, class_id: 101 },
+      where: { id: 7, class_id: 101, results_released_at: null },
       data: { results_released_at: expect.any(Date) },
     });
+  });
+
+  it('refuses an older session of the class without stamping it', async () => {
+    const { repo, count, updateMany } = repoWith(9, 1);
+    expect(await repo.releaseResults(101, 7)).toBe('not_latest');
+    expect(count).toHaveBeenCalledWith({ where: { id: 7, class_id: 101 } });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it("finds nothing for another class's session id", async () => {
+    const { repo, updateMany } = repoWith(9, 0);
+    expect(await repo.releaseResults(101, 7)).toBe('missing');
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('finds nothing for a class that has never had a session', async () => {
+    const { repo, updateMany } = repoWith(null, 0);
+    expect(await repo.releaseResults(101, 7)).toBe('missing');
+    expect(updateMany).not.toHaveBeenCalled();
   });
 });
 

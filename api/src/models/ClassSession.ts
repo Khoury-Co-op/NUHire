@@ -17,6 +17,9 @@ export interface ClassSession {
   mode: SessionMode;
   startedAt: Date;
   endedAt: Date | null;
-  /** When the professor let students see this session's results; null while hidden. */
+  /** When the professor first let students see this session's results; null while hidden. */
   resultsReleasedAt: Date | null;
 }
+
+/** What releasing a session's results did. Only the class's newest session can be released. */
+export type ReleaseOutcome = 'released' | 'missing' | 'not_latest';

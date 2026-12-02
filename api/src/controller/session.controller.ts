@@ -63,8 +63,13 @@ export class SessionController {
     }
 
     try {
-      if (!(await this.sessions.releaseResults(classIdOf(req), sessionId))) {
+      const outcome = await this.sessions.releaseResults(classIdOf(req), sessionId);
+      if (outcome === 'missing') {
         res.status(404).json({ error: 'This class has no such session' });
+        return;
+      }
+      if (outcome === 'not_latest') {
+        res.status(409).json({ error: "Only the newest session's results can be released" });
         return;
       }
       res.json({ message: 'Results released' });
