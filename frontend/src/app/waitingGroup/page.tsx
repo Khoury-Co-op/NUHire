@@ -22,10 +22,13 @@ export default function WaitingGroupPage() {
     }
 
     try {
-      const response = await fetch(`${API_BASE_URL}/groups/status/${user.class}/${user.group_id}`, {
-        method: 'GET',
-        credentials: 'include',
-      });
+      const response = await fetch(
+        `${API_BASE_URL}/groups/started/${user.class}/${user.group_id}`,
+        {
+          method: 'GET',
+          credentials: 'include',
+        }
+      );
 
       if (!response.ok) {
         console.error('Group status request failed:', response.status, response.statusText);

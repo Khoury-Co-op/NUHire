@@ -11,6 +11,7 @@ import { createPdfTextRepository } from './repository/pdfText.repository';
 import { createGeminiClient } from './config/geminiClient';
 import { IDLE_QUEUE, ScreeningWorker, startScreeningWorker } from './config/screeningQueue';
 import { createScreeningRepository, ScreeningRepository } from './repository/screening.repository';
+import { createUsersRepository } from './repository/users.repository';
 
 // Load environment variables
 dotenv.config();
@@ -83,10 +84,11 @@ async function bootstrap() {
     warnIfScaledOut();
 
     const db = await databaseService.connect();
-    configurePassport(db);
-    const screening = createScreeningRepository(databaseService.getPrisma());
+    const prisma = databaseService.getPrisma();
+    configurePassport(createUsersRepository(prisma));
+    const screening = createScreeningRepository(prisma);
     const worker = startScreening(screening);
-    const app = new App(db, databaseService.getPrisma(), {
+    const app = new App(db, prisma, {
       screening,
       queue: worker ?? IDLE_QUEUE,
     });
@@ -126,9 +128,7 @@ async function bootstrap() {
     // Not awaited: reading every class's PDFs must not hold up the healthcheck.
     // The worker starts after it, so it never fails a resume whose text is
     // still being extracted, and takes up any screens a restart left pending.
-    void backfillPdfText(createPdfTextRepository(databaseService.getPrisma())).then(() =>
-      worker?.wake()
-    );
+    void backfillPdfText(createPdfTextRepository(prisma)).then(() => worker?.wake());
   } catch (error) {
     console.error('Failed to start server:', error);
     process.exit(1);
