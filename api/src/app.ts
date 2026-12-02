@@ -201,7 +201,7 @@ export class App {
     });
 
     // API routes
-    this.app.use('/auth', authRoutes(this.db));
+    this.app.use('/auth', authRoutes(this.prisma));
     this.app.use('/users', userRoutes(this.db, this.io));
     this.app.use('/resume', resumeRoutes(this.db, this.io, this.screens));
     this.app.use('/resume_pdf', resumePdfRoutes(this.db, this.io, this.screens));
