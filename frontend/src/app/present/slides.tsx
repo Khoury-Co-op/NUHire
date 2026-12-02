@@ -71,8 +71,7 @@ export const PresentSlide: React.FC<{ slide: Slide; debrief: ClassDebrief }> = (
       return (
         <>
           <SlideHeading title="How the class hired" subtitle={headcount} />
-          <div className="grid grid-cols-2 gap-6 lg:grid-cols-5">
-            <Stat label="Class" value={overview.classId} />
+          <div className="grid grid-cols-2 gap-6 lg:grid-cols-4">
             <Stat label="Students" value={overview.students} />
             <Stat label="Groups" value={overview.groups} />
             <Stat
