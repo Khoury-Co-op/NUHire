@@ -10,7 +10,6 @@ export default (db: Pool, io: SocketIOServer): Router => {
   const router = Router();
   const interviewController = new InterviewController(db, io);
 
-  router.post('/vote', requireAuth, requireStep(db, 'interview'), interviewController.submitVote);
   router.get('/status/finished-count', requireAuth, interviewController.getFinishedCount);
   router.post(
     '/status/finished',
@@ -20,7 +19,6 @@ export default (db: Pool, io: SocketIOServer): Router => {
   );
   router.get('/group/:group_id', requireAuth, interviewController.getInterviewsByGroup);
   router.get('/popup/:resId/:groupId/:classId', requireAuth, interviewController.getInterviewPopup);
-  router.get('/vids', requireAuth, interviewController.getAllInterviewVids);
   router.get('/group-size/:group_id/:class_id', requireAuth, interviewController.getGroupSize);
   router.post(
     '/batch-vote',

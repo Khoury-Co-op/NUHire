@@ -1,10 +1,7 @@
-// ============================================
-// src/controller/interview.controller.ts
-// ============================================
-
 import { Response } from 'express';
 import { AuthRequest } from '../models/AuthRequest';
 import { Pool, RowDataPacket } from 'mysql2';
+import { Server as SocketIOServer } from 'socket.io';
 import { dbErrorStatus } from '../config/database';
 import { gateMemberIds } from '../config/socket';
 import { User } from '../models/User';
@@ -23,68 +20,8 @@ const sessionStudent = (req: AuthRequest): SessionStudent | null => {
 export class InterviewController {
   constructor(
     private db: Pool,
-    private io: any
+    private io: SocketIOServer
   ) {}
-
-  submitVote = (req: AuthRequest, res: Response): void => {
-    const {
-      student_id,
-      group_id,
-      studentClass,
-      question1,
-      question2,
-      question3,
-      question4,
-      candidate_id,
-    } = req.body;
-
-    if (
-      !student_id ||
-      !group_id ||
-      !studentClass ||
-      !question1 ||
-      !question2 ||
-      !question3 ||
-      !question4 ||
-      !candidate_id
-    ) {
-      res.status(400).json({ error: 'Missing required fields' });
-      return;
-    }
-
-    const query = `
-      INSERT INTO InterviewPage
-        (student_id, group_id, class, question1, question2, question3, question4, candidate_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        ON DUPLICATE KEY UPDATE
-          question1 = VALUES(question1),
-          question2 = VALUES(question2),
-          question3 = VALUES(question3),
-          question4 = VALUES(question4)
-      `;
-
-    this.db.query(
-      query,
-      [
-        student_id,
-        group_id,
-        studentClass,
-        question1,
-        question2,
-        question3,
-        question4,
-        candidate_id,
-      ],
-      (err) => {
-        if (err) {
-          console.error(err);
-          res.status(500).json({ error: 'Database error' });
-          return;
-        }
-        res.status(200).json({ message: 'Interview result updated successfully' });
-      }
-    );
-  };
 
   getFinishedCount = async (req: AuthRequest, res: Response): Promise<void> => {
     const { group_id, class_id } = req.query;
@@ -224,17 +161,6 @@ export class InterviewController {
     });
   };
 
-  getAllInterviewVids = (req: AuthRequest, res: Response): void => {
-    this.db.query('SELECT * FROM Interview_vids', (err, results) => {
-      if (err) {
-        console.error('Error fetching interview videos:', err);
-        res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch interview videos' });
-        return;
-      }
-      res.json(results);
-    });
-  };
-
   batchVote = async (req: AuthRequest, res: Response): Promise<void> => {
     const { votes } = req.body;
 
@@ -249,7 +175,6 @@ export class InterviewController {
       return;
     }
 
-    // Insert all votes in one multi-row INSERT
     const values = votes.map((vote) => [
       student.id,
       student.groupId,
