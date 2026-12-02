@@ -1029,7 +1029,7 @@ export default function MakeOffer() {
           )}
         </div>
 
-        <footer className="flex justify-between mt-6 px-4">
+        <div className="flex justify-between mt-6 px-4">
           <button
             onClick={() => (window.location.href = '/jobdes')}
             className="px-4 py-2 bg-neu-red text-white rounded-lg shadow-md cursor-not-allowed opacity-50 transition duration-300"
@@ -1046,7 +1046,7 @@ export default function MakeOffer() {
           >
             Next: Employer Panel →
           </button>
-        </footer>
+        </div>
       </div>
       <Footer />
     </div>

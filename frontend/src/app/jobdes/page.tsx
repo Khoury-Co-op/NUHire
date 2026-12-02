@@ -338,7 +338,7 @@ export default function JobDescriptionPage() {
       </div>
 
       {/* Fixed Footer */}
-      <footer className="flex-shrink-0">
+      <div className="flex-shrink-0">
         <div className="flex justify-end mt-4 mb-4 mr-4">
           <button
             onClick={async () => {
@@ -352,7 +352,7 @@ export default function JobDescriptionPage() {
             Next: Resume Review pt. 1 →
           </button>
         </div>
-      </footer>
+      </div>
       <Footer />
     </div>
   );
