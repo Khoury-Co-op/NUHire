@@ -1,8 +1,8 @@
 'use client';
 import { useState, useEffect } from 'react';
-import Slideshow from '../components/slideshow';
-import Footer from '../components/footer';
-import { API_BASE_URL } from '../../lib/api';
+import Slideshow from '@/app/components/slideshow';
+import Footer from '@/app/components/footer';
+import { API_BASE_URL } from '@/lib/api';
 
 export default function SignupDetails() {
   const [firstName, setFirstName] = useState('');

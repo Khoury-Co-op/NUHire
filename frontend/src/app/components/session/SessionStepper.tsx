@@ -1,4 +1,4 @@
-import type { Step } from '../../../types';
+import type { Step } from '@/types';
 import { SESSION_STAGES, stageStates, type StageState } from './sessionSteps';
 
 const DOT: Record<StageState, string> = {
