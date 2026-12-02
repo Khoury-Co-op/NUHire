@@ -8,6 +8,7 @@ import { createServer, Server as HTTPServer } from 'http';
 import MySQLStore from 'express-mysql-session';
 import { Pool } from 'mysql2';
 import { PrismaDb } from './config/database';
+import { Screens } from './config/screeningQueue';
 import { requireAdmin } from './middleware/auth.middleware';
 
 import authRoutes from './routes/auth.routes';
@@ -34,11 +35,13 @@ export class App {
   public app: Application;
   public server: HTTPServer;
   public io: SocketIOServer;
-  private sessionStore: any;
+  private sessionStore?: session.Store;
+  public onlineStudents: Record<string, string> = {};
 
   constructor(
     private db: Pool,
-    private prisma: PrismaDb
+    private prisma: PrismaDb,
+    private screens: Screens
   ) {
     this.app = express();
     this.server = createServer(this.app);
@@ -134,9 +137,7 @@ export class App {
       );
 
       if (recentCalls.length > 50) {
-        console.warn(
-          `⚠️  WARNING: ${route} called ${recentCalls.length} times in the last minute!`
-        );
+        console.warn(`WARNING: ${route} called ${recentCalls.length} times in the last minute!`);
       }
 
       next();
@@ -177,14 +178,15 @@ export class App {
       });
     });
 
-    this.app.use('/auth', authRoutes(this.db));
+    // API routes
+    this.app.use('/auth', authRoutes(this.prisma));
     this.app.use('/users', userRoutes(this.db, this.io));
-    this.app.use('/resume', resumeRoutes(this.db, this.io));
-    this.app.use('/resume_pdf', resumePdfRoutes(this.db, this.io));
+    this.app.use('/resume', resumeRoutes(this.db, this.io, this.screens));
+    this.app.use('/resume_pdf', resumePdfRoutes(this.db, this.io, this.screens));
     this.app.use('/interview', interviewRoutes(this.db, this.io));
-    this.app.use('/jobs', jobRoutes(this.db, this.io));
+    this.app.use('/jobs', jobRoutes(this.db, this.io, this.onlineStudents, this.screens));
     this.app.use('/groups', groupRoutes(this.db, this.io));
-    this.app.use('/moderator', moderatorRoutes(this.db));
+    this.app.use('/moderator', moderatorRoutes(this.db, this.prisma));
     this.app.use('/notes', noteRoutes(this.prisma));
     this.app.use('/offers', offerRoutes(this.db));
     this.app.use('/progress', progressRoutes(this.db, this.io));
@@ -195,7 +197,7 @@ export class App {
     this.app.use('/uploads', uploadedFileRoutes());
     this.app.use('/csv', csvRoutes(this.db, this.io));
     this.app.use('/facts', factsRoutes(this.prisma, this.io));
-    this.app.use('/delete', deleteRoutes(this.db, this.io));
+    this.app.use('/delete', deleteRoutes(this.db, this.io, this.onlineStudents, this.screens));
 
     // Last, so a throw inside a route gets a 500 instead of a hanging request.
     // Express only treats a handler as an error handler when it has all four
@@ -209,7 +211,7 @@ export class App {
 
   public listen(port: number): void {
     this.server.listen(port, () => {
-      console.log(`🚀 Server running`);
+      console.info(`Server running`);
     });
   }
 }

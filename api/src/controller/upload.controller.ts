@@ -11,14 +11,6 @@ interface MulterRequest extends AuthRequest {
 }
 
 export class UploadController {
-  uploadFile = (req: MulterRequest, res: Response): void => {
-    if (!req.file) {
-      res.status(400).json({ error: 'No file uploaded' });
-      return;
-    }
-    res.json({ filePath: webPathFor(req.file) });
-  };
-
   uploadResume = (req: MulterRequest, res: Response): void => {
     if (!req.file) {
       res.status(400).json({ error: 'No file uploaded' });

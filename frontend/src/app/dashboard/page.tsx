@@ -1,155 +1,56 @@
 'use client';
 export const dynamic = 'force-dynamic';
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+import { API_BASE_URL } from '../../lib/api';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import Navbar from '../components/navbar';
-import Footer from '../components/footer';
 import { usePathname } from 'next/navigation';
 import Popup from '../components/popup';
-import Slideshow from '../components/slideshow';
-import { useProgressManager } from '../components/progress';
-import { STEP_LABEL } from '../components/useProgress';
+import { fetchProgress, useProgressManager } from '../components/progress';
+import { STEP_LABEL } from '../../hooks/useProgress';
 import { useAuth } from '../components/AuthContext';
 import { useSocket } from '../components/socketContext';
 import { PageLoader } from '../components/spinner';
-import { useCatchUp } from '../components/useCatchUp';
+import { useCatchUp } from '../../hooks/useCatchUp';
+import { useJobDescription } from '../../hooks/useJobDescription';
+import { nextStep } from '../../lib/nextStep';
+import type { Step } from '../../types';
+
+const PRIMARY_BUTTON =
+  'inline-flex rounded-[10px] bg-neu-red px-7 py-3.5 text-[15px] font-bold leading-6 text-white hover:bg-red-700';
+const DISABLED_BUTTON =
+  'inline-flex rounded-[10px] bg-gray-100 px-7 py-3.5 text-[15px] font-bold leading-6 text-gray-400 cursor-not-allowed';
 
 const Dashboard = () => {
-  const { updateProgress, fetchProgress } = useProgressManager();
+  const { updateProgress } = useProgressManager();
   const socket = useSocket();
   const pathname = usePathname();
 
-  const steps = [
-    {
-      key: 'job_description',
-      label: STEP_LABEL.job_description,
-      path: '/jobdes',
-      emoji: '📝',
-      desc: 'Review your assigned job description.',
-    },
-    {
-      key: 'res_1',
-      label: STEP_LABEL.res_1,
-      path: '/res-review',
-      emoji: '📄',
-      desc: 'Individually review candidate resumes.',
-    },
-    {
-      key: 'res_2',
-      label: STEP_LABEL.res_2,
-      path: '/res-review-group',
-      emoji: '👥',
-      desc: 'Discuss resumes with your group.',
-    },
-    {
-      key: 'interview',
-      label: STEP_LABEL.interview,
-      path: '/interview-stage',
-      emoji: '🎤',
-      desc: 'Interview selected candidates.',
-    },
-    {
-      key: 'offer',
-      label: STEP_LABEL.offer,
-      path: '/makeOffer',
-      emoji: '💼',
-      desc: 'Decide which candidate to hire.',
-    },
-    {
-      key: 'employer',
-      label: STEP_LABEL.employer,
-      path: '/employerPanel',
-      emoji: '🚧',
-      desc: 'Coming Soon...',
-    },
-  ];
-
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
-  const [progress, setProgress] = useState<string>('none');
-  const [jobDescription, setJobDescription] = useState<string | null>(null);
-  const [_jobLoading, setJobLoading] = useState(true);
-  const [flipped, setFlipped] = useState(Array(steps.length).fill(false));
+  const [progress, setProgress] = useState<Step>('none');
   const { user, loading: userloading } = useAuth();
   const catchUp = useCatchUp(!!user);
+  const {
+    job,
+    loading: jobLoading,
+    error: jobError,
+    refetch: refetchJob,
+  } = useJobDescription(user, {
+    includeFile: false,
+    refetchOnJobUpdated: true,
+  });
 
-  const fetchJobDescription = useCallback(
-    async (userData: typeof user) => {
-      if (!userData?.group_id || !userData?.class) {
-        setJobDescription(null);
-        setJobLoading(false);
-        return;
-      }
-
-      try {
-        setJobLoading(true);
-        const response = await fetch(
-          `${API_BASE_URL}/jobs/assignment/${userData.group_id}/${userData.class}`,
-          { credentials: 'include' }
-        );
-
-        if (response.ok) {
-          const data = await response.json();
-          setJobDescription(data.job);
-        } else if (response.status === 404) {
-          setJobDescription(null);
-        } else {
-          console.error('Error fetching job description:', response.statusText);
-          setJobDescription(null);
-        }
-      } catch (error) {
-        console.error('Error fetching job description:', error);
-        setJobDescription(null);
-      } finally {
-        setJobLoading(false);
-      }
-    },
-    [user?.group_id, user?.class]
-  );
-
-  const refreshDashboardUI = useCallback(async () => {
+  const syncProgress = useCallback(async () => {
     if (!user) return;
-
-    try {
-      // Inline the job description fetch
-      const jobResponse = await fetch(
-        `${API_BASE_URL}/jobs/assignment/${user.group_id}/${user.class}`,
-        { credentials: 'include' }
-      );
-      if (jobResponse.ok) {
-        const jobData = await jobResponse.json();
-        setJobDescription(jobData.job);
-      }
-
-      // Inline the progress fetch
-      const progressResponse = await fetch(`${API_BASE_URL}/progress/user/${user.email}`, {
-        credentials: 'include',
-      });
-      if (progressResponse.ok) {
-        const progressData = await progressResponse.json();
-        const currentProgress = progressData.step || 'none';
-        setProgress(currentProgress);
-        localStorage.setItem('progress', currentProgress);
-      }
-
-      setFlipped(Array(steps.length).fill(false));
-    } catch (error) {
-      console.error('Error refreshing dashboard UI:', error);
-    }
-  }, [user?.group_id, user?.class]); // ✅ Only depends on user
+    const currentProgress = await fetchProgress(user);
+    setProgress(currentProgress);
+    localStorage.setItem('progress', currentProgress);
+  }, [user]);
 
   useEffect(() => {
-    if (!user) return;
-
-    const loadDashboardData = async () => {
-      await fetchJobDescription(user);
-      const currentProgress = await fetchProgress(user);
-      setProgress(currentProgress);
-      localStorage.setItem('progress', currentProgress);
-    };
-
-    loadDashboardData();
-  }, [user]); // ✅ Only depends on user
+    syncProgress();
+  }, [syncProgress]);
 
   useEffect(() => {
     if (!socket || !user) return;
@@ -161,10 +62,8 @@ const Dashboard = () => {
       socket.emit('joinGroup', roomId);
       // A jobUpdated sent while this socket was down went to a room it was not
       // in. Re-read the job and progress so the dashboard is not left stale.
-      await fetchJobDescription(user);
-      const currentProgress = await fetchProgress(user);
-      setProgress(currentProgress);
-      localStorage.setItem('progress', currentProgress);
+      await refetchJob();
+      await syncProgress();
     };
 
     socket.on('connect', handleReconnect);
@@ -172,18 +71,16 @@ const Dashboard = () => {
     return () => {
       socket.off('connect', handleReconnect);
     };
-  }, [socket, user]);
+  }, [refetchJob, socket, syncProgress, user]);
 
   const hasUpdatedPageRef = useRef(false);
 
   useEffect(() => {
     if (!socket || !user?.email) return;
 
-    // Emit socket events (these are fine to run multiple times)
     socket.emit('studentOnline', { studentId: user.email });
     socket.emit('studentPageChanged', { studentId: user.email, currentPage: pathname });
 
-    // Only update the database once per page visit
     if (hasUpdatedPageRef.current) return;
 
     const updateCurrentPage = async () => {
@@ -194,7 +91,7 @@ const Dashboard = () => {
           body: JSON.stringify({ page: 'dashboard', user_email: user.email }),
           credentials: 'include',
         });
-        hasUpdatedPageRef.current = true; // Mark as updated
+        hasUpdatedPageRef.current = true;
       } catch (error) {
         console.error('Error updating current page:', error);
       }
@@ -207,7 +104,6 @@ const Dashboard = () => {
     if (!socket || !user) return;
 
     const handleJobUpdated = async ({ job, reset }: { job: string; reset?: boolean }) => {
-      // Show popup with the job title (job is an array, so use job[0])
       setPopup({
         headline: 'You have been assigned a new job!',
         message: `You are an employer for ${job}!`,
@@ -223,11 +119,8 @@ const Dashboard = () => {
         localStorage.setItem('progress', 'job_description');
       }
 
-      // Refresh the entire dashboard (this will fetch the new job description)
-      await refreshDashboardUI();
-
-      // Reset all flipped cards
-      setFlipped(Array(steps.length).fill(false));
+      // useJobDescription refetches the new job itself.
+      await syncProgress();
     };
 
     const handleReceivePopup = ({ headline, message }: { headline: string; message: string }) => {
@@ -241,40 +134,7 @@ const Dashboard = () => {
       socket.off('jobUpdated', handleJobUpdated);
       socket.off('receivePopup', handleReceivePopup);
     };
-  }, [socket, user?.email, user?.group_id, user?.class, updateProgress]);
-
-  const isStepUnlocked = (stepKey: string) => {
-    // If no job description assigned, block all steps except job_description
-    if (!jobDescription && stepKey !== 'job_description') {
-      return false;
-    }
-
-    // If it's the job_description step but no job assigned, block it
-    if (stepKey === 'job_description' && !jobDescription) {
-      return false;
-    }
-
-    // If progress is "none", only allow job_description step if job is assigned
-    if (progress === 'none') {
-      return stepKey === 'job_description' && jobDescription;
-    }
-
-    const stepIndex = steps.findIndex((step) => step.key === stepKey);
-    const progressIndex = steps.findIndex((step) => step.key === progress);
-
-    const unlocked = stepIndex <= progressIndex;
-    return unlocked;
-  };
-
-  const handleFlip = (idx: number) => {
-    if (!isStepUnlocked(steps[idx].key)) return;
-    if (steps[idx].key === 'employer') return;
-    setFlipped((prev) => {
-      const newArr = [...prev];
-      newArr[idx] = !newArr[idx];
-      return newArr;
-    });
-  };
+  }, [socket, user, updateProgress, syncProgress]);
 
   if (userloading) {
     return <PageLoader />;
@@ -282,82 +142,67 @@ const Dashboard = () => {
 
   if (!user || user.affiliation !== 'student') return null;
 
-  return (
-    <div className="bg-sand font-rubik min-h-screen flex flex-col">
-      <div className="fixed inset-0 z-0">
-        <Slideshow />
-      </div>
+  const next = nextStep(progress, !!job);
+  const jobFailed = !job && (jobError === 'assignment' || jobError === 'network');
 
-      <div className="fixed inset-0 bg-sand/80 z-[5]" />
+  return (
+    <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <div className="flex-1 flex flex-col px-4 py-8 relative z-10">
-        <div className="font-extrabold text-3xl font-rubik text-northeasternBlack mb-6 text-center">
-          <h3>Progress Steps</h3>
-        </div>
-        <div className="flex-1 flex items-center justify-center">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-6xl">
-            {steps.map((step, idx) => {
-              const unlocked = isStepUnlocked(step.key);
-              const isEmployerPanel = step.key === 'employer';
-              return (
-                <div
-                  key={step.key}
-                  className={`flip-card w-full aspect-[4/3] min-h-[200px] max-h-[280px] max-w-[500px] mx-auto perspective cursor-pointer ${!unlocked || isEmployerPanel ? 'opacity-60 cursor-not-allowed' : ''}`}
-                  onClick={() => handleFlip(idx)}
-                  title={
-                    isEmployerPanel
-                      ? 'Coming Soon'
-                      : !jobDescription && step.key !== 'job_description'
-                        ? 'You need to be assigned a job description first.'
-                        : step.key === 'job_description' && !jobDescription
-                          ? 'You have not been assigned a job description yet.'
-                          : !unlocked
-                            ? 'Complete previous steps to unlock this stage.'
-                            : 'Click to flip'
-                  }
-                  style={{ pointerEvents: unlocked ? 'auto' : 'none' }}
-                >
-                  <div
-                    className={`relative w-full h-full transition-transform duration-500 ${flipped[idx] ? 'rotate-y-180' : ''}`}
-                    style={{ transformStyle: 'preserve-3d' }}
-                  >
-                    {/* Front Side */}
-                    <div
-                      className={`absolute w-full h-full ${!unlocked ? 'bg-gray-300' : 'bg-northeasternWhite'} border-2 border-northeasternRed text-white rounded-xl shadow-lg flex flex-col justify-center items-center font-semibold text-lg backface-hidden p-4`}
-                    >
-                      <span className="mb-2 text-northeasternRed text-center">{step.desc}</span>
-                      <span className="text-2xl">{step.emoji}</span>
-                      {(!unlocked || isEmployerPanel) && (
-                        <span className="text-4xl mt-4" title="Locked">
-                          🔒
-                        </span>
-                      )}
-                    </div>
-                    {/* Back Side */}
-                    <div className="absolute w-full h-full bg-northeasternWhite text-northeasternRed border-2 border-northeasternRed bg-opacity-50 rounded-xl shadow-lg flex flex-col justify-center items-center font-extrabold text-xl rotate-y-180 backface-hidden p-4">
-                      <a
-                        href={unlocked ? step.path : undefined}
-                        className={`mt-2 underline ${unlocked ? 'text-northeasternBlack' : 'text-gray-400 pointer-events-none'}`}
-                        style={{ pointerEvents: unlocked ? 'auto' : 'none' }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                        }}
-                      >
-                        <div className="mb-2 text-northeasternRed text-center">Go To</div>
-                        <div className="mb-2 text-northeasternRed text-center">{step.emoji}</div>
-                        <div className="mb-2 text-northeasternRed text-center">{step.label}</div>
-                      </a>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+      <main className="mx-auto max-w-[1168px] px-6 pb-16 pt-12">
+        <h1 className="text-[40px] font-bold leading-[48px] text-gray-900">Hi, {user.f_name}</h1>
+        <p className="mt-2 text-gray-500">Your class and session status.</p>
+
+        <section
+          aria-label="My class"
+          className="mt-8 max-w-[736px] rounded-2xl border border-gray-200 bg-white p-8 shadow-sm"
+        >
+          <div className="flex items-center justify-between">
+            <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs text-gray-700">
+              No session yet
+            </span>
+            <span className="text-xs text-gray-500">My class</span>
           </div>
-        </div>
-      </div>
-      <div className="relative z-10">
-        <Footer />
-      </div>
+          <h2 className="mt-4 text-[28px] font-bold leading-9 text-gray-900">Class {user.class}</h2>
+          <p className="mt-1 text-gray-500">
+            {user.group_id ? `Group ${user.group_id}` : 'Not in a group yet'}
+          </p>
+
+          <div className="my-6 border-t border-gray-200" />
+
+          {jobFailed ? (
+            <>
+              <p className="text-gray-900">Your group&apos;s job could not be loaded.</p>
+              <button type="button" onClick={refetchJob} className={`${PRIMARY_BUTTON} mt-6`}>
+                Retry
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="text-gray-900">
+                {job
+                  ? `Your group is hiring for ${job.title}.`
+                  : !user.group_id
+                    ? "Your professor hasn't put you in a group yet. You'll see it here as soon as they do."
+                    : jobLoading
+                      ? "Checking your group's job…"
+                      : "Your professor hasn't assigned your group a job yet. You'll see it here as soon as they do."}
+              </p>
+              <div className="mt-6">
+                {next ? (
+                  <Link href={next.route} className={PRIMARY_BUTTON}>
+                    {next.label}
+                  </Link>
+                ) : (
+                  <span aria-disabled="true" className={DISABLED_BUTTON}>
+                    Start: {STEP_LABEL.job_description}
+                  </span>
+                )}
+              </div>
+            </>
+          )}
+        </section>
+      </main>
+
       {popup && (
         <Popup headline={popup.headline} message={popup.message} onDismiss={() => setPopup(null)} />
       )}
@@ -379,24 +224,6 @@ const Dashboard = () => {
           }
         />
       )}
-
-      <style jsx>{`
-        .flip-card {
-          perspective: 1000px;
-        }
-        .flip-card > div {
-          transform-style: preserve-3d;
-        }
-        .rotate-y-180 {
-          transform: rotateY(180deg);
-        }
-        .backface-hidden {
-          backface-visibility: hidden;
-        }
-        .flip-card .rotate-y-180 .backface-hidden {
-          backface-visibility: hidden;
-        }
-      `}</style>
     </div>
   );
 };

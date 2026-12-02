@@ -1,16 +1,13 @@
 import type { Metadata } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
+import { Lato } from 'next/font/google';
 import './globals.css';
 import { SocketProvider } from './components/socketContext';
 import { AuthProvider } from './components/AuthContext';
+import { NotebookProvider } from './components/NotebookContext';
 
-const geistSans = Geist({
-  variable: '--font-geist-sans',
-  subsets: ['latin'],
-});
-
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
+const lato = Lato({
+  variable: '--font-lato',
+  weight: ['400', '700', '900'],
   subsets: ['latin'],
 });
 
@@ -25,10 +22,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+    // Smooth scrolling for the landing page's in-page links, skipped for anyone
+    // who asks for reduced motion. The data attribute tells Next.js to keep
+    // page-to-page navigation instant instead of scrolling from the old spot.
+    <html lang="en" data-scroll-behavior="smooth" className="motion-safe:scroll-smooth">
+      <body className={`${lato.variable} font-sans antialiased`}>
         <AuthProvider>
-          <SocketProvider>{children}</SocketProvider>
+          <SocketProvider>
+            <NotebookProvider>{children}</NotebookProvider>
+          </SocketProvider>
         </AuthProvider>
       </body>
     </html>

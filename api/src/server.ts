@@ -4,6 +4,12 @@ import { App } from './app';
 import { databaseService, dbErrorStatus } from './config/database';
 import { configurePassport } from './config/passport';
 import { initializeSocketHandlers } from './config/socket';
+import { backfillPdfText } from './config/pdfText';
+import { createPdfTextRepository } from './repository/pdfText.repository';
+import { createGeminiClient } from './config/geminiClient';
+import { IDLE_QUEUE, ScreeningWorker, startScreeningWorker } from './config/screeningQueue';
+import { createScreeningRepository, ScreeningRepository } from './repository/screening.repository';
+import { createUsersRepository } from './repository/users.repository';
 
 dotenv.config();
 
@@ -19,7 +25,7 @@ function assertRequiredEnv(): void {
   const secret = process.env.SESSION_SECRET;
 
   if (!secret) {
-    console.error('❌ SESSION_SECRET is not set. Refusing to start with forgeable sessions.');
+    console.error('SESSION_SECRET is not set. Refusing to start with forgeable sessions.');
     console.error(
       "   Generate one: node -e \"console.log(require('crypto')" +
         ".randomBytes(32).toString('hex'))\""
@@ -29,7 +35,7 @@ function assertRequiredEnv(): void {
 
   if (secret.length < MIN_SESSION_SECRET_LENGTH) {
     console.error(
-      `❌ SESSION_SECRET is ${secret.length} characters; at least ${MIN_SESSION_SECRET_LENGTH} are required.`
+      `SESSION_SECRET is ${secret.length} characters; at least ${MIN_SESSION_SECRET_LENGTH} are required.`
     );
     process.exit(1);
   }
@@ -50,10 +56,22 @@ function warnIfScaledOut(): void {
   const instances = Number.parseInt(raw, 10);
   if (Number.isFinite(instances) && instances > 1) {
     console.error(
-      `❌ INSTANCE_COUNT=${instances}. This API only works as a single replica: group ` +
+      `INSTANCE_COUNT=${instances}. This API only works as a single replica: group ` +
         'membership lives in process memory and there is no Socket.IO adapter, so a ' +
         'group split across replicas misses its own events. Scale back to 1.'
     );
+  }
+}
+
+// Without a Gemini key no worker runs: screens are still queued, and wait as
+// pending for the first start that has one.
+function startScreening(screening: ScreeningRepository): ScreeningWorker | null {
+  try {
+    return startScreeningWorker({ screening, client: createGeminiClient() });
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    console.warn(`Screening is off: ${reason}. Queued screens stay pending.`);
+    return null;
   }
 }
 
@@ -63,8 +81,14 @@ async function bootstrap() {
     warnIfScaledOut();
 
     const db = await databaseService.connect();
-    configurePassport(db);
-    const app = new App(db, databaseService.getPrisma());
+    const prisma = databaseService.getPrisma();
+    configurePassport(createUsersRepository(prisma));
+    const screening = createScreeningRepository(prisma);
+    const worker = startScreening(screening);
+    const app = new App(db, prisma, {
+      screening,
+      queue: worker ?? IDLE_QUEUE,
+    });
 
     // Mounted here, not in app.ts, because the pool and its limits belong to
     // databaseService. Express only dispatches the four-argument error handler
@@ -77,7 +101,7 @@ async function bootstrap() {
 
       db.query('SELECT 1', (err) => {
         if (err) {
-          console.error('❌ /health/db probe failed:', err);
+          console.error('/health/db probe failed:', err);
           res.status(dbErrorStatus(err)).json({ status: 'error', pool });
           return;
         }
@@ -97,8 +121,13 @@ async function bootstrap() {
 
     const PORT = parseInt(process.env.BACKEND_PORT || '10000', 10);
     app.listen(PORT);
+
+    // Not awaited: reading every class's PDFs must not hold up the healthcheck.
+    // The worker starts after it, so it never fails a resume whose text is
+    // still being extracted, and takes up any screens a restart left pending.
+    void backfillPdfText(createPdfTextRepository(prisma)).then(() => worker?.wake());
   } catch (error) {
-    console.error('❌ Failed to start server:', error);
+    console.error('Failed to start server:', error);
     process.exit(1);
   }
 }
@@ -108,13 +137,13 @@ async function bootstrap() {
 // so exiting would let one bad query kill the API mid-class and drop every
 // socket.
 process.on('unhandledRejection', (reason, promise) => {
-  console.error('❌ Unhandled Rejection at:', promise, 'reason:', reason);
+  console.error('Unhandled Rejection at:', promise, 'reason:', reason);
 });
 
 // An uncaught exception genuinely leaves the process in an undefined state, so
 // exiting is correct. Drain briefly first so in-flight responses can finish.
 process.on('uncaughtException', (error) => {
-  console.error('❌ Uncaught Exception, shutting down in 5s:', error);
+  console.error('Uncaught Exception, shutting down in 5s:', error);
   setTimeout(() => process.exit(1), 5000).unref();
 });
 

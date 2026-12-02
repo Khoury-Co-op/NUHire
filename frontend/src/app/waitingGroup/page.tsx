@@ -1,9 +1,9 @@
 'use client';
 export const dynamic = 'force-dynamic';
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+import { API_BASE_URL } from '../../lib/api';
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import Image from 'next/image';
+import Footer from '../components/footer';
 import Slideshow from '../components/slideshow';
 import { useSocket } from '../components/socketContext';
 import Facts from '../components/facts';
@@ -22,10 +22,13 @@ export default function WaitingGroupPage() {
     }
 
     try {
-      const response = await fetch(`${API_BASE_URL}/groups/status/${user.class}/${user.group_id}`, {
-        method: 'GET',
-        credentials: 'include',
-      });
+      const response = await fetch(
+        `${API_BASE_URL}/groups/started/${user.class}/${user.group_id}`,
+        {
+          method: 'GET',
+          credentials: 'include',
+        }
+      );
 
       if (!response.ok) {
         console.error('Group status request failed:', response.status, response.statusText);
@@ -125,7 +128,7 @@ export default function WaitingGroupPage() {
 
   if (!user) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-sand">
+      <div className="flex items-center justify-center min-h-screen bg-white">
         <div className="text-center">
           <h2 className="text-2xl font-bold mb-4">Please log in to continue</h2>
         </div>
@@ -134,38 +137,36 @@ export default function WaitingGroupPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-sand font-rubik">
+    <div className="flex flex-col min-h-screen bg-white">
       {/* Background Slideshow */}
       <div className="fixed inset-0 z-0">
         <Slideshow />
       </div>
 
       {/* Overlay */}
-      <div className="fixed inset-0 bg-sand/80 z-[5]" />
+      <div className="fixed inset-0 bg-white/80 z-[5]" />
 
       {/* Main Content */}
       <div className="z-10 flex flex-col items-center justify-center relative flex-grow p-8">
         <div className="max-w-2xl w-full text-center">
           <div className="mb-8">
-            <h1 className="text-4xl font-extrabold text-northeasternRed mb-4">
-              Waiting for Teacher
-            </h1>
-            <p className="text-xl text-northeasternBlack mb-4">
+            <h1 className="text-4xl font-extrabold text-neu-red mb-4">Waiting for Teacher</h1>
+            <p className="text-xl text-black mb-4">
               Hello, {user.f_name} {user.l_name}!
             </p>
-            {user.class && <p className="text-lg text-navy mb-6">Class CRN: {user.class}</p>}
+            {user.class && <p className="text-lg text-black mb-6">Class CRN: {user.class}</p>}
           </div>
 
-          <div className="bg-white rounded-lg shadow-lg border-4 border-northeasternBlack p-8 mb-8">
+          <div className="bg-white rounded-lg shadow-lg border-4 border-black p-8 mb-8">
             <div className="flex flex-col items-center space-y-6">
               <div className="relative">
-                <div className="w-20 h-20 border-4 border-northeasternRed border-t-transparent rounded-full animate-spin"></div>
+                <div className="w-20 h-20 border-4 border-neu-red border-t-transparent rounded-full animate-spin"></div>
                 <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="w-12 h-12 bg-northeasternRed rounded-full opacity-20 animate-pulse"></div>
+                  <div className="w-12 h-12 bg-neu-red rounded-full opacity-20 animate-pulse"></div>
                 </div>
               </div>
               <div className="text-center">
-                <h2 className="text-2xl font-bold text-navy mb-4">
+                <h2 className="text-2xl font-bold text-black mb-4">
                   Waiting for Teacher to allow Start
                 </h2>
                 <Facts />
@@ -175,18 +176,7 @@ export default function WaitingGroupPage() {
         </div>
       </div>
 
-      {/* Footer */}
-      <footer className="w-full flex justify-center p-2 bg-navy/90 backdrop-blur-sm shadow-md font-rubik text-2xl z-20">
-        <a
-          className="flex items-center text-wood hover:text-blue-300 transition-colors duration-200"
-          href="https://discord.com/invite/jyvzqyJHy6"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image src="/discord.svg" alt="Discord icon" width={25} height={25} />
-          <span className="ml-2">Join our Discord</span>
-        </a>
-      </footer>
+      <Footer />
     </div>
   );
 }
