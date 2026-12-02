@@ -125,7 +125,6 @@ export class JobController {
   constructor(
     private db: Pool,
     private io: SocketIOServer,
-    private onlineStudents: Record<string, string>,
     private screens: Screens
   ) {}
 

@@ -36,7 +36,6 @@ export class App {
   public server: HTTPServer;
   public io: SocketIOServer;
   private sessionStore?: session.Store;
-  public onlineStudents: Record<string, string> = {};
 
   constructor(
     private db: Pool,
@@ -184,7 +183,7 @@ export class App {
     this.app.use('/resume', resumeRoutes(this.db, this.io, this.screens));
     this.app.use('/resume_pdf', resumePdfRoutes(this.db, this.io, this.screens));
     this.app.use('/interview', interviewRoutes(this.db, this.io));
-    this.app.use('/jobs', jobRoutes(this.db, this.io, this.onlineStudents, this.screens));
+    this.app.use('/jobs', jobRoutes(this.db, this.io, this.screens));
     this.app.use('/groups', groupRoutes(this.db, this.io));
     this.app.use('/moderator', moderatorRoutes(this.db, this.prisma));
     this.app.use('/notes', noteRoutes(this.prisma));
@@ -197,7 +196,7 @@ export class App {
     this.app.use('/uploads', uploadedFileRoutes());
     this.app.use('/csv', csvRoutes(this.db, this.io));
     this.app.use('/facts', factsRoutes(this.prisma, this.io));
-    this.app.use('/delete', deleteRoutes(this.db, this.io, this.onlineStudents, this.screens));
+    this.app.use('/delete', deleteRoutes(this.db, this.io, this.screens));
 
     // Last, so a throw inside a route gets a 500 instead of a hanging request.
     // Express only treats a handler as an error handler when it has all four
