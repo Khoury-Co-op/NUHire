@@ -1,7 +1,3 @@
-// ============================================
-// src/controller/candidate.controller.ts
-// ============================================
-
 import { Response } from 'express';
 import { AuthRequest } from '../models/AuthRequest';
 import { Pool } from 'mysql2';
@@ -75,37 +71,6 @@ export class CandidateController {
     });
   };
 
-  getAllCandidates = (req: AuthRequest, res: Response): void => {
-    this.db.query('SELECT * FROM Candidates', (err, results) => {
-      if (err) {
-        // Returning err.message told the browser the table and column names.
-        console.error('Error fetching candidates:', err);
-        res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch candidates' });
-        return;
-      }
-      res.json(results);
-    });
-  };
-
-  getCandidateById = (req: AuthRequest, res: Response): void => {
-    const { id } = req.params;
-    this.db.query('SELECT * FROM Candidates WHERE id = ?', [id], (err, results: any[]) => {
-      if (err) {
-        console.error(`Error fetching candidate ${id}:`, err);
-        res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch candidate' });
-        return;
-      }
-      // An unknown id used to send res.json(undefined), which is a 200 with an
-      // empty body: the caller's response.json() then throws "Unexpected end of
-      // JSON input" and the page breaks somewhere unrelated to the real cause.
-      if (results.length === 0) {
-        res.status(404).json({ error: 'Candidate not found' });
-        return;
-      }
-      res.json(results[0]);
-    });
-  };
-
   getCandidateByResumeNumber = (req: AuthRequest, res: Response): void => {
     const { resume_number } = req.params;
     this.db.query(
@@ -145,9 +110,8 @@ export class CandidateController {
         res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch candidate' });
         return;
       }
-      // interview-stage/page.tsx catches a rejected request and drops that
-      // candidate. The old empty 200 body instead produced a card with every
-      // field undefined and no video, which looked like a broken video player.
+      // A 404 lets interview-stage/page.tsx drop the candidate; an empty 200
+      // would render a card with every field undefined.
       if (results.length === 0) {
         res.status(404).json({ error: 'Candidate not found' });
         return;
