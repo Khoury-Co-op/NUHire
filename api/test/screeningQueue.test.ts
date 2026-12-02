@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GeminiClient } from '../src/config/gemini';
+import { GeminiClient, GeminiHttpError } from '../src/config/gemini';
 import { ScreeningWorker, startScreeningWorker } from '../src/config/screeningQueue';
 import {
   ScreeningInputs,
@@ -151,6 +151,22 @@ describe('startScreeningWorker', () => {
 
     await worker(db.screening, generate).idle();
     expect(db.statuses()).toEqual(['1:done', '2:failed', '3:done']);
+  });
+
+  it("waits out a 503's backoff on the worker's own clock, then finishes the screen", async () => {
+    quiet();
+    const db = database([1]);
+    const generate = vi
+      .fn<GeminiClient['generate']>()
+      .mockRejectedValueOnce(new GeminiHttpError(503, 4_000))
+      .mockResolvedValueOnce(REPLY);
+    const sleep = vi.fn(async () => {});
+
+    await worker(db.screening, generate, { sleep }).idle();
+
+    expect(db.statuses()).toEqual(['1:done']);
+    // The Retry-After wait, then the usual pause after a screen.
+    expect(sleep.mock.calls).toEqual([[4_000], [6000]]);
   });
 
   it('marks a row failed when reading its inputs throws, and screens the rest', async () => {

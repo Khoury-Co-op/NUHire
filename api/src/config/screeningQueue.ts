@@ -9,7 +9,8 @@
 // One at a time, with PAUSE_MS after each screen that called Gemini, holds the
 // worker to about 10 screens a minute, so a class's uploads trickle in rather
 // than burst at a free-tier requests-per-minute limit. Google does not publish
-// that limit for this model; a 429 is a failed call, retried once.
+// that limit for this model; a 429 is retried after a backoff, as
+// geminiRetry.ts describes.
 //
 // A screen that fails is marked failed and the worker moves on, so one bad
 // resume never holds up the rest. If even that write fails, the database is
@@ -101,7 +102,7 @@ export function startScreeningWorker({
         return 'skipped';
       }
       return await screenResume(
-        { client, screening, allowRealResumes },
+        { client, screening, allowRealResumes, sleep },
         {
           screen,
           job: { ...inputs.job, text: inputs.job.text },
