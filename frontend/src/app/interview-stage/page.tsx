@@ -3,7 +3,6 @@ export const dynamic = 'force-dynamic';
 import React, { useEffect, useState } from 'react';
 import Instructions from '@/app/components/instructions';
 import { useProgress } from '@/hooks/useProgress';
-import Footer from '@/app/components/footer';
 import { usePathname } from 'next/navigation';
 import { useSocket } from '@/app/components/socketContext';
 import RatingSlider from '@/app/components/ratingSlider';
@@ -612,7 +611,6 @@ export default function Interview() {
             </div>
           </div>
         </div>
-        <Footer />
       </div>
     );
   }
@@ -644,7 +642,6 @@ export default function Interview() {
             </div>
           </div>
         </div>
-        <Footer />
       </div>
     );
   }
@@ -943,8 +940,6 @@ export default function Interview() {
               : 'Next: Make Offer →'}
         </button>
       </div>
-
-      <Footer />
 
       {/* Popup component */}
       {popup && (

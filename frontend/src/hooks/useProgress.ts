@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/app/components/AuthContext';
 import { fetchProgress } from '@/app/components/progress';
 import { useSocket } from '@/app/components/socketContext';
@@ -54,6 +54,9 @@ const allowedRoutes: Record<string, string[]> = {
   '/jobdes': ['job_description', 'res_1', 'res_2', 'interview', 'offer', 'employer'],
   '/res-review': ['res_1', 'res_2', 'interview', 'offer', 'employer'],
   '/res-review-group': ['res_2', 'interview', 'offer', 'employer'],
+  // Scores are shown only after each student's own votes, so they cannot sway
+  // them (docs/ATS_DECISION.md). Not a step: no STEP_TO_ROUTE entry.
+  '/screener': ['res_2', 'interview', 'offer', 'employer'],
   '/interview-stage': ['interview', 'offer', 'employer'],
   '/makeOffer': ['offer', 'employer'],
   '/employerPanel': ['employer'],
@@ -66,8 +69,14 @@ export const furthestStep = (a: Step, b: Step): Step =>
 const isStep = (value: string | null): value is Step =>
   (STEP_ORDER as (string | null)[]).includes(value);
 
-export const useProgress = () => {
+/**
+ * Sends a student who has not reached this page back to their step. Returns
+ * true once the check has let them stay, so a page can hold back what a
+ * student further behind must not see until then.
+ */
+export const useProgress = (): boolean => {
   const { user, loading } = useAuth();
+  const [cleared, setCleared] = useState(false);
   const socket = useSocket();
 
   // A job reset erases the group's work and puts Progress back to
@@ -89,7 +98,10 @@ export const useProgress = () => {
 
   useEffect(() => {
     const currentPath = window.location.pathname;
-    if (!(currentPath in allowedRoutes)) return;
+    if (!(currentPath in allowedRoutes)) {
+      setCleared(true);
+      return;
+    }
 
     // Nothing is decided until auth has resolved, so a student with no progress
     // cached on this device (a second browser, a cleared cache) is not bounced
@@ -111,7 +123,10 @@ export const useProgress = () => {
       const cachedStep = isStep(cached) ? cached : 'none';
       const progress = furthestStep(serverStep, cachedStep);
 
-      if (allowedRoutes[currentPath].includes(progress)) return;
+      if (allowedRoutes[currentPath].includes(progress)) {
+        setCleared(true);
+        return;
+      }
 
       // Step names are not routes, so translate; an unrecognised step goes to
       // the dashboard rather than a 404.
@@ -124,4 +139,6 @@ export const useProgress = () => {
       cancelled = true;
     };
   }, [loading, user]);
+
+  return cleared;
 };
