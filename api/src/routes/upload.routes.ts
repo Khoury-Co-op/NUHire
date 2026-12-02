@@ -37,7 +37,6 @@ export default (): Router => {
 
   // Advisor only. Filenames are server-generated and the content must start
   // with %PDF-; see upload.middleware.ts (SEC-9).
-  router.post('/', requireAdmin, upload.single('file'), uploadController.uploadFile);
   router.post('/resume', requireAdmin, upload.single('resume'), uploadController.uploadResume);
   router.post('/job', requireAdmin, upload.single('jobDescription'), uploadController.uploadJob);
 
