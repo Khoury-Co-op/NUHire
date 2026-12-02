@@ -49,7 +49,7 @@ export default function InstructionsPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-white">
+    <div className="flex flex-1 flex-col bg-white">
       <div className="fixed inset-0 z-0">
         <Slideshow />
       </div>

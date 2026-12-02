@@ -43,7 +43,7 @@ export default function AboutPage() {
   }
 
   return (
-    <div className="relative min-h-screen w-full overflow-hidden flex flex-col">
+    <div className="relative flex w-full flex-1 flex-col overflow-hidden">
       <div className="fixed inset-0 z-0">
         <Slideshow />
       </div>
