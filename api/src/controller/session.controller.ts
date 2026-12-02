@@ -44,14 +44,11 @@ export class SessionController {
     }
   };
 
+  // A class with no live session is a normal answer, so it is 200 with null:
+  // a dashboard polling for it would otherwise log a 404 every time.
   getLive = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
-      const session = await this.sessions.findLive(classIdOf(req));
-      if (!session) {
-        res.status(404).json({ error: 'This class has no live session' });
-        return;
-      }
-      res.json(session);
+      res.json(await this.sessions.findLive(classIdOf(req)));
     } catch (error) {
       console.error('Error fetching live session:', error);
       res.status(dbErrorStatus(error)).json({ error: 'Failed to fetch session' });

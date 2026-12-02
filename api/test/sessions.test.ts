@@ -31,7 +31,7 @@ function fakeRepo() {
   };
 }
 
-function fakeReq(body: object = {}) {
+function fakeReq(body?: object) {
   return { params: { classId: '101' }, body } as unknown as AuthRequest;
 }
 
@@ -68,7 +68,7 @@ describe('start', () => {
     async (body) => {
       const repo = fakeRepo();
       const res = fakeRes();
-      await new SessionController(repo).start(fakeReq(body as object), res);
+      await new SessionController(repo).start(fakeReq(body), res);
       expect(res.status).toHaveBeenCalledWith(400);
       expect(repo.start).not.toHaveBeenCalled();
     }
@@ -104,7 +104,7 @@ describe('end', () => {
 });
 
 describe('getLive and list', () => {
-  it('returns the live session, or 404 when there is none', async () => {
+  it('returns the live session, or null when there is none', async () => {
     const repo = fakeRepo();
     const found = fakeRes();
     await new SessionController(repo).getLive(fakeReq(), found);
@@ -113,7 +113,8 @@ describe('getLive and list', () => {
     repo.findLive.mockResolvedValueOnce(null);
     const missing = fakeRes();
     await new SessionController(repo).getLive(fakeReq(), missing);
-    expect(missing.status).toHaveBeenCalledWith(404);
+    expect(missing.status).not.toHaveBeenCalled();
+    expect(missing.json).toHaveBeenCalledWith(null);
   });
 
   it("lists the class's sessions, past ones included", async () => {
