@@ -36,7 +36,6 @@ export default (db: Pool, io: SocketIOServer): Router => {
 
   // Students read their own group's state from these.
   router.get('/started/:classId/:groupId', requireAuth, groupController.getGroupStarted);
-  router.get('/status/:classId/:groupId', requireAuth, groupController.getGroupStatus);
   router.get('/seen', requireAuth, groupController.getGroupsSeen);
   router.get('/getProgress/:classId/:groupId', requireAuth, groupController.getProgress);
   // The non-socket way to ask whether the group's barrier is open. A student

@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { API_BASE_URL } from '../lib/api';
-import { dropOtherUsersKeys, userScope } from '../lib/userStorage';
-import type { InterviewRating } from '../types';
+import { API_BASE_URL } from '@/lib/api';
+import { dropOtherUsersKeys, userScope } from '@/lib/userStorage';
+import type { InterviewRating } from '@/types';
 
 const STORAGE_PREFIX = 'interviewStage';
 

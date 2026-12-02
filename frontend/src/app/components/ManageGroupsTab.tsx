@@ -15,8 +15,8 @@ import { GroupCard, type ScrollState } from './manageGroups/GroupCard';
 import { useClassGroups } from './manageGroups/useClassGroups';
 import { useOffers } from './manageGroups/useOffers';
 import { useAuth } from './AuthContext';
-import type { JobOption, Student } from '../../types';
-import { API_BASE_URL } from '../../lib/api';
+import type { JobOption, Student } from '@/types';
+import { API_BASE_URL } from '@/lib/api';
 
 export function ManageGroupsTab() {
   const { user, loading: userloading } = useAuth();

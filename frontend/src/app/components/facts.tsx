@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { useSocket } from './socketContext';
 import { useAuth } from './AuthContext';
-import { API_BASE_URL } from '../../lib/api';
+import { API_BASE_URL } from '@/lib/api';
 
 interface Fact {
   fact: string;

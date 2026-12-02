@@ -1,14 +1,14 @@
 'use client';
-import { API_BASE_URL } from '../../lib/api';
+import { API_BASE_URL } from '@/lib/api';
 
 import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
-import Footer from '../components/footer';
-import Slideshow from '../components/slideshow';
-import Popup from '../components/popup';
+import ModNavbarBrand from '@/app/components/mod-navbar-brand';
+import Footer from '@/app/components/footer';
+import Slideshow from '@/app/components/slideshow';
+import Popup from '@/app/components/popup';
 import { useRouter } from 'next/navigation';
-import { PageLoader } from '../components/spinner';
-import type { ClassModerator } from '../../types';
+import { PageLoader } from '@/app/components/spinner';
+import type { ClassModerator } from '@/types';
 
 const ModDashboard = () => {
   const [info, setInfo] = useState<ClassModerator[]>([]);
@@ -192,17 +192,7 @@ const ModDashboard = () => {
         <Slideshow />
       </div>
       <div className="fixed inset-0 bg-white/80 z-[5]" />
-      <nav className="navbar w-full relative">
-        {/* Top bar */}
-        <div className="bg-black text-white flex items-center justify-center px-6 py-4 border-b-4 border-neu-red w-full">
-          <Link
-            href="/advisor-dashboard"
-            className="text-3xl text-center font-bold text-neu-red drop-shadow-lg"
-          >
-            NUHire
-          </Link>
-        </div>
-      </nav>
+      <ModNavbarBrand />
       <div className="flex-1 flex flex-col px-4 py-8 z-10">
         <h1 className="text-3xl font-extrabold text-neu-red text-center mb-8">
           Admin Class Management

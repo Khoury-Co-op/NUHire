@@ -1,28 +1,28 @@
 'use client';
 export const dynamic = 'force-dynamic';
 import React, { useEffect, useState } from 'react';
-import Instructions from '../components/instructions';
-import { useProgress } from '../../hooks/useProgress';
-import Footer from '../components/footer';
+import Instructions from '@/app/components/instructions';
+import { useProgress } from '@/hooks/useProgress';
+import Footer from '@/app/components/footer';
 import { usePathname } from 'next/navigation';
-import { useSocket } from '../components/socketContext';
-import RatingSlider from '../components/ratingSlider';
-import Popup from '../components/popup';
-import { useAuth } from '../components/AuthContext';
-import { useCurrentPage } from '../../hooks/useCurrentPage';
-import { useJobDescription } from '../../hooks/useJobDescription';
-import { useProgressManager } from '../components/progress';
-import { useInterviewProgress } from '../../hooks/useInterviewProgress';
-import Facts from '../components/facts';
+import { useSocket } from '@/app/components/socketContext';
+import RatingSlider from '@/app/components/ratingSlider';
+import Popup from '@/app/components/popup';
+import { useAuth } from '@/app/components/AuthContext';
+import { useCurrentPage } from '@/hooks/useCurrentPage';
+import { useJobDescription } from '@/hooks/useJobDescription';
+import { useProgressManager } from '@/app/components/progress';
+import { useInterviewProgress } from '@/hooks/useInterviewProgress';
+import Facts from '@/app/components/facts';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
 import { Document, Page, pdfjs } from 'react-pdf';
-import { API_BASE_URL } from '../../lib/api';
-import { pdfSource } from '../../lib/pdfSource';
-import { PageLoader, Spinner } from '../components/spinner';
-import { CURVEBALL_COLUMN, NO_SHOW_SCORE, RATING_COLUMN, RATING_LABEL } from '../../lib/ratings';
-import type { Resume } from '../../types';
-import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
+import { API_BASE_URL } from '@/lib/api';
+import { pdfSource } from '@/lib/pdfSource';
+import { PageLoader, Spinner } from '@/app/components/spinner';
+import { CURVEBALL_COLUMN, NO_SHOW_SCORE, RATING_COLUMN, RATING_LABEL } from '@/lib/ratings';
+import type { Resume } from '@/types';
+import { useShowInstructionsListener } from '@/hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',

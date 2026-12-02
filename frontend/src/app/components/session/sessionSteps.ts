@@ -1,5 +1,5 @@
-import type { Step } from '../../../types';
-import { STEP_ORDER, STEP_TO_ROUTE } from '../../../hooks/useProgress';
+import type { Step } from '@/types';
+import { STEP_ORDER, STEP_TO_ROUTE } from '@/hooks/useProgress';
 
 // The four steps a student sees. Progress.step still has seven values, so each
 // stage lists the ones it covers: res_2 is the group shortlist, which is part of
