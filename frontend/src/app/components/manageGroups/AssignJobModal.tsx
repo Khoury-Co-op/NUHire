@@ -1,6 +1,6 @@
 'use client';
 
-import type { JobOption } from '../../../types';
+import type { JobOption } from '@/types';
 
 interface AssignJobModalProps {
   groupId: number | null;

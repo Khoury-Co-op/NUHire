@@ -1,25 +1,25 @@
 'use client';
 export const dynamic = 'force-dynamic';
-import { API_BASE_URL } from '../../lib/api';
+import { API_BASE_URL } from '@/lib/api';
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
-import { useProgress } from '../../hooks/useProgress';
+import { useProgress } from '@/hooks/useProgress';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
 import { Document, Page, pdfjs } from 'react-pdf';
-import { pdfSource } from '../../lib/pdfSource';
-import { dropOtherUsersKeys, userScope } from '../../lib/userStorage';
-import Footer from '../components/footer';
-import Popup from '../components/popup';
+import { pdfSource } from '@/lib/pdfSource';
+import { dropOtherUsersKeys, userScope } from '@/lib/userStorage';
+import Footer from '@/app/components/footer';
+import Popup from '@/app/components/popup';
 import { usePathname } from 'next/navigation';
-import Instructions from '../components/instructions';
-import { useProgressManager } from '../components/progress';
-import { useSocket } from '../components/socketContext';
-import Facts from '../components/facts';
-import { useAuth } from '../components/AuthContext';
-import { useCurrentPage } from '../../hooks/useCurrentPage';
-import { useJobDescription } from '../../hooks/useJobDescription';
-import { PageLoader, Spinner } from '../components/spinner';
-import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
+import Instructions from '@/app/components/instructions';
+import { useProgressManager } from '@/app/components/progress';
+import { useSocket } from '@/app/components/socketContext';
+import Facts from '@/app/components/facts';
+import { useAuth } from '@/app/components/AuthContext';
+import { useCurrentPage } from '@/hooks/useCurrentPage';
+import { useJobDescription } from '@/hooks/useJobDescription';
+import { PageLoader, Spinner } from '@/app/components/spinner';
+import { useShowInstructionsListener } from '@/hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -964,8 +964,15 @@ export default function ResumesPage() {
               className={`${fadingEffect ? 'fade-out' : 'fade-in'} h-full w-full overflow-auto flex [justify-content:safe_center]`}
               ref={resumeRef}
             >
+              {/* Keyed by URL so each PDF gets its own Document. react-pdf 9
+                  keeps a document that finishes loading after its file prop
+                  has changed, then destroys it, and the Page crashes asking it
+                  for page 1. On a reload after any decision, the saved
+                  decisions move the index off resume 1 while resume 1 is
+                  still loading, which crashed the page. */}
               {showJobDescription && currentJobDescFile ? (
                 <Document
+                  key={currentJobDescFile}
                   file={pdfSource(currentJobDescFile)}
                   onLoadError={console.error}
                   onLoadSuccess={({ numPages }) => {
@@ -986,6 +993,7 @@ export default function ResumesPage() {
                 </Document>
               ) : currentResumeFile ? (
                 <Document
+                  key={currentResumeFile}
                   file={pdfSource(currentResumeFile)}
                   onLoadError={console.error}
                   onLoadSuccess={() => {

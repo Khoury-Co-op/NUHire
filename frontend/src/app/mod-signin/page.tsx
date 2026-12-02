@@ -1,10 +1,10 @@
 'use client';
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Slideshow from '../components/slideshow';
-import ModNavbarBrand from '../components/mod-navbar-brand';
-import Popup from '../components/popup';
-import { API_BASE_URL } from '../../lib/api';
+import Slideshow from '@/app/components/slideshow';
+import ModNavbarBrand from '@/app/components/mod-navbar-brand';
+import Popup from '@/app/components/popup';
+import { API_BASE_URL } from '@/lib/api';
 
 export default function ModeratorSignIn() {
   const [username, setUsername] = useState('');
