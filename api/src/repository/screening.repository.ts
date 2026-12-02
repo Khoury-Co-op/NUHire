@@ -1,8 +1,12 @@
 import path from 'path';
 import { DEFAULT_RESUME_PDFS, PrismaDb } from '../config/database';
+import { RESUME_PACK } from '../config/resumePack';
+import { RES_REVIEW_BARRIER_STEP } from '../config/socket';
+import { STEP_ORDER } from '../config/steps';
 import { Prisma, Screening_Results } from '../generated/prisma/client';
 import { DbBool } from '../models/DbBool';
 import { GroupKey } from '../models/GroupKey';
+import { User } from '../models/User';
 import { withUniqueRetry } from './writes';
 import {
   KeywordChange,
@@ -50,6 +54,14 @@ export interface ScreeningRepository {
   isSample(group: GroupKey, target: ScreeningTarget): Promise<DbBool | null>;
   /** The group's results against one posting, by resume id. */
   listForGroup(group: GroupKey, jobId: number): Promise<ScreeningResult[]>;
+  /** The group's result for one resume against one posting; null if never queued. */
+  findOne(group: GroupKey, target: ScreeningTarget): Promise<ScreeningResult | null>;
+  /**
+   * Whether the student has finished their own resume review in this group:
+   * they completed its barrier here, or their Progress in this class and group
+   * is past it. A Progress row from another group says nothing about this one.
+   */
+  finishedOwnReview(group: GroupKey, student: Pick<User, 'id' | 'email'>): Promise<boolean>;
   /**
    * Stores a finished screen on the run it started on. False if the resume
    * was never queued or has been queued again since.
@@ -80,10 +92,12 @@ const runKey = ({ group, run, ...target }: ScreeningRun) => ({
 const keywords = (value: Prisma.JsonValue): string[] =>
   Array.isArray(value) ? value.filter((word): word is string => typeof word === 'string') : [];
 
-const SAMPLE_FILES = new Set(DEFAULT_RESUME_PDFS.map((pdf) => path.basename(pdf.file_path)));
+const SAMPLE_FILES = new Set(
+  [...DEFAULT_RESUME_PDFS, ...RESUME_PACK].map((pdf) => path.basename(pdf.file_path))
+);
 
-// Uploads are stored under a random name, so only a seeded sample has a
-// sample's file name, and only its text is read for the screen.
+// Uploads are stored under a random name, so only a seeded sample or a pack
+// resume has a sample's file name, and only its text is read for the screen.
 const isSampleFile = (filePath: string): boolean => SAMPLE_FILES.has(path.basename(filePath));
 
 const CLEARED = {
@@ -230,6 +244,39 @@ export function createScreeningRepository(db: PrismaDb): ScreeningRepository {
         orderBy: { resume_id: 'asc' },
       });
       return rows.map(toResult);
+    },
+
+    findOne: async (group, target) => {
+      const row = await db.screening_Results.findUnique({
+        where: { class_group_id_job_id_resume_id: rowKey(group, target) },
+      });
+      return row ? toResult(row) : null;
+    },
+
+    finishedOwnReview: async ({ groupId, classId }, { id, email }) => {
+      const [completion, progress] = await Promise.all([
+        db.step_Completion.findUnique({
+          where: {
+            student_id_class_group_id_step: {
+              student_id: id,
+              class: classId,
+              group_id: groupId,
+              step: RES_REVIEW_BARRIER_STEP,
+            },
+          },
+          select: { student_id: true },
+        }),
+        db.progress.findUnique({
+          where: { email },
+          select: { crn: true, group_id: true, step: true },
+        }),
+      ]);
+      if (completion) return true;
+      if (!progress?.step || progress.crn !== classId || progress.group_id !== groupId) {
+        return false;
+      }
+      const order: readonly string[] = STEP_ORDER;
+      return order.indexOf(progress.step) > order.indexOf(RES_REVIEW_BARRIER_STEP);
     },
 
     saveDone: async (screen, outcome) => {
