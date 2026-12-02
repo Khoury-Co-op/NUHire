@@ -1,0 +1,166 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { Response } from 'express';
+import { SessionController } from '../src/controller/session.controller';
+import { Prisma } from '../src/generated/prisma/client';
+import type { ClassSession } from '../src/models/ClassSession';
+import type { AuthRequest } from '../src/models/AuthRequest';
+import {
+  createSessionRepository,
+  type SessionRepository,
+} from '../src/repository/session.repository';
+import type { DbClient } from '../src/config/database';
+
+// A class has at most one live session. The routes sit behind
+// requireClassModerator, so these tests cover what happens after that check.
+
+const SESSION: ClassSession = {
+  id: 7,
+  classId: 101,
+  status: 'live',
+  mode: 'self',
+  startedAt: new Date('2026-12-02T15:00:00Z'),
+  endedAt: null,
+};
+
+function fakeRepo() {
+  return {
+    start: vi.fn<SessionRepository['start']>(async () => SESSION),
+    end: vi.fn<SessionRepository['end']>(async () => true),
+    findLive: vi.fn<SessionRepository['findLive']>(async () => SESSION),
+    list: vi.fn<SessionRepository['list']>(async () => [SESSION]),
+  };
+}
+
+function fakeReq(body: object = {}) {
+  return { params: { classId: '101' }, body } as unknown as AuthRequest;
+}
+
+function fakeRes() {
+  const res = { status: vi.fn(), json: vi.fn() };
+  res.status.mockReturnValue(res);
+  return res as unknown as Response & {
+    status: ReturnType<typeof vi.fn>;
+    json: ReturnType<typeof vi.fn>;
+  };
+}
+
+describe('start', () => {
+  it('starts a session for the class in the URL and answers 201', async () => {
+    const repo = fakeRepo();
+    const res = fakeRes();
+    await new SessionController(repo).start(fakeReq({ mode: 'instructor' }), res);
+    expect(repo.start).toHaveBeenCalledWith(101, 'instructor');
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(res.json).toHaveBeenCalledWith(SESSION);
+  });
+
+  it('refuses a second live session with 409', async () => {
+    const repo = fakeRepo();
+    repo.start.mockResolvedValueOnce(null);
+    const res = fakeRes();
+    await new SessionController(repo).start(fakeReq({ mode: 'self' }), res);
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith({ error: 'This class already has a live session' });
+  });
+
+  it.each([{}, { mode: 'fast' }, { mode: 5 }, undefined])(
+    'answers 400 without touching the database for body %j',
+    async (body) => {
+      const repo = fakeRepo();
+      const res = fakeRes();
+      await new SessionController(repo).start(fakeReq(body as object), res);
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(repo.start).not.toHaveBeenCalled();
+    }
+  );
+
+  it('hides a database error behind a fixed message', async () => {
+    const repo = fakeRepo();
+    repo.start.mockRejectedValueOnce(new Error('ER_SECRET at 10.0.0.5'));
+    const res = fakeRes();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await new SessionController(repo).start(fakeReq({ mode: 'self' }), res);
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).toHaveBeenCalledWith({ error: 'Failed to start session' });
+  });
+});
+
+describe('end', () => {
+  it('ends the live session', async () => {
+    const repo = fakeRepo();
+    const res = fakeRes();
+    await new SessionController(repo).end(fakeReq(), res);
+    expect(repo.end).toHaveBeenCalledWith(101);
+    expect(res.json).toHaveBeenCalledWith({ message: 'Session ended' });
+  });
+
+  it('answers 404 when the class has no live session', async () => {
+    const repo = fakeRepo();
+    repo.end.mockResolvedValueOnce(false);
+    const res = fakeRes();
+    await new SessionController(repo).end(fakeReq(), res);
+    expect(res.status).toHaveBeenCalledWith(404);
+  });
+});
+
+describe('getLive and list', () => {
+  it('returns the live session, or 404 when there is none', async () => {
+    const repo = fakeRepo();
+    const found = fakeRes();
+    await new SessionController(repo).getLive(fakeReq(), found);
+    expect(found.json).toHaveBeenCalledWith(SESSION);
+
+    repo.findLive.mockResolvedValueOnce(null);
+    const missing = fakeRes();
+    await new SessionController(repo).getLive(fakeReq(), missing);
+    expect(missing.status).toHaveBeenCalledWith(404);
+  });
+
+  it("lists the class's sessions, past ones included", async () => {
+    const ended: ClassSession = { ...SESSION, id: 6, status: 'ended', endedAt: new Date() };
+    const repo = fakeRepo();
+    repo.list.mockResolvedValueOnce([SESSION, ended]);
+    const res = fakeRes();
+    await new SessionController(repo).list(fakeReq(), res);
+    expect(repo.list).toHaveBeenCalledWith(101);
+    expect(res.json).toHaveBeenCalledWith([SESSION, ended]);
+  });
+});
+
+describe('createSessionRepository.start', () => {
+  const row = {
+    id: 7,
+    class_id: 101,
+    status: 'live' as const,
+    mode: 'self' as const,
+    started_at: new Date(),
+    ended_at: null,
+  };
+
+  function repoWith(create: () => Promise<unknown>) {
+    return createSessionRepository({ class_Sessions: { create } } as unknown as DbClient);
+  }
+
+  it('returns null when the unique key says the class already has a live session', async () => {
+    const duplicate = new Prisma.PrismaClientKnownRequestError('fake', {
+      code: 'P2002',
+      clientVersion: 'test',
+    });
+    const repo = repoWith(async () => {
+      throw duplicate;
+    });
+    expect(await repo.start(101, 'self')).toBeNull();
+  });
+
+  it('lets any other error through, so a dead database is not reported as a duplicate', async () => {
+    const repo = repoWith(async () => {
+      throw new Error('connection lost');
+    });
+    await expect(repo.start(101, 'self')).rejects.toThrow('connection lost');
+  });
+
+  it('maps the row to a session', async () => {
+    const repo = repoWith(async () => row);
+    expect(await repo.start(101, 'self')).toMatchObject({ id: 7, classId: 101, status: 'live' });
+  });
+});

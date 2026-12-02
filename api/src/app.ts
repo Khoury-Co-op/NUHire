@@ -27,6 +27,7 @@ import uploadRoutes, { uploadedFileRoutes } from './routes/upload.routes';
 import csvRoutes from './routes/csv.routes';
 import deleteRoutes from './routes/delete.routes';
 import factsRoutes from './routes/facts.routes';
+import sessionRoutes from './routes/session.routes';
 
 const routeCallCount: Record<string, number> = {};
 const routeCallTimestamps: Record<string, number[]> = {};
@@ -196,6 +197,7 @@ export class App {
     this.app.use('/uploads', uploadedFileRoutes());
     this.app.use('/csv', csvRoutes(this.db, this.io));
     this.app.use('/facts', factsRoutes(this.prisma, this.io));
+    this.app.use('/sessions', sessionRoutes(this.db, this.prisma));
     this.app.use('/delete', deleteRoutes(this.db, this.io, this.screens));
 
     // Last, so a throw inside a route gets a 500 instead of a hanging request.
