@@ -14,9 +14,10 @@ import { RACE_CLASS_MIN, ROUNDS, WRITERS, outcome } from './harness.mjs';
 import facts from './cases/facts.mjs';
 import writes from './cases/writes.mjs';
 import screening from './cases/screening.mjs';
+import resumePack from './cases/resumePack.mjs';
 import classCodes from './cases/classCodes.mjs';
 
-const AREAS = [writes, facts, screening, classCodes];
+const AREAS = [writes, facts, screening, resumePack, classCodes];
 
 const fromApi = createRequire(path.join(ROOT, 'api/package.json'));
 

@@ -148,6 +148,14 @@ export type ResumePdfWithCandidate = Pick<ResumePdf, 'id' | 'title' | 'file_path
   interview: string | null;
 };
 
+/** What `POST /resume_pdf/sample-pack` did: resumes added, and ones the class already had. */
+export interface SamplePackLoad {
+  added: number;
+  alreadyLoaded: number;
+  /** Pack titles another resume in the class already has, so they were not added. */
+  blocked: string[];
+}
+
 /** One card on the make-offer page: a candidate with their interview video and
  *  resume file resolved. `candidate_id` is the candidate's `resume_id`, which is
  *  what `InterviewPage.candidate_id` stores. */
