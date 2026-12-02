@@ -42,6 +42,7 @@ const toView = (result: ScreeningResult): ScreeningView => ({
 });
 
 const NOT_YET = 'Forbidden: scores open once you finish your own resume review';
+const NOT_YOUR_JOB = "Forbidden: that job is not your group's";
 
 export class ScreeningController {
   constructor(private screens: Screens) {}
@@ -55,6 +56,13 @@ export class ScreeningController {
     if (!req.user) return Promise.resolve(false);
     return this.screens.screening.finishedOwnReview(group, req.user);
   };
+
+  // Results are shared by every group assigned a posting, so the group in the
+  // URL only proves which class the caller is in. The posting has to be the
+  // one this group is assigned, or any student could read another posting's
+  // results by changing the id.
+  private isGroupsJob = async (group: GroupKey, jobId: number): Promise<boolean> =>
+    (await this.screens.screening.assignedJobId(group)) === jobId;
 
   // PUT /jobs/:job_id/keywords  { class_id, keywords: string[] }
   // A change queues the posting's screens again; an empty list clears them.
@@ -81,7 +89,7 @@ export class ScreeningController {
       }
       if (change.changed && keywords.length > 0) {
         this.screens.queue.wake();
-        // Groups assigned this posting that had no results yet.
+        // Resumes this posting had no results for yet, if any.
         await queueScreens(this.screens, classId, { jobId });
       }
       res.json({ job_id: jobId, keywords, ...change });
@@ -105,7 +113,11 @@ export class ScreeningController {
         res.status(403).json({ error: NOT_YET });
         return;
       }
-      const results = await this.screens.screening.listForGroup(group, jobId);
+      if (!(await this.isGroupsJob(group, jobId))) {
+        res.status(403).json({ error: NOT_YOUR_JOB });
+        return;
+      }
+      const results = await this.screens.screening.listForJob(group.classId, jobId);
       res.json(results.map(toView));
     } catch (err) {
       console.error(`Could not list screening results for job ${jobId}:`, group, err);
@@ -127,7 +139,11 @@ export class ScreeningController {
         res.status(403).json({ error: NOT_YET });
         return;
       }
-      const result = await this.screens.screening.findOne(group, { jobId, resumeId });
+      if (!(await this.isGroupsJob(group, jobId))) {
+        res.status(403).json({ error: NOT_YOUR_JOB });
+        return;
+      }
+      const result = await this.screens.screening.findOne(group.classId, { jobId, resumeId });
       if (!result) {
         res.status(404).json({ error: 'No screening result for this resume' });
         return;

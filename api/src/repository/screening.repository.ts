@@ -21,13 +21,9 @@ import {
 
 export interface ScreeningRepository {
   /**
-   * Queues each resume as pending for this group and posting, skipping any
-   * already there, whatever its status. Returns how many were queued.
-   */
-  queue(group: GroupKey, jobId: number, resumeIds: number[], isSample: DbBool): Promise<number>;
-  /**
-   * Queues every resume in the class against the posting assigned to each
-   * group, for postings with keywords, narrowed by `scope`. A resume is
+   * Queues every resume in the class against each posting assigned to a
+   * group, for postings with keywords, narrowed by `scope`. A posting assigned
+   * to several groups is queued once: its results are shared. A resume is
    * sample data when its file is one of the fictional pack's. Skips rows
    * already there; returns how many were queued.
    */
@@ -51,19 +47,29 @@ export interface ScreeningRepository {
    * queued.
    */
   fillDefaultKeywords(defaults: readonly DefaultJob[]): Promise<number[]>;
-  /** The pending screen to run next, in key order, or null when none is. */
+  /**
+   * The pending screen to run next, or null when none is. Screens go in
+   * resume order across postings, so every posting's first results land early
+   * rather than one posting after another. A posting no group is assigned any
+   * more is skipped: nobody would read its results.
+   */
   nextPending(): Promise<ScreeningRun | null>;
   /** The posting and resume a screen needs; null if either is gone. */
   inputsFor(jobId: number, resumeId: number): Promise<ScreeningInputs | null>;
   /**
    * Whether the queued resume is sample data, as it was queued: 1 or 0. Null
-   * if the resume was never queued for this group and posting.
+   * if the resume was never queued against this posting in this class.
    */
-  isSample(group: GroupKey, target: ScreeningTarget): Promise<DbBool | null>;
-  /** The group's results against one posting, by resume id. */
-  listForGroup(group: GroupKey, jobId: number): Promise<ScreeningResult[]>;
-  /** The group's result for one resume against one posting; null if never queued. */
-  findOne(group: GroupKey, target: ScreeningTarget): Promise<ScreeningResult | null>;
+  isSample(classId: number, target: ScreeningTarget): Promise<DbBool | null>;
+  /** The results against one posting in a class, by resume id. */
+  listForJob(classId: number, jobId: number): Promise<ScreeningResult[]>;
+  /** The result for one resume against one posting; null if never queued. */
+  findOne(classId: number, target: ScreeningTarget): Promise<ScreeningResult | null>;
+  /**
+   * The id of the posting assigned to this group, or null if it has none. A
+   * group reads the results for its own posting only.
+   */
+  assignedJobId(group: GroupKey): Promise<number | null>;
   /**
    * Whether the student has finished their own resume review in this group:
    * they completed its barrier here, or their Progress in this class and group
@@ -83,15 +89,14 @@ export interface ScreeningRepository {
   markFailed(screen: ScreeningRun): Promise<boolean>;
 }
 
-const rowKey = ({ groupId, classId }: GroupKey, { jobId, resumeId }: ScreeningTarget) => ({
+const rowKey = (classId: number, { jobId, resumeId }: ScreeningTarget) => ({
   class: classId,
-  group_id: groupId,
   job_id: jobId,
   resume_id: resumeId,
 });
 
-const runKey = ({ group, run, ...target }: ScreeningRun) => ({
-  ...rowKey(group, target),
+const runKey = ({ classId, run, ...target }: ScreeningRun) => ({
+  ...rowKey(classId, target),
   run,
 });
 
@@ -119,7 +124,6 @@ const CLEARED = {
 
 const toResult = (row: Screening_Results): ScreeningResult => ({
   class: row.class,
-  group_id: row.group_id,
   job_id: row.job_id,
   resume_id: row.resume_id,
   status: row.status,
@@ -134,18 +138,6 @@ const toResult = (row: Screening_Results): ScreeningResult => ({
 // replaceJobKeywords runs a transaction, which a transaction client cannot open.
 export function createScreeningRepository(db: PrismaDb): ScreeningRepository {
   return {
-    queue: async (group, jobId, resumeIds, isSample) => {
-      if (resumeIds.length === 0) return 0;
-      const { count } = await db.screening_Results.createMany({
-        data: resumeIds.map((resumeId) => ({
-          ...rowKey(group, { jobId, resumeId }),
-          is_sample: isSample === 1,
-        })),
-        skipDuplicates: true,
-      });
-      return count;
-    },
-
     queueAssigned: async (classId, { jobId, resumeId, groupIds } = {}) => {
       const assignments = await db.job_Assignment.findMany({
         where: {
@@ -153,21 +145,26 @@ export function createScreeningRepository(db: PrismaDb): ScreeningRepository {
           ...(groupIds && { group: { in: [...groupIds] } }),
           job_descriptions: { is: { ...(jobId !== undefined && { id: jobId }) } },
         },
-        select: { group: true, job_descriptions: { select: { id: true, keywords: true } } },
+        select: { job_descriptions: { select: { id: true, keywords: true } } },
       });
-      // A posting without keywords is not screened.
-      const screened = assignments.flatMap(({ group, job_descriptions: job }) =>
-        job && keywords(job.keywords).length > 0 ? [{ groupId: group, jobId: job.id }] : []
-      );
+      // A posting without keywords is not screened, and one assigned to
+      // several groups is screened once.
+      const screened = [
+        ...new Set(
+          assignments.flatMap(({ job_descriptions: job }) =>
+            job && keywords(job.keywords).length > 0 ? [job.id] : []
+          )
+        ),
+      ];
       if (screened.length === 0) return 0;
 
       const resumes = await db.resume_pdfs.findMany({
         where: { class_id: classId, ...(resumeId !== undefined && { id: resumeId }) },
         select: { id: true, file_path: true },
       });
-      const data = screened.flatMap(({ groupId, jobId: id }) =>
+      const data = screened.flatMap((id) =>
         resumes.map((resume) => ({
-          ...rowKey({ groupId, classId }, { jobId: id, resumeId: resume.id }),
+          ...rowKey(classId, { jobId: id, resumeId: resume.id }),
           is_sample: isSampleFile(resume.file_path),
         }))
       );
@@ -225,13 +222,13 @@ export function createScreeningRepository(db: PrismaDb): ScreeningRepository {
 
     nextPending: async () => {
       const row = await db.screening_Results.findFirst({
-        where: { status: 'pending' },
-        orderBy: [{ class: 'asc' }, { group_id: 'asc' }, { job_id: 'asc' }, { resume_id: 'asc' }],
-        select: { class: true, group_id: true, job_id: true, resume_id: true, run: true },
+        where: { status: 'pending', job_descriptions: { Job_Assignment: { some: {} } } },
+        orderBy: [{ resume_id: 'asc' }, { job_id: 'asc' }],
+        select: { class: true, job_id: true, resume_id: true, run: true },
       });
       return row
         ? {
-            group: { groupId: row.group_id, classId: row.class },
+            classId: row.class,
             jobId: row.job_id,
             resumeId: row.resume_id,
             run: row.run,
@@ -260,27 +257,36 @@ export function createScreeningRepository(db: PrismaDb): ScreeningRepository {
       };
     },
 
-    isSample: async (group, target) => {
+    isSample: async (classId, target) => {
       const row = await db.screening_Results.findUnique({
-        where: { class_group_id_job_id_resume_id: rowKey(group, target) },
+        where: { class_job_id_resume_id: rowKey(classId, target) },
         select: { is_sample: true },
       });
       return row ? (row.is_sample ? 1 : 0) : null;
     },
 
-    listForGroup: async ({ groupId, classId }, jobId) => {
+    listForJob: async (classId, jobId) => {
       const rows = await db.screening_Results.findMany({
-        where: { class: classId, group_id: groupId, job_id: jobId },
+        where: { class: classId, job_id: jobId },
         orderBy: { resume_id: 'asc' },
       });
       return rows.map(toResult);
     },
 
-    findOne: async (group, target) => {
+    findOne: async (classId, target) => {
       const row = await db.screening_Results.findUnique({
-        where: { class_group_id_job_id_resume_id: rowKey(group, target) },
+        where: { class_job_id_resume_id: rowKey(classId, target) },
       });
       return row ? toResult(row) : null;
+    },
+
+    assignedJobId: async ({ groupId, classId }) => {
+      // One row per group; it names the posting by title within the class.
+      const assignment = await db.job_Assignment.findUnique({
+        where: { group_class: { group: groupId, class: classId } },
+        select: { job_descriptions: { select: { id: true } } },
+      });
+      return assignment?.job_descriptions?.id ?? null;
     },
 
     finishedOwnReview: async ({ groupId, classId }, { id, email }) => {

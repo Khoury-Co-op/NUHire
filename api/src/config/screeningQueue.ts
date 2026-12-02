@@ -107,8 +107,8 @@ export function startScreeningWorker({
   let wokenAgain = false;
   let stopped = false;
 
-  const where = ({ group, jobId, resumeId }: ScreeningRun) =>
-    `group ${group.groupId}, class ${group.classId}, job ${jobId}, resume ${resumeId}`;
+  const where = ({ classId, jobId, resumeId }: ScreeningRun) =>
+    `class ${classId}, job ${jobId}, resume ${resumeId}`;
 
   // 'skipped' is a row failed without a Gemini call, so it needs no pause.
   // Throws only when the row could not even be marked failed.

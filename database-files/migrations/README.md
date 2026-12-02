@@ -101,3 +101,4 @@ the way the API does at start, and then all of them twice more.
 | `010-screening-results.sql`         | `Screening_Results` table; the screener's result per resume, group and job  |
 | `011-job-keywords-and-screen-runs.sql` | `job_descriptions.keywords`, and `Screening_Results.run` so a re-run is not overwritten |
 | `012-default-resumes-not-samples.sql` | Default resumes are no longer screener sample data; clears the flag on queued rows |
+| `013-screening-results-per-job.sql` | One screening result per resume and job, shared by its groups; deletes per-group duplicates |

@@ -27,7 +27,7 @@ EXPERIENCE
 Acme Robotics, Software Co-op, Jan 2024 – Jun 2024
 Built REST APIs in Python and SQL; cut triage time by 30%.`;
 
-const SCREEN = { group: { groupId: 3, classId: 101 }, jobId: 7, resumeId: 42, run: 2 };
+const SCREEN = { classId: 101, jobId: 7, resumeId: 42, run: 2 };
 
 const REQUEST: ScreenRequest = {
   screen: SCREEN,
@@ -52,14 +52,15 @@ function setup(isSample: DbBool | null, ...replies: (string | Error)[]) {
     else generate.mockResolvedValueOnce(reply);
   }
   const screening = {
-    queue: vi.fn(),
     queueAssigned: vi.fn(),
     replaceJobKeywords: vi.fn(),
     fillDefaultKeywords: vi.fn(),
     nextPending: vi.fn(),
     inputsFor: vi.fn(),
-    listForGroup: vi.fn(),
+    listForJob: vi.fn(),
     findOne: vi.fn(),
+    assignedJobId: vi.fn(),
+    finishedOwnReview: vi.fn(),
     isSample: vi.fn(async () => isSample),
     saveDone: vi.fn(async () => true),
     markFailed: vi.fn(async () => true),
@@ -90,7 +91,7 @@ describe('screenResume: the real-resume guard', () => {
   it('reads whether a resume is a sample from its queued row', async () => {
     const deps = setup(1, JSON.stringify(REPLY));
     expect(await screenResume({ ...deps, allowRealResumes: false }, REQUEST)).toBe('done');
-    expect(deps.screening.isSample).toHaveBeenCalledWith(SCREEN.group, SCREEN);
+    expect(deps.screening.isSample).toHaveBeenCalledWith(101, SCREEN);
   });
 
   it('sends a real resume once the flag is on', async () => {
@@ -195,7 +196,7 @@ describe('screenResume: retries', () => {
     await screenResume(deps, REQUEST);
 
     const logged = [...warn.mock.calls, ...error.mock.calls].flat().map(String).join('\n');
-    expect(logged).toContain('group 3, class 101, job 7, resume 42');
+    expect(logged).toContain('class 101, job 7, resume 42');
     expect(logged).not.toContain('Acme Robotics');
     expect(logged).not.toContain('not json');
   });

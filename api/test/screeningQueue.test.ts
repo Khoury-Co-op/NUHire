@@ -13,7 +13,6 @@ import { ScreeningRepository } from '../src/repository/screening.repository';
 // test's rows stand in for the database, which is what survives a restart.
 
 const CLASS = 101;
-const GROUP = { groupId: 3, classId: CLASS };
 const JOB = 7;
 
 interface Row {
@@ -44,9 +43,9 @@ function database(resumeIds: number[], { keywords = ['Python', 'SQL'], isSample 
     return row && row.run === screen.run ? row : undefined;
   };
   const screening: ScreeningRepository = {
-    queue: vi.fn(),
     queueAssigned: vi.fn(),
-    listForGroup: vi.fn(),
+    listForJob: vi.fn(),
+    assignedJobId: vi.fn(),
     findOne: vi.fn(),
     fillDefaultKeywords: vi.fn(),
     // What the keyword endpoint commits: new keywords, and every row queued again.
@@ -63,13 +62,13 @@ function database(resumeIds: number[], { keywords = ['Python', 'SQL'], isSample 
       const row = [...rows.values()]
         .sort((a, b) => a.resumeId - b.resumeId)
         .find((r) => r.status === 'pending');
-      return row ? { group: GROUP, jobId: JOB, resumeId: row.resumeId, run: row.run } : null;
+      return row ? { classId: CLASS, jobId: JOB, resumeId: row.resumeId, run: row.run } : null;
     }),
     inputsFor: vi.fn(async (_jobId: number, resumeId: number): Promise<ScreeningInputs | null> => ({
       job: { ...job, keywords: [...job.keywords] },
       resume: { text: texts.get(resumeId) ?? null, names: ['Aisha', 'Patel'] },
     })),
-    isSample: vi.fn(async (_group, { resumeId }: ScreeningTarget) => {
+    isSample: vi.fn(async (_classId, { resumeId }: ScreeningTarget) => {
       const row = rows.get(resumeId);
       return row ? (row.isSample ? 1 : 0) : null;
     }),

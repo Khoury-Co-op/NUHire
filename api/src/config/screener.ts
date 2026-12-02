@@ -49,7 +49,7 @@ export interface ScreenerDeps {
  * - `done`: stored with its score and Gemini's reply
  * - `failed`: Gemini failed twice, or the prompt could not be read; the row is failed
  * - `refused`: not sample data while real resumes are off; never sent, the row is failed
- * - `not_queued`: no row for this resume, group and posting; nothing sent or stored
+ * - `not_queued`: no row for this resume and posting; nothing sent or stored
  * - `stale`: queued again while it ran, so its result was dropped for the new run
  */
 export type ScreenResult = 'done' | 'failed' | 'refused' | 'not_queued' | 'stale';
@@ -76,10 +76,10 @@ export async function screenResume(
   { client, screening, allowRealResumes = realResumesAllowed() }: ScreenerDeps,
   { screen, job, resume }: ScreenRequest
 ): Promise<ScreenResult> {
-  const { group, jobId, resumeId } = screen;
-  const where = `group ${group.groupId}, class ${group.classId}, job ${jobId}, resume ${resumeId}`;
+  const { classId, jobId, resumeId } = screen;
+  const where = `class ${classId}, job ${jobId}, resume ${resumeId}`;
 
-  const isSample = await screening.isSample(group, screen);
+  const isSample = await screening.isSample(classId, screen);
   if (isSample === null) return 'not_queued';
   if (isSample === 0 && !allowRealResumes) {
     console.warn(
