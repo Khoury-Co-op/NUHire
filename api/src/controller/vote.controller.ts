@@ -5,16 +5,8 @@ import { Pool } from 'mysql2';
 import { Server as SocketIOServer } from 'socket.io';
 import { AuthRequest } from '../models/AuthRequest';
 import { dbErrorStatus } from '../config/database';
-import {
-  castBallot,
-  classVotes,
-  ensureRound,
-  evaluateVote,
-  isVoteKind,
-  myVotes,
-  professorDecide,
-  voteState,
-} from '../config/groupVote';
+import { castBallot, ensureRound, evaluateVote, professorDecide } from '../config/groupVote';
+import { classVotes, isVoteKind, myVotes, voteState } from '../config/groupVoteState';
 import { isVoteError } from '../config/votes';
 
 // The HTTP side of the group votes. The socket events in config/socket.ts do
