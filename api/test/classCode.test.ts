@@ -100,8 +100,10 @@ describe('class code format', () => {
     expect(CLASS_CODE_ALPHABET).not.toMatch(/[0O1IL]/);
   });
 
-  it('normalizes case and surrounding space', () => {
+  it('normalizes case, and spaces or hyphens anywhere', () => {
     expect(normalizeClassCode('  abc234 ')).toBe('ABC234');
+    expect(normalizeClassCode('abc 234')).toBe('ABC234');
+    expect(normalizeClassCode('ABC-234')).toBe('ABC234');
   });
 
   it('rejects anything that cannot be a code', () => {

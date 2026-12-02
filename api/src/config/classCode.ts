@@ -19,9 +19,11 @@ export function generateClassCode(pick: (max: number) => number = randomInt): st
 }
 
 // What a student typed, as stored, or null when it cannot be any code we issue.
-// Rejecting the shape up front gives a typo a clearer message than "not found".
+// Spaces and hyphens anywhere are dropped, since people group a code as they
+// copy it off a projector ("QDC 9ZA", "QDC-9ZA"). Rejecting the shape up front
+// gives a typo a clearer message than "not found".
 export function normalizeClassCode(input: unknown): string | null {
   if (typeof input !== 'string') return null;
-  const code = input.trim().toUpperCase();
+  const code = input.replace(/[\s-]/g, '').toUpperCase();
   return CLASS_CODE_PATTERN.test(code) ? code : null;
 }
