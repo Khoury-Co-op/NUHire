@@ -1,0 +1,83 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import type { Step } from '@/types';
+import { useAuth } from '@/app/components/AuthContext';
+import { useNotebook } from '@/app/components/NotebookContext';
+import NuhireLogo from '@/app/components/NuhireLogo';
+import Popup from '@/app/components/popup';
+import { fetchProgress } from '@/app/components/progress';
+import { furthestStep } from '@/hooks/useProgress';
+import SessionStepper from './SessionStepper';
+import { stepForRoute } from './sessionSteps';
+
+const SECONDARY_BUTTON =
+  'shrink-0 rounded-[10px] border border-gray-200 bg-white px-4 py-2 text-[15px] font-bold leading-6 text-gray-900 hover:bg-gray-50';
+
+// The top bar of every student step, rendered by StepLayout. The step timer
+// from the design is left out until the server owns the time left (OAS-369);
+// a browser-side countdown would disagree between group members.
+export default function SessionHeader() {
+  const { user } = useAuth();
+  const { ready: notebookReady, open: notebookOpen, setOpen: setNotebookOpen } = useNotebook();
+  const pathname = usePathname();
+  const router = useRouter();
+  const [savedStep, setSavedStep] = useState<Step>('none');
+  const [confirmingLeave, setConfirmingLeave] = useState(false);
+
+  // Each step has its own layout, so this runs again on every step change.
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    fetchProgress(user).then((step) => {
+      if (!cancelled) setSavedStep(step);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  // The student's own saved step, which moves forward with the group at each
+  // gate. The page they are on is the floor while it loads, and on the job
+  // description, whose own progress write may land after this read.
+  const step = furthestStep(savedStep, stepForRoute(pathname) ?? 'none');
+
+  return (
+    <header className="flex h-[72px] shrink-0 items-center gap-8 border-b border-gray-200 bg-white px-8">
+      <NuhireLogo />
+
+      <div className="min-w-0 flex-1" />
+      <SessionStepper step={step} />
+      <div className="min-w-0 flex-1" />
+
+      <div className="flex shrink-0 items-center gap-3">
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent('showInstructions'))}
+          className={SECONDARY_BUTTON}
+        >
+          Instructions
+        </button>
+        {notebookReady && !notebookOpen && (
+          <button type="button" onClick={() => setNotebookOpen(true)} className={SECONDARY_BUTTON}>
+            Notebook
+          </button>
+        )}
+        <button type="button" onClick={() => setConfirmingLeave(true)} className={SECONDARY_BUTTON}>
+          Leave
+        </button>
+      </div>
+
+      {confirmingLeave && (
+        <Popup
+          headline="Leave the activity?"
+          message="You'll go back to the dashboard and can rejoin your group from there. Anything you haven't submitted on this page may be lost."
+          confirmLabel="Leave"
+          onConfirm={() => router.push('/dashboard')}
+          onDismiss={() => setConfirmingLeave(false)}
+        />
+      )}
+    </header>
+  );
+}
