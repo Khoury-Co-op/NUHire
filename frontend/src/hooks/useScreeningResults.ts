@@ -10,9 +10,10 @@ export interface ScreenedCandidate extends ScreeningResult {
   filePath: string | null;
 }
 
-// `forbidden` the API refused this group (403 or 401), `failed` any other
-// error status, `network` a request threw.
-export type ScreeningLoadError = 'forbidden' | 'failed' | 'network';
+// `notYet` the student hasn't finished their own resume review (409),
+// `forbidden` the API refused this group (403 or 401), `failed` any other error
+// status, `network` a request threw.
+export type ScreeningLoadError = 'notYet' | 'forbidden' | 'failed' | 'network';
 
 // The worker screens about ten resumes a minute, so a pending card is worth
 // checking again on this cadence rather than waiting for a socket event.
@@ -74,6 +75,7 @@ export async function loadScreening(
       }),
       fetch(`${API_BASE_URL}/resume_pdf?class_id=${classId}`, { credentials: 'include' }),
     ]);
+    if (resultsResponse.status === 409) return { candidates: null, error: 'notYet' };
     if (resultsResponse.status === 401 || resultsResponse.status === 403) {
       return { candidates: null, error: 'forbidden' };
     }
