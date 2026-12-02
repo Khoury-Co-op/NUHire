@@ -1,11 +1,16 @@
 // src/routes/auth.routes.ts
 import { Router } from 'express';
-import { Pool } from 'mysql2';
+import { PrismaDb } from '../config/database';
 import { AuthController } from '../controller/auth.controller';
+import { createGroupsRepository } from '../repository/groups.repository';
+import { createUsersRepository } from '../repository/users.repository';
 
-export default (db: Pool): Router => {
+export default (prisma: PrismaDb): Router => {
   const router = Router();
-  const authController = new AuthController(db);
+  const authController = new AuthController(
+    createUsersRepository(prisma),
+    createGroupsRepository(prisma)
+  );
 
   router.get('/keycloak', authController.initiateKeycloakAuth);
   router.get('/keycloak/callback', ...authController.handleKeycloakCallback);

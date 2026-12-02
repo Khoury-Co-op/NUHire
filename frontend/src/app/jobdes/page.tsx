@@ -1,21 +1,23 @@
 'use client';
 export const dynamic = 'force-dynamic';
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+import { API_BASE_URL } from '@/lib/api';
 
 import { useState, useEffect, useRef } from 'react';
 import { Document, Page, pdfjs } from 'react-pdf';
-import { pdfSource } from '../../lib/pdfSource';
+import { pdfSource } from '@/lib/pdfSource';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
-import Navbar from '../components/navbar';
-import Popup from '../components/popup';
-import Footer from '../components/footer';
+import Popup from '@/app/components/popup';
+import Footer from '@/app/components/footer';
 import { usePathname } from 'next/navigation';
-import { useSocket } from '../components/socketContext';
-import { useAuth } from '../components/AuthContext';
-import Instructions from '../components/instructions';
-import { useProgressManager } from '../components/progress';
-import { PageLoader } from '../components/spinner';
+import { useSocket } from '@/app/components/socketContext';
+import { useAuth } from '@/app/components/AuthContext';
+import { useCurrentPage } from '@/hooks/useCurrentPage';
+import Instructions from '@/app/components/instructions';
+import { useProgressManager } from '@/app/components/progress';
+import { useJobDescription } from '@/hooks/useJobDescription';
+import { PageLoader } from '@/app/components/spinner';
+import { useShowInstructionsListener } from '@/hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -35,7 +37,8 @@ export default function JobDescriptionPage() {
   const socket = useSocket();
   const { user, loading: userloading } = useAuth();
   const { updateProgress } = useProgressManager();
-  const [fileUrl, setJob] = useState('');
+  const { job, error: jobError } = useJobDescription(user);
+  const fileUrl = job?.filePath ? `${API_BASE_URL}/${job.filePath}` : '';
   const [numPages, setNumPages] = useState<number | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
   const [comments, setComments] = useState<CommentType[]>([]);
@@ -45,7 +48,7 @@ export default function JobDescriptionPage() {
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
   const [pdfLoaded, setPdfLoaded] = useState(false);
   const pathname = usePathname();
-  const hasUpdatedPageRef = useRef(false);
+  useCurrentPage('jobdes');
   const [showScrollUp, setShowScrollUp] = useState(false);
   const [showScrollDown, setShowScrollDown] = useState(false);
   const pdfContainerRef = useRef<HTMLDivElement>(null);
@@ -58,17 +61,7 @@ export default function JobDescriptionPage() {
     'Note any soft skills that are emphasized in the job description.',
   ];
 
-  useEffect(() => {
-    const handleShowInstructions = () => {
-      setShowInstructions(true);
-    };
-
-    window.addEventListener('showInstructions', handleShowInstructions);
-
-    return () => {
-      window.removeEventListener('showInstructions', handleShowInstructions);
-    };
-  }, []);
+  useShowInstructionsListener(setShowInstructions);
 
   useEffect(() => {
     if (user) updateProgress(user, 'job_description');
@@ -108,25 +101,6 @@ export default function JobDescriptionPage() {
 
     socket.emit('studentOnline', { studentId: user.email });
     socket.emit('studentPageChanged', { studentId: user.email, currentPage: pathname });
-
-    // Only update the database once per page visit
-    if (!hasUpdatedPageRef.current) {
-      const updateCurrentPage = async () => {
-        try {
-          await fetch(`${API_BASE_URL}/users/update-currentpage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ page: 'jobdes', user_email: user.email }),
-            credentials: 'include',
-          });
-          hasUpdatedPageRef.current = true; // Mark as updated
-        } catch (error) {
-          console.error('Error updating current page:', error);
-        }
-      };
-
-      updateCurrentPage();
-    }
   }, [socket, user?.email, pathname]);
 
   useEffect(() => {
@@ -143,54 +117,16 @@ export default function JobDescriptionPage() {
     };
   }, [socket]);
 
+  // This page tells the student when there is no job to show, except when the
+  // assignment request itself fails, which it has always ignored.
   useEffect(() => {
-    const fetchJob = async () => {
-      if (!user?.group_id || !user?.class) {
-        return;
-      }
-
-      try {
-        // First, get the job assignment for this group/class
-        const jobAssignmentResponse = await fetch(
-          `${API_BASE_URL}/jobs/assignment/${user.group_id}/${user.class}`,
-          { credentials: 'include' }
-        );
-
-        if (!jobAssignmentResponse.ok) {
-          return;
-        }
-
-        const jobAssignmentData = await jobAssignmentResponse.json();
-        const jobTitle = jobAssignmentData.job;
-
-        // Then fetch the PDF file using the job title
-        const response = await fetch(
-          `${API_BASE_URL}/jobs/title?title=${encodeURIComponent(jobTitle)}&class_id=${user.class}`,
-          {
-            method: 'GET',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-          }
-        );
-
-        if (!response.ok) {
-          throw new Error('Failed to fetch job description PDF');
-        }
-
-        const job = await response.json();
-        setJob(`${API_BASE_URL}/${job.file_path}`);
-      } catch (error) {
-        console.error('Error fetching job description:', error);
-        setPopup({
-          headline: 'No Job Assignment',
-          message:
-            "You haven't been assigned a job description yet. Please contact your instructor.",
-        });
-      }
-    };
-
-    fetchJob();
-  }, [user?.group_id, user?.class]);
+    if (jobError && jobError !== 'assignment') {
+      setPopup({
+        headline: 'No Job Assignment',
+        message: "You haven't been assigned a job description yet. Please contact your instructor.",
+      });
+    }
+  }, [jobError]);
 
   useEffect(() => {
     const savedComments = localStorage.getItem('pdf-comments');
@@ -257,7 +193,7 @@ export default function JobDescriptionPage() {
   if (!user) return <div>Error: User not found.</div>;
 
   return (
-    <div className="h-screen flex flex-col bg-sand font-rubik overflow-hidden">
+    <div className="h-full flex flex-col bg-white overflow-hidden">
       {showInstructions && (
         <Instructions
           instructions={jobDesInstructions}
@@ -266,12 +202,11 @@ export default function JobDescriptionPage() {
           progress={0}
         />
       )}
-      <Navbar />
 
       {/* Main content area with fixed height */}
       <div className="flex-1 flex flex-col px-4 py-8 overflow-hidden">
         {/* Title */}
-        <div className="flex justify-center items-center font-rubik text-redHeader text-4xl font-bold mb-4">
+        <div className="flex justify-center items-center text-neu-red text-4xl font-bold mb-4">
           Job Description
         </div>
 
@@ -382,7 +317,7 @@ export default function JobDescriptionPage() {
             <button
               disabled={pageNumber <= 1}
               onClick={() => setPageNumber(pageNumber - 1)}
-              className="px-4 py-2 rounded bg-navy font-rubik text-white transition duration-300 hover:bg-redHeader disabled:bg-gray-300 disabled:cursor-not-allowed"
+              className="px-4 py-2 rounded bg-black text-white transition duration-300 hover:bg-neu-red disabled:bg-gray-300 disabled:cursor-not-allowed"
             >
               ← Previous
             </button>
@@ -394,7 +329,7 @@ export default function JobDescriptionPage() {
             <button
               disabled={pageNumber >= (numPages || 1)}
               onClick={() => setPageNumber(pageNumber + 1)}
-              className="px-4 py-2 rounded bg-navy font-rubik text-white transition duration-300 hover:bg-redHeader disabled:bg-gray-300 disabled:cursor-not-allowed"
+              className="px-4 py-2 rounded bg-black text-white transition duration-300 hover:bg-neu-red disabled:bg-gray-300 disabled:cursor-not-allowed"
             >
               Next →
             </button>
@@ -403,7 +338,7 @@ export default function JobDescriptionPage() {
       </div>
 
       {/* Fixed Footer */}
-      <footer className="flex-shrink-0">
+      <div className="flex-shrink-0">
         <div className="flex justify-end mt-4 mb-4 mr-4">
           <button
             onClick={async () => {
@@ -412,12 +347,12 @@ export default function JobDescriptionPage() {
               localStorage.setItem('progress', 'res_1');
               window.location.href = '/res-review';
             }}
-            className="px-4 py-2 bg-redHeader text-white rounded-lg shadow-md hover:bg-navy transition duration-300 font-rubik"
+            className="px-4 py-2 bg-neu-red text-white rounded-lg shadow-md hover:bg-black transition duration-300"
           >
             Next: Resume Review pt. 1 →
           </button>
         </div>
-      </footer>
+      </div>
       <Footer />
     </div>
   );
