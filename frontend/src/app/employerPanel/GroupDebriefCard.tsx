@@ -1,5 +1,5 @@
 import React from 'react';
-import { Chip, type ChipKind } from '@/app/components/chip';
+import Chip, { type ChipKind } from '@/app/components/chip';
 import type { DebriefGroup, Offer } from '@/types';
 
 const OFFER_CHIP: Record<Offer['status'], { kind: ChipKind; label: string }> = {
