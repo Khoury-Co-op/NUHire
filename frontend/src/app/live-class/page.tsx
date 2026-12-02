@@ -1,6 +1,7 @@
 'use client';
 export const dynamic = 'force-dynamic';
 import { API_BASE_URL } from '@/lib/api';
+import Link from 'next/link';
 import React, { useEffect, useRef, useState } from 'react';
 import NavbarAdmin from '@/app/components/navbar-admin';
 import Popup from '@/app/components/popup';
@@ -42,6 +43,12 @@ const LiveClass = () => {
   const latestRequest = useRef(0);
   const [unsticking, setUnsticking] = useState(false);
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
+
+  // Leaving present mode comes back with ?class= so the same class stays open.
+  useEffect(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get('class');
+    if (fromUrl) setSelectedClass(fromUrl);
+  }, []);
 
   useEffect(() => {
     if (!user?.email) return;
@@ -200,8 +207,16 @@ const LiveClass = () => {
   return (
     <div className="flex flex-col min-h-screen bg-white">
       <NavbarAdmin />
-      <div className="flex justify-center items-center py-6">
+      <div className="flex justify-center items-center gap-4 py-6">
         <h1 className="text-4xl font-bold text-black text-center drop-shadow-lg">Live Class</h1>
+        {selectedClass && (
+          <Link
+            href={`/present?class=${selectedClass}`}
+            className="px-4 py-2 rounded-full border-2 border-red-600 text-red-600 font-medium hover:bg-red-600 hover:text-white"
+          >
+            Present mode
+          </Link>
+        )}
       </div>
 
       <div className="flex-1 p-6">

@@ -2,7 +2,7 @@ import React from 'react';
 import { Chip, type ChipKind } from '@/app/components/chip';
 import type { DebriefGroup, Offer } from '@/types';
 
-const OFFER_CHIP: Record<Offer['status'], { kind: ChipKind; label: string }> = {
+export const OFFER_CHIP: Record<Offer['status'], { kind: ChipKind; label: string }> = {
   accepted: { kind: 'success', label: 'Hired' },
   pending: { kind: 'warning', label: 'Waiting on the professor' },
   rejected: { kind: 'brand', label: 'Offer declined' },
