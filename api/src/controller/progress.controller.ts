@@ -12,23 +12,6 @@ export class ProgressController {
     private io: SocketIOServer
   ) {}
 
-  getProgressByGroup = (req: AuthRequest, res: Response): void => {
-    const { crn, group_id } = req.params;
-
-    this.db.query(
-      'SELECT * FROM Progress WHERE crn = ? AND group_id = ?',
-      [crn, group_id],
-      (err, results) => {
-        if (err) {
-          console.error('Error fetching group progress:', err);
-          res.status(500).json({ error: err.message });
-          return;
-        }
-        res.json(results);
-      }
-    );
-  };
-
   getProgressByUser = (req: AuthRequest, res: Response): void => {
     const { email } = req.params;
 
