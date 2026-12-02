@@ -123,11 +123,16 @@ const Screener = () => {
         Check your connection and try again. Your work in the activity is not affected.
       </Notice>
     );
-  } else if (error === 'forbidden') {
+  } else if (error === 'notYet') {
     body = (
       <Notice title="Screener results aren’t open to you yet">
-        They open once you finish your own resume review, so they can’t sway your votes. If you just
-        changed groups, reload the page.
+        They open once you finish your own resume review, so they can’t sway your votes.
+      </Notice>
+    );
+  } else if (error === 'forbidden') {
+    body = (
+      <Notice title="These screener results aren’t your group’s">
+        This page shows your own group’s results. If you just changed groups, reload the page.
       </Notice>
     );
   } else if (!candidates) {
