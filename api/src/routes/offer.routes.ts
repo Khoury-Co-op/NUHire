@@ -14,13 +14,12 @@ export default (db: Pool): Router => {
     requireAuth,
     offerController.getOffersByGroupAndClass
   );
-  router.get('/class/:class_id', requireAuth, offerController.getOffersByClass);
   router.get(
     '/group/:group_id/class/:class_id/candidate/:candidate_id',
     requireClassModerator(db),
     offerController.getOfferVotes
   );
-  // Accept or reject. A student could previously accept their own group's offer.
+  // Accept or reject: teachers only, so a student cannot accept their own group's offer.
   router.put('/:offer_id', requireAdmin, offerController.updateOffer);
 
   return router;

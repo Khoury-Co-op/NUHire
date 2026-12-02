@@ -1,46 +1,29 @@
 import { Response } from 'express';
 import { AuthRequest } from '../models/AuthRequest';
-import { isAdmin } from '../models/User';
 import { Pool, RowDataPacket } from 'mysql2';
+import { Server as SocketIOServer } from 'socket.io';
 import { emitToClassModerators, markPresent } from '../config/socket';
 
 export class UserController {
   constructor(
     private db: Pool,
-    private io: any
+    private io: SocketIOServer
   ) {}
-
-  getAllUsers = async (req: AuthRequest, res: Response): Promise<void> => {
-    try {
-      this.db.query('SELECT * FROM Users', (err, results) => {
-        if (err) {
-          console.error('Error fetching users:', err);
-          res.status(500).json({ error: err.message });
-          return;
-        }
-        res.json(results);
-      });
-    } catch (error) {
-      console.error('Unexpected error in getAllUsers:', error);
-      res.status(500).json({ error: 'Internal server error' });
-    }
-  };
 
   // Completes signup for the logged-in user. The row already exists by the
   // time this runs: the Keycloak callback inserts it with affiliation 'none',
   // and the instructor's CSV import creates students ahead of time. So this
   // only fills in names and, for emails listed in Moderator, promotes to admin.
   //
-  // It used to have no auth and wrote whatever affiliation the body said, so a
-  // single request could make any account an admin or demote a professor. The
-  // email and the target affiliation are now decided server-side.
+  // The email comes from the session, and the requested affiliation is only
+  // granted once it checks out: admin needs a Moderator row, student a roster.
   createUser = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
       const { First_name, Last_name, Affiliation } = req.body;
       const me = req.user!;
 
       if (!First_name || !Last_name || !Affiliation) {
-        res.status(400).json({ message: 'First name, last name, and affiliation are required' });
+        res.status(400).json({ error: 'First name, last name, and affiliation are required' });
         return;
       }
 
@@ -84,7 +67,7 @@ export class UserController {
               return;
             }
             if ((results as RowDataPacket[]).length === 0) {
-              res.status(403).json({ message: 'Please use an instructor email to sign up.' });
+              res.status(403).json({ error: 'Please use an instructor email to sign up.' });
               return;
             }
             finish('admin');
@@ -103,7 +86,7 @@ export class UserController {
         // to nobody's class yet.
         if (me.affiliation !== 'student' && me.class == null) {
           res.status(404).json({
-            message: 'Student not found. Please contact your instructor to be added to the class.',
+            error: 'Student not found. Please contact your instructor to be added to the class.',
             action: 'student_not_found',
           });
           return;
@@ -112,35 +95,9 @@ export class UserController {
         return;
       }
 
-      res.status(400).json({ message: 'Invalid affiliation' });
+      res.status(400).json({ error: 'Invalid affiliation' });
     } catch (error) {
       console.error('Unexpected error in createUser:', error);
-      res.status(500).json({ error: 'Internal server error' });
-    }
-  };
-
-  getStudents = async (req: AuthRequest, res: Response): Promise<void> => {
-    try {
-      const { class: classId } = req.query;
-
-      let query = "SELECT f_name, l_name, email, group_id FROM Users WHERE affiliation = 'student'";
-      const params: any[] = [];
-
-      if (classId) {
-        query += ' AND class = ?';
-        params.push(classId);
-      }
-
-      this.db.query(query, params, (err, results) => {
-        if (err) {
-          console.error('Error fetching students:', err);
-          res.status(500).json({ error: err.message });
-          return;
-        }
-        res.json(results);
-      });
-    } catch (error) {
-      console.error('Unexpected error in getStudents:', error);
       res.status(500).json({ error: 'Internal server error' });
     }
   };
@@ -183,54 +140,10 @@ export class UserController {
     }
   };
 
-  updateUserClass = async (req: AuthRequest, res: Response): Promise<void> => {
-    try {
-      if (!req.isAuthenticated || !req.isAuthenticated()) {
-        res.status(401).json({ message: 'Unauthorized' });
-        return;
-      }
-
-      const { email, class: classId } = req.body;
-
-      if (req.user?.email !== email && !isAdmin(req.user)) {
-        res.status(403).json({ message: 'Forbidden: You can only update your own profile' });
-        return;
-      }
-
-      if (!email || !classId) {
-        res.status(400).json({ error: 'Email and class are required.' });
-        return;
-      }
-
-      this.db.query(
-        'UPDATE Users SET `class` = ? WHERE email = ?',
-        [classId, email],
-        (err, result) => {
-          if (err) {
-            console.error('Database error:', err);
-            res.status(500).json({ error: 'Failed to update class.' });
-            return;
-          }
-
-          const updateResult = result as RowDataPacket;
-          if (updateResult.affectedRows === 0) {
-            res.status(404).json({ error: 'User not found.' });
-            return;
-          }
-
-          res.json({ message: 'Class updated successfully!' });
-        }
-      );
-    } catch (error) {
-      console.error('Unexpected error in updateUserClass:', error);
-      res.status(500).json({ error: 'Internal server error' });
-    }
-  };
-
   updateUserSeen = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
       if (!req.isAuthenticated || !req.isAuthenticated()) {
-        res.status(401).json({ message: 'Unauthorized' });
+        res.status(401).json({ error: 'Unauthorized' });
         return;
       }
 
@@ -254,8 +167,7 @@ export class UserController {
     }
   };
 
-  // Answers only for the caller. It used to answer for any email, and logged
-  // the whole session and cookie header on every call.
+  // Answers only for the caller.
   check = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
       const { email } = req.params;
