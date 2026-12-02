@@ -139,7 +139,8 @@ CREATE TABLE `Class_Sessions` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `one_live_session_per_class` (`live_class_id`),
   KEY `class_sessions_class_idx` (`class_id`, `started_at`),
-  CONSTRAINT `class_sessions_class_fk` FOREIGN KEY (`class_id`) REFERENCES `Moderator` (`crn`) ON DELETE CASCADE
+  CONSTRAINT `class_sessions_class_fk` FOREIGN KEY (`class_id`) REFERENCES `Moderator` (`crn`) ON DELETE CASCADE,
+  CONSTRAINT `class_sessions_ended_has_end_time` CHECK ((`status` = 'ended') = (`ended_at` IS NOT NULL))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 

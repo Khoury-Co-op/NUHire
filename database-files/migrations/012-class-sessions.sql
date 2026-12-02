@@ -32,7 +32,9 @@ CREATE TABLE IF NOT EXISTS `Class_Sessions` (
   UNIQUE KEY `one_live_session_per_class` (`live_class_id`),
   -- Listing a class's sessions, newest first.
   KEY `class_sessions_class_idx` (`class_id`, `started_at`),
-  CONSTRAINT `class_sessions_class_fk` FOREIGN KEY (`class_id`) REFERENCES `Moderator` (`crn`) ON DELETE CASCADE
+  CONSTRAINT `class_sessions_class_fk` FOREIGN KEY (`class_id`) REFERENCES `Moderator` (`crn`) ON DELETE CASCADE,
+  -- Ended means it has an end time, and a live session has none.
+  CONSTRAINT `class_sessions_ended_has_end_time` CHECK ((`status` = 'ended') = (`ended_at` IS NOT NULL))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- migrate:down
