@@ -208,6 +208,24 @@ export function broadcastGroupBarrier(
   });
 }
 
+// Recount every gate a group waits at, after its roster changed: a student
+// joined, left, was moved or was deleted. A gate may have been waiting only on
+// the student who left. Fire-and-forget, since the roster change is already
+// committed and a failed recount must not turn it into an error.
+export function recountGroupGates(
+  io: SocketIOServer,
+  db: Pool,
+  classId: number | string,
+  groupId: number | string
+): void {
+  broadcastGroupBarrier(io, db, classId, groupId, RES_REVIEW_BARRIER_STEP).catch((err) => {
+    console.error(`Error recounting the barrier for group ${groupId}/${classId}:`, err);
+  });
+  reevaluateVotes(io, db, Number(classId), Number(groupId)).catch((err) => {
+    console.error(`Error re-checking the votes for group ${groupId}/${classId}:`, err);
+  });
+}
+
 // Tell a class's teachers that a group is making an offer, and tell the group
 // which candidate it went to. The makeOfferRequest event and the group vote's
 // final pick both end here, so the professor's accept/reject view sees one
