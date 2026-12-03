@@ -115,6 +115,38 @@ CREATE TABLE `Screening_Results` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `Class_Sessions`
+--
+-- One row per run of the activity in a class. A class has at most one live
+-- session and any number of ended ones: `live_class_id` is the class id while
+-- live and NULL after, and its unique key allows many NULLs. VIRTUAL because
+-- MySQL rejects a cascading foreign key on a column a STORED generated column
+-- is built from. `results_released_at` is when the professor let students see
+-- the session's results. Added by migrations/012-class-sessions.sql and
+-- 013-session-results-released.sql; keep them in step.
+--
+
+DROP TABLE IF EXISTS `Class_Sessions`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `Class_Sessions` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `class_id` int NOT NULL,
+  `status` enum('live','ended') NOT NULL DEFAULT 'live',
+  `mode` enum('instructor','self') NOT NULL DEFAULT 'self',
+  `started_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `ended_at` timestamp NULL DEFAULT NULL,
+  `results_released_at` timestamp NULL DEFAULT NULL,
+  `live_class_id` int GENERATED ALWAYS AS (IF(`status` = 'live', `class_id`, NULL)) VIRTUAL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `one_live_session_per_class` (`live_class_id`),
+  KEY `class_sessions_class_idx` (`class_id`, `started_at`),
+  CONSTRAINT `class_sessions_class_fk` FOREIGN KEY (`class_id`) REFERENCES `Moderator` (`crn`) ON DELETE CASCADE,
+  CONSTRAINT `class_sessions_ended_has_end_time` CHECK ((`status` = 'ended') = (`ended_at` IS NOT NULL))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `GroupsInfo`
 --
 

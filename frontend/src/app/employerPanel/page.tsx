@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Navbar from '@/app/components/navbar';
 import Popup from '@/app/components/popup';
 import { PageLoader } from '@/app/components/spinner';
 import { useAuth } from '@/app/components/AuthContext';
@@ -46,8 +45,7 @@ export default function ClassDebriefPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Navbar />
+    <div className="flex flex-1 flex-col bg-gray-50">
       <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10">
         <header className="flex flex-col gap-1">
           <h1 className="text-[32px] font-bold leading-10 text-gray-800">Class debrief</h1>

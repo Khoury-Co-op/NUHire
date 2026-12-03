@@ -49,6 +49,20 @@ module.exports = {
       colors: {
         'neu-red': neuRed,
         'steel-blue': steelBlue,
+
+        // A session that is open right now.
+        live: '#1f3a2f',
+        liveMint: '#80ffc5',
+
+        // Older names, kept until the pages using them are rebuilt. sand and
+        // navy are white and black, not what they say.
+        northeasternBlack: '#000',
+        northeasternWhite: '#fff',
+        redHeader: neuRed,
+        sand: '#fff',
+        navy: '#000',
+        wood: '#D6C9B4',
+        springWater: '#F7F9FB',
         gray: {
           50: gray0,
           100: gray05,
@@ -91,12 +105,15 @@ module.exports = {
           950: steelBlue900,
         },
       },
-      // Figma's card elevation: a 1px contact shadow under a soft 18px one.
-      boxShadow: {
-        card: '0 1px 2px rgba(20, 22, 27, 0.04), 0 6px 18px rgba(20, 22, 27, 0.06)',
-      },
       fontFamily: {
         sans: ['var(--font-lato)', 'sans-serif'],
+      },
+      fontSize: {
+        subheader: ['2rem', { lineHeight: 'normal' }],
+      },
+      boxShadow: {
+        // Figma's card elevation: a 1px contact shadow under a soft 18px one.
+        card: '0 1px 2px rgba(20, 22, 27, 0.04), 0 6px 18px rgba(20, 22, 27, 0.06)',
       },
     },
   },
