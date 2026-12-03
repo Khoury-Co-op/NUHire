@@ -37,15 +37,15 @@ function GroupTile({
   const shown = students.slice(0, 3);
   return (
     <div
-      className={`p-4 rounded-xl border ${dashed ? 'border-dashed border-gray2' : 'border-gray1'}`}
+      className={`p-4 rounded-xl border ${dashed ? 'border-dashed border-gray-400' : 'border-gray-200'}`}
     >
       <p className="font-semibold text-black">
         {title} · {students.length}
       </p>
       {students.length === 0 ? (
-        <p className="text-sm text-gray3">No students yet</p>
+        <p className="text-sm text-gray-500">No students yet</p>
       ) : (
-        <ul className="text-sm text-gray4">
+        <ul className="text-sm text-gray-600">
           {shown.map((s) => (
             <li key={s.id} className="truncate">
               {displayName(s)}
@@ -73,7 +73,7 @@ function StudentsAndGroups({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-4">
-        <p className="text-gray4">
+        <p className="text-gray-600">
           {plural(students.length, 'student')} · {plural(groups.length, 'group')} ·{' '}
           {unassigned.length} unassigned
         </p>
@@ -82,7 +82,7 @@ function StudentsAndGroups({
         </Button>
       </div>
       {groups.length === 0 && unassigned.length === 0 ? (
-        <p className="py-6 text-center text-gray3">No groups yet.</p>
+        <p className="py-6 text-center text-gray-500">No groups yet.</p>
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {groups.map((id) => (
@@ -112,7 +112,7 @@ function JobsAndResumes({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-4">
-        <p className="text-gray4">
+        <p className="text-gray-600">
           {plural(jobs.length, 'job')} · {plural(resumes.length, 'résumé')} in this class
         </p>
         <Button size="sm" variant="brandOutline" onClick={() => router.push('/new-pdf')}>
@@ -120,9 +120,9 @@ function JobsAndResumes({
         </Button>
       </div>
       {jobs.length === 0 ? (
-        <p className="py-6 text-center text-gray3">No jobs yet.</p>
+        <p className="py-6 text-center text-gray-500">No jobs yet.</p>
       ) : (
-        <ul className="divide-y divide-gray1 border-y border-gray1">
+        <ul className="divide-y divide-gray-200 border-y border-gray-200">
           {jobs.map((job) => (
             <li key={job.id} className="py-3 font-semibold text-black">
               {job.title}
@@ -147,7 +147,7 @@ function SettingRow({
     <div className="flex items-center justify-between gap-4 py-3">
       <div>
         <p className="font-semibold text-black">{label}</p>
-        <p className="text-sm text-gray3">{detail}</p>
+        <p className="text-sm text-gray-500">{detail}</p>
       </div>
       {action}
     </div>
@@ -165,7 +165,7 @@ export function ManageClassPanel({
     <Card id="manage-class" className="mt-6 p-6">
       <div className="flex items-start justify-between gap-4 mb-4">
         <div>
-          <p className="text-sm text-gray3">Managing</p>
+          <p className="text-sm text-gray-500">Managing</p>
           <h2 className="text-2xl font-semibold text-black">Class {overview.crn}</h2>
         </div>
         <Button size="sm" onClick={() => router.push(`/live-class?class=${overview.crn}`)}>
@@ -188,10 +188,10 @@ export function ManageClassPanel({
             label: 'Sessions',
             content: (
               <div>
-                <p className="text-gray4">
+                <p className="text-gray-600">
                   Set up sessions ahead of time, then start one during class.
                 </p>
-                <p className="py-6 text-center text-gray3">No sessions yet.</p>
+                <p className="py-6 text-center text-gray-500">No sessions yet.</p>
               </div>
             ),
           },
@@ -206,7 +206,7 @@ export function ManageClassPanel({
             id: 'settings',
             label: 'Settings',
             content: (
-              <div className="divide-y divide-gray1 border-y border-gray1">
+              <div className="divide-y divide-gray-200 border-y border-gray-200">
                 <SettingRow label="Class number" detail={`CRN ${overview.crn}`} />
                 <SettingRow
                   label="Waiting facts"

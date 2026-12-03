@@ -38,7 +38,7 @@ function ClassCard({
       </div>
       <div>
         <h2 className="text-xl font-semibold text-black">Class {overview.crn}</h2>
-        <p className="text-sm text-gray3">
+        <p className="text-sm text-gray-500">
           {count(overview.students, 'student')} · {count(overview.groups, 'group')}
         </p>
       </div>
@@ -91,22 +91,22 @@ const Dashboard = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray0">
+    <div className="min-h-screen bg-gray-50">
       <NavbarAdmin />
       <main className="max-w-[1248px] mx-auto px-6 pt-10 pb-16">
         <h1 className="text-[40px] leading-[48px] font-bold text-black">Your classes</h1>
-        <p className="mt-1.5 text-gray4">One live session per class. Past sessions are saved.</p>
+        <p className="mt-1.5 text-gray-600">One live session per class. Past sessions are saved.</p>
 
         <section aria-label="Classes" className="mt-6">
           {loading && classes.length === 0 ? (
             <Card className="flex flex-col items-center gap-3 py-12">
               <Spinner label="Loading your classes" />
-              <p className="text-gray3">Loading your classes…</p>
+              <p className="text-gray-500">Loading your classes…</p>
             </Card>
           ) : error ? (
             <Card className="flex flex-col items-center gap-4 py-12 text-center">
               <p className="text-black font-semibold">Your classes could not be loaded.</p>
-              <p className="text-sm text-gray3">Check your connection and try again.</p>
+              <p className="text-sm text-gray-500">Check your connection and try again.</p>
               <Button size="sm" onClick={retry}>
                 Retry
               </Button>
@@ -121,14 +121,14 @@ const Dashboard = () => {
                   onManage={() => manage(overview.crn)}
                 />
               ))}
-              <div className="flex flex-col items-center justify-center gap-1 p-6 min-h-[200px] rounded-2xl border-2 border-dashed border-gray1 text-center">
-                <span className="text-2xl text-gray2" aria-hidden>
+              <div className="flex flex-col items-center justify-center gap-1 p-6 min-h-[200px] rounded-2xl border-2 border-dashed border-gray-200 text-center">
+                <span className="text-2xl text-gray-400" aria-hidden>
                   +
                 </span>
-                <p className="font-semibold text-gray3">
+                <p className="font-semibold text-gray-500">
                   {classes.length === 0 ? 'No classes yet' : 'Add a class'}
                 </p>
-                <p className="text-sm text-gray3">A NUHire admin adds new classes for you.</p>
+                <p className="text-sm text-gray-500">A NUHire admin adds new classes for you.</p>
               </div>
             </div>
           )}
@@ -140,9 +140,9 @@ const Dashboard = () => {
 
         <Card className="mt-6 p-6">
           <h2 className="text-lg font-semibold text-black">Past sessions</h2>
-          <div className="mt-3 border-t border-gray1 pt-6 pb-2 text-center">
-            <p className="text-gray3">No past sessions yet.</p>
-            <p className="text-sm text-gray3">Finished sessions will be listed here.</p>
+          <div className="mt-3 border-t border-gray-200 pt-6 pb-2 text-center">
+            <p className="text-gray-500">No past sessions yet.</p>
+            <p className="text-sm text-gray-500">Finished sessions will be listed here.</p>
           </div>
         </Card>
       </main>

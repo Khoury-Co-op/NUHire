@@ -89,7 +89,7 @@ export function MoveGroupDialog({
   } else if (!groups) {
     picker = <Spinner label="Loading groups" />;
   } else if (choices.length === 0) {
-    picker = <p className="text-gray3">This class has no other group to move to.</p>;
+    picker = <p className="text-gray-500">This class has no other group to move to.</p>;
   } else {
     picker = (
       <div role="radiogroup" aria-label="Move to" className="flex flex-wrap gap-2">
@@ -124,9 +124,9 @@ export function MoveGroupDialog({
           <div className="text-sm">
             <p className="font-semibold text-black">Already in Group {target}</p>
             {targetMembers.length === 0 ? (
-              <p className="text-gray3">Empty group</p>
+              <p className="text-gray-500">Empty group</p>
             ) : (
-              <ul className="text-gray4">
+              <ul className="text-gray-600">
                 {targetMembers.map((person) => (
                   <li key={person.id}>{displayName(person)}</li>
                 ))}
@@ -135,13 +135,13 @@ export function MoveGroupDialog({
           </div>
         )}
         {target !== null && from !== null && (
-          <p className="text-sm text-gray4">
+          <p className="text-sm text-gray-600">
             Their finished steps and confirmations from Group {from} are cleared, so moving them
             back later starts those over.
           </p>
         )}
         {error && (
-          <p role="alert" className="text-sm text-northeasternRed">
+          <p role="alert" className="text-sm text-neu-red">
             {error}
           </p>
         )}

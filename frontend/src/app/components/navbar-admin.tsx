@@ -36,7 +36,7 @@ const NavbarAdmin = () => {
   const initial = user ? initialOf(user) : '?';
 
   return (
-    <header className="relative z-40 w-full h-[72px] bg-white border-b border-gray1 flex items-center justify-between px-8">
+    <header className="relative z-40 w-full h-[72px] bg-white border-b border-gray-200 flex items-center justify-between px-8">
       <div className="flex items-center gap-8 h-full">
         <Link href="/advisor-dashboard" aria-label="NUHire home">
           <NuhireLogo />
@@ -50,13 +50,11 @@ const NavbarAdmin = () => {
                 href={tab.path}
                 aria-current={active ? 'page' : undefined}
                 className={`relative h-full flex items-center text-base ${
-                  active ? 'font-semibold text-black' : 'text-gray4 hover:text-black'
+                  active ? 'font-semibold text-black' : 'text-gray-600 hover:text-black'
                 }`}
               >
                 {tab.label}
-                {active && (
-                  <span className="absolute -bottom-px left-0 right-0 h-0.5 bg-northeasternRed" />
-                )}
+                {active && <span className="absolute -bottom-px left-0 right-0 h-0.5 bg-neu-red" />}
               </Link>
             );
           })}
@@ -70,8 +68,8 @@ const NavbarAdmin = () => {
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((open) => !open)}
-          className={`size-9 rounded-full bg-red100 text-northeasternRed text-sm font-semibold flex items-center justify-center ${
-            menuOpen ? 'ring-2 ring-northeasternRed' : ''
+          className={`size-9 rounded-full bg-red-100 text-neu-red text-sm font-semibold flex items-center justify-center ${
+            menuOpen ? 'ring-2 ring-neu-red' : ''
           }`}
         >
           {initial}
@@ -80,44 +78,44 @@ const NavbarAdmin = () => {
         {menuOpen && (
           <div
             role="menu"
-            className="absolute right-0 top-12 w-[300px] bg-white rounded-2xl shadow-raised border border-gray1 p-2"
+            className="absolute right-0 top-12 w-[300px] bg-white rounded-2xl shadow-raised border border-gray-200 p-2"
           >
             <div className="flex items-start gap-3 p-3">
-              <span className="size-10 shrink-0 rounded-full bg-northeasternRed text-white font-semibold flex items-center justify-center">
+              <span className="size-10 shrink-0 rounded-full bg-neu-red text-white font-semibold flex items-center justify-center">
                 {initial}
               </span>
               <div className="min-w-0">
                 <p className="font-semibold text-black truncate">{name}</p>
-                <p className="text-sm text-gray3 truncate">{user?.email}</p>
+                <p className="text-sm text-gray-500 truncate">{user?.email}</p>
                 <div className="mt-2">
                   <Chip kind="brand">Instructor</Chip>
                 </div>
               </div>
             </div>
-            <div className="border-t border-gray1 my-1" />
+            <div className="border-t border-gray-200 my-1" />
             {PROFESSOR_MENU.map((item) => (
               <Link
                 key={item.path}
                 href={item.path}
                 role="menuitem"
                 onClick={() => setMenuOpen(false)}
-                className="block px-3 py-2.5 rounded-lg text-black hover:bg-gray0"
+                className="block px-3 py-2.5 rounded-lg text-black hover:bg-gray-50"
               >
                 {item.label}
               </Link>
             ))}
-            <div className="border-t border-gray1 my-1" />
+            <div className="border-t border-gray-200 my-1" />
             <button
               type="button"
               role="menuitem"
               onClick={logout}
               disabled={loggingOut}
-              className="w-full text-left px-3 py-2.5 rounded-lg text-black hover:bg-gray0 disabled:text-gray2"
+              className="w-full text-left px-3 py-2.5 rounded-lg text-black hover:bg-gray-50 disabled:text-gray-400"
             >
               {loggingOut ? 'Logging out…' : 'Log out'}
             </button>
             {logoutFailed && (
-              <p role="alert" className="px-3 pb-2 text-sm text-northeasternRed">
+              <p role="alert" className="px-3 pb-2 text-sm text-neu-red">
                 Could not log out. Try again.
               </p>
             )}

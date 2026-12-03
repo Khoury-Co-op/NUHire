@@ -3,9 +3,9 @@ import React from 'react';
 // The surfaces the Figma screens use: the dashboard's white cards, the
 // session banner's red-bordered one, and the landing page's grey panel.
 const TONE = {
-  default: 'bg-white border border-gray1',
-  highlighted: 'bg-white border-2 border-northeasternRed',
-  panel: 'bg-gray0',
+  default: 'bg-white border border-gray-200',
+  highlighted: 'bg-white border-2 border-neu-red',
+  panel: 'bg-gray-50',
 };
 
 // 16px on the dashboard's cards, 32px on the landing panel.

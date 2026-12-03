@@ -50,21 +50,6 @@ module.exports = {
         'neu-red': neuRed,
         'steel-blue': steelBlue,
 
-        // Flat names for the design-system library's components (Button, Card,
-        // Modal...), built from the same primitives as the scales above.
-        northeasternRed: neuRed,
-        red100: neuRed100,
-        red300: neuRed300,
-        red700: neuRed900,
-        steelBlue,
-        steel100: steelBlue100,
-        steel300: steelBlue300,
-        steel700: steelBlue900,
-        gray0,
-        gray1,
-        gray2,
-        gray3,
-        gray4,
         // A session that is open right now.
         live: '#1f3a2f',
         liveMint: '#80ffc5',

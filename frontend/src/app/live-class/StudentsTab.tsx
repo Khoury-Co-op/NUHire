@@ -27,7 +27,7 @@ function Avatar({
       aria-hidden
       className={`flex shrink-0 items-center justify-center rounded-full font-bold ${
         large ? 'size-10 text-[15px]' : 'size-7 text-[13px]'
-      } ${strong ? 'bg-northeasternRed text-white' : 'bg-gray1/60 text-gray4'}`}
+      } ${strong ? 'bg-neu-red text-white' : 'bg-gray-200/60 text-gray-600'}`}
     >
       {initialOf(student)}
     </span>
@@ -51,12 +51,12 @@ function StudentDetail({ student, onMove }: { student: LiveStudent; onMove: () =
         <Avatar student={student} strong large />
         <div className="min-w-0">
           <h3 className="truncate text-xl font-bold text-black">{displayName(student)}</h3>
-          <p className="text-[13px] text-gray3">
+          <p className="text-[13px] text-gray-500">
             Group {student.group_id} · {STEP_LABEL[student.step ?? 'none']} · {presenceOf(student)}
           </p>
         </div>
       </div>
-      <p className="truncate text-sm text-gray4">{student.email}</p>
+      <p className="truncate text-sm text-gray-600">{student.email}</p>
       <Button size="sm" variant="secondary" className="w-full" onClick={onMove}>
         Move group
       </Button>
@@ -81,10 +81,10 @@ export function StudentsTab({ classId, students, onMoved }: StudentsTabProps) {
     <div className="flex items-start gap-4">
       <Card className="min-w-0 flex-1 p-5">
         {students.length === 0 ? (
-          <p className="py-8 text-center text-gray3">No students are in a group yet.</p>
+          <p className="py-8 text-center text-gray-500">No students are in a group yet.</p>
         ) : (
           <>
-            <div aria-hidden className={`${COLUMNS} px-2 py-2 text-xs text-gray3`}>
+            <div aria-hidden className={`${COLUMNS} px-2 py-2 text-xs text-gray-500`}>
               <span>Student</span>
               <span>Group</span>
               <span>Step</span>
@@ -102,8 +102,8 @@ export function StudentsTab({ classId, students, onMoved }: StudentsTabProps) {
                       onClick={() => setSelectedId(student.id)}
                       className={`${COLUMNS} w-full rounded-[10px] border px-2 py-2.5 text-left text-[13px] text-black ${
                         isSelected
-                          ? 'border-red100 bg-red100/30'
-                          : 'border-transparent hover:bg-gray0'
+                          ? 'border-red-100 bg-red-100/30'
+                          : 'border-transparent hover:bg-gray-50'
                       }`}
                     >
                       <span className="flex min-w-0 items-center gap-2.5">
@@ -113,7 +113,7 @@ export function StudentsTab({ classId, students, onMoved }: StudentsTabProps) {
                       <span>Group {student.group_id}</span>
                       <StepChip student={student} />
                       <span
-                        className={`text-right ${presence === 'Offline' ? 'text-red700' : 'text-gray3'}`}
+                        className={`text-right ${presence === 'Offline' ? 'text-red-800' : 'text-gray-500'}`}
                       >
                         {presence}
                       </span>
@@ -130,7 +130,7 @@ export function StudentsTab({ classId, students, onMoved }: StudentsTabProps) {
         {selected ? (
           <StudentDetail student={selected} onMove={() => setMoving(selected)} />
         ) : (
-          <p className="py-8 text-center text-gray3">Select a student to see their details.</p>
+          <p className="py-8 text-center text-gray-500">Select a student to see their details.</p>
         )}
       </Card>
 

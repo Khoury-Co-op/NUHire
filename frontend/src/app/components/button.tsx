@@ -11,18 +11,21 @@ export type ButtonVariant =
   | 'neutralActive'; // the selected grey pill
 
 const VARIANT: Record<ButtonVariant, { pill: boolean; colors: string }> = {
-  primary: { pill: false, colors: 'bg-northeasternRed text-white hover:bg-red-700' },
-  secondary: { pill: false, colors: 'border border-gray1 bg-white text-gray-900 hover:bg-gray0' },
+  primary: { pill: false, colors: 'bg-neu-red text-white hover:bg-red-700' },
+  secondary: {
+    pill: false,
+    colors: 'border border-gray-200 bg-white text-gray-900 hover:bg-gray-50',
+  },
   brandOutline: {
     pill: false,
-    colors: 'border border-northeasternRed bg-white text-northeasternRed hover:bg-red-50',
+    colors: 'border border-neu-red bg-white text-neu-red hover:bg-red-50',
   },
-  neutral: { pill: true, colors: 'border border-gray4 bg-white text-gray4 hover:bg-gray0' },
-  neutralActive: { pill: true, colors: 'border border-gray4 bg-gray4 text-white' },
+  neutral: { pill: true, colors: 'border border-gray-600 bg-white text-gray-600 hover:bg-gray-50' },
+  neutralActive: { pill: true, colors: 'border border-gray-600 bg-gray-600 text-white' },
 };
 
 // Disabled looks the same for every kind, as the library draws it.
-const DISABLED = 'bg-gray-100 text-gray2 cursor-not-allowed';
+const DISABLED = 'bg-gray-100 text-gray-400 cursor-not-allowed';
 
 // md is the library's 48px button; sm is the compact one the screens use
 // inside cards and rows.
@@ -58,7 +61,7 @@ export const Button: React.FC<ButtonProps> = ({
     <button
       type={type}
       disabled={disabled || busy}
-      className={`inline-flex items-center justify-center gap-2.5 text-[15px] leading-6 font-bold whitespace-nowrap transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-northeasternRed ${shape} ${SIZE[size]} ${state} ${className}`}
+      className={`inline-flex items-center justify-center gap-2.5 text-[15px] leading-6 font-bold whitespace-nowrap transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neu-red ${shape} ${SIZE[size]} ${state} ${className}`}
       {...rest}
     >
       {busy ? <Spinner size="sm" label="Working" /> : icon}
@@ -118,7 +121,7 @@ export const IconButton: React.FC<IconButtonProps> = ({
       className={`flex items-center justify-center size-10 rounded-full bg-white shadow-raised hover:shadow-pressed active:shadow-pressed ${className}`}
       {...rest}
     >
-      <span className="flex items-center justify-center size-8 rounded-full border-2 border-northeasternRed text-northeasternRed overflow-hidden">
+      <span className="flex items-center justify-center size-8 rounded-full border-2 border-neu-red text-neu-red overflow-hidden">
         {glyph}
       </span>
     </button>
