@@ -30,6 +30,7 @@ import deleteRoutes from './routes/delete.routes';
 import factsRoutes from './routes/facts.routes';
 import sessionRoutes from './routes/session.routes';
 import screeningRoutes from './routes/screening.routes';
+import stepResetRoutes from './routes/stepReset.routes';
 import debriefRoutes from './routes/debrief.routes';
 import voteRoutes from './routes/vote.routes';
 
@@ -205,6 +206,7 @@ export class App {
     this.app.use('/facts', factsRoutes(this.prisma, this.io));
     this.app.use('/sessions', sessionRoutes(this.db, this.prisma));
     this.app.use('/screening', screeningRoutes(this.db, this.screens));
+    this.app.use('/step-reset', stepResetRoutes(this.db, this.prisma, this.io));
     this.app.use('/debrief', debriefRoutes(this.db, this.prisma));
     this.app.use('/delete', deleteRoutes(this.db, this.io, this.screens));
 
