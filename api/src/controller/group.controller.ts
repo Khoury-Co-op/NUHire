@@ -30,10 +30,6 @@ export class GroupController {
     private io: SocketIOServer
   ) {}
 
-  // Re-evaluate a group's barrier after its roster changed, and release the
-  // group if that change completed it. Fire-and-forget on purpose: the caller
-  // has already told the student their change succeeded, and a failure to
-  // recount must not turn that into a 500.
   // The group a student is in before a change moves them out of it, so that
   // group's barrier can be recounted too.
   private async currentGroupId(
