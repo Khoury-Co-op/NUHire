@@ -4,7 +4,7 @@
 import { io } from 'socket.io-client';
 import { callApi, login } from '../lib/login.mjs';
 import { SIM, activeMembersOf } from '../lib/roster.mjs';
-import { LOGIN_SPREAD_MS, NEEDS_TEACHER, STUCK_MS, THINK, pick, sleep, think } from './journey.mjs';
+import { LOGIN_SPREAD_MS, STRAGGLER, STUCK_MS, THINK, pick, sleep, think } from './journey.mjs';
 
 // socketContext.tsx's options that differ from the defaults. In Node the
 // cookie goes in extraHeaders; withCredentials only works in a browser.
@@ -287,6 +287,26 @@ export class Student {
     await this.call('GET', '/resume/student/:student_id', `/resume/student/${id}`);
     await this.currentPage('resumepage');
 
+    // The straggler walks away after a few votes and only moves on when the
+    // teacher force-advances the group.
+    if (this.account.straggler) {
+      for (const resume of resumes.slice(0, 3)) {
+        await this.pdf(resume.file_path);
+        await think(THINK.resume);
+        await this.call('POST', '/resume/vote', '/resume/vote', {
+          student_id: String(id),
+          group_id,
+          class: classId,
+          timespent: 1,
+          resume_number: resume.id,
+          vote: 'yes',
+        });
+      }
+      await this.until(() => released || moved, 'the teacher to force-advance the group');
+      await this.progress('res_2');
+      return;
+    }
+
     for (const resume of resumes) {
       await this.pdf(resume.file_path);
       const shownAt = Date.now();
@@ -307,7 +327,7 @@ export class Student {
     this.h.completedResReview();
     // The page also unlocks Next when this count reaches the group size.
     if ((await finishedCount()) >= size) released = true;
-    if (NEEDS_TEACHER.has(group_id)) this.h.waiting(this, 'res_1');
+    if (group_id === STRAGGLER.group) this.h.waiting(this, 'res_1');
 
     await this.until(() => released || moved, 'the resume-review barrier');
     await this.thinkUnless(THINK.click, () => moved);
@@ -367,7 +387,6 @@ export class Student {
       '/progress/confirmations'
     );
     saved.forEach((c) => confirmations.add(c));
-    if (NEEDS_TEACHER.has(group_id)) this.h.waiting(this, 'res_2');
 
     if (this.drives) {
       await this.until(
@@ -452,7 +471,6 @@ export class Student {
       finished: 1,
     });
     socket.emit('interviewStageFinished', { group_id, class_id: classId, student_id: id });
-    if (NEEDS_TEACHER.has(group_id)) this.h.waiting(this, 'interview');
 
     await this.until(() => finished || moved, 'the rest of the group to finish interviews');
     await this.thinkUnless(THINK.click, () => moved);
@@ -516,9 +534,6 @@ export class Student {
       studentId: id,
       roomId: this.room,
     });
-    // The tally counts the dormant member, so this group stops here (journey.mjs).
-    if (NEEDS_TEACHER.has(group_id)) return false;
-
     if (this.drives) {
       await this.until(() => tally.size >= size, 'every member to confirm the offer');
       await this.call('POST', '/offers', '/offers', {
