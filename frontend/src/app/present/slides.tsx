@@ -1,6 +1,7 @@
 import React from 'react';
 import Chip from '@/app/components/chip';
 import { OFFER_CHIP } from '@/app/employerPanel/classResults';
+import { plural } from '@/lib/plural';
 import {
   biggestSplits,
   classOverview,
@@ -13,8 +14,6 @@ import type { ClassDebrief } from '@/types';
 
 // Sized to be read from the back of a lecture hall. No student names on any
 // slide: this is projected to the class.
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 const SlideHeading: React.FC<{ title: string; subtitle: string }> = ({ title, subtitle }) => (
   <header className="flex flex-col gap-2">
