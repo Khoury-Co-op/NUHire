@@ -10,6 +10,11 @@
 # of silently dropping out of the required list. The ruleset that enforces it
 # is .github/rulesets/main.json.
 #
+# PRs merge through GitHub's merge queue, so branches never need updating by
+# hand. The queue tests each PR merged onto the latest main as a merge_group
+# run and merges only if that passes. The gate posts no comment there, because
+# a queue run has no single PR.
+#
 # Spelling runs on every PR but is left out of the gate, so its findings show
 # without blocking a merge.
 #
@@ -27,6 +32,7 @@ name: ci
 
 on:
   pull_request:
+  merge_group:
 
 permissions:
   contents: read

@@ -1,6 +1,6 @@
 import React from 'react';
-import { Chip } from '@/app/components/chip';
-import { OFFER_CHIP } from '@/app/employerPanel/GroupDebriefCard';
+import Chip from '@/app/components/chip';
+import { OFFER_CHIP } from '@/app/employerPanel/classResults';
 import {
   biggestSplits,
   classOverview,
