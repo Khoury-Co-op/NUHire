@@ -8,7 +8,6 @@ import 'react-pdf/dist/esm/Page/TextLayer.css';
 import { Document, Page, pdfjs } from 'react-pdf';
 import { pdfSource } from '@/lib/pdfSource';
 import { dropOtherUsersKeys, userScope } from '@/lib/userStorage';
-import Footer from '@/app/components/footer';
 import Popup from '@/app/components/popup';
 import { usePathname } from 'next/navigation';
 import Instructions from '@/app/components/instructions';
@@ -1047,7 +1046,6 @@ export default function ResumesPage() {
           </div>
         )}
       </div>
-      <Footer />
     </div>
   );
 }

@@ -55,6 +55,18 @@ start.** Those break in ways you won't see until a full class is on it.
 - **Branch:** see [#106](https://github.com/Oasis-NEU/NUHire/pull/106)
 - **Linear:** OAS-236
 
+### Merge PRs through a merge queue
+
+- **Who:** Audrey Ng
+- **What:** Run CI on `merge_group` and record the merge queue in `.github/rulesets/main.json`, so PRs no longer need **Update branch** each time another one merges.
+- **Why it matters:** "Require branches to be up to date" makes every open PR update and rerun CI after each merge.
+- **Files:** `.github/workflows/ci.yml`, `.github/rulesets/main.json`, `cspell.json`
+- **Touches auth / sockets / schema / deploy?** No. CI and merge rules only; `deploy.yml` is unchanged.
+- **Size:** hours
+- **Status:** in review
+- **Branch:** `audreyng/merge-queue`
+- **Linear:** (Aarav fills in)
+
 ### Import frontend modules through the @/ alias
 
 - **Who:** Audrey Ng
@@ -92,6 +104,17 @@ start.** Those break in ways you won't see until a full class is on it.
 ## Done
 
 _Move entries here when they merge or get dropped._
+
+### Readable hover on the navbar's Notes and Instructions buttons
+
+- **Who:** Shlok Patel
+- **What:** Give the red Notes and Instructions buttons red text on their white hover background.
+- **Why it matters:** Both turn white on hover but keep their white text, so the label disappears. On a phone the hover sticks after a tap, so the Notes button stays blank while its panel is open.
+- **Files:** `frontend/src/app/components/note.tsx`, `frontend/src/app/components/navbar.tsx`
+- **Touches auth / sockets / schema / deploy?** No
+- **Size:** hours
+- **Status:** dropped 2026-12-01. #150 merged into #148's branch, then the notebook side panel (OAS-361) removed `note.tsx` and the navbar's Notes and Instructions buttons on `main`, so the fix had nothing left to apply to.
+- **Branch:** [#150](https://github.com/Oasis-NEU/NUHire/pull/150)
 
 ### Absent students no longer block their group
 
