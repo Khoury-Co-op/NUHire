@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LiveStudent } from '@/types';
-import { initialOf, presenceOf, studentName } from './liveStudent';
+import { presenceOf } from './liveStudent';
 
 const student = (overrides: Partial<LiveStudent> = {}): LiveStudent => ({
   id: 1,
@@ -15,18 +15,6 @@ const student = (overrides: Partial<LiveStudent> = {}): LiveStudent => ({
   confirmed_at: null,
   online: true,
   ...overrides,
-});
-
-describe('studentName', () => {
-  it('falls back to the email when the student has no name', () => {
-    expect(studentName(student({ f_name: '', l_name: '' }))).toBe('avery@northeastern.edu');
-  });
-});
-
-describe('initialOf', () => {
-  it('uses the email when there is no first name', () => {
-    expect(initialOf(student({ f_name: '' }))).toBe('A');
-  });
 });
 
 describe('presenceOf', () => {

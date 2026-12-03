@@ -1,6 +1,6 @@
 import { STEP_ORDER } from '@/hooks/useProgress';
 import type { LiveStudent, Step } from '@/types';
-import { studentName } from './liveStudent';
+import { displayName } from '@/lib/displayName';
 
 // The four steps a student sees in the session header, and which Progress
 // steps fall under each. 'employer' is past all four: the group is finished.
@@ -104,7 +104,7 @@ export const needsAttention = (groups: GroupSummary[]): Attention[] => {
       key: `group-${group.groupId}`,
       title: `Group ${group.groupId}`,
       detail: `Waiting on ${group.waiting.length} of ${group.present}: ${group.waiting
-        .map(studentName)
+        .map(displayName)
         .join(', ')}`,
       group,
     }));
@@ -115,7 +115,7 @@ export const needsAttention = (groups: GroupSummary[]): Attention[] => {
     .map((student) => ({
       kind: 'student',
       key: `student-${student.id}`,
-      title: `${studentName(student)} · Group ${student.group_id}`,
+      title: `${displayName(student)} · Group ${student.group_id}`,
       detail: 'Disconnected',
     }));
   const missing: Attention[] = students
@@ -123,7 +123,7 @@ export const needsAttention = (groups: GroupSummary[]): Attention[] => {
     .map((student) => ({
       kind: 'student',
       key: `student-${student.id}`,
-      title: `${studentName(student)} · Group ${student.group_id}`,
+      title: `${displayName(student)} · Group ${student.group_id}`,
       detail: 'Group started, not signed in',
     }));
 

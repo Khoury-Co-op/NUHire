@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import NavbarAdmin from '@/app/components/navbar-admin'; // Importing the admin navbar component
 import { useSocket } from '@/app/components/socketContext'; // Importing custom hook to use socket context
 import { useAuth } from '@/app/components/AuthContext';
-import { useModeratorClassList } from '@/app/components/useModeratorClassList';
+import { useModeratorClassList } from '@/hooks/useModeratorClassList';
 import { API_BASE_URL } from '@/lib/api';
 
 export default function AdminFactsPage() {

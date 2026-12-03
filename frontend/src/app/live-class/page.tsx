@@ -8,12 +8,12 @@ import { useAuth } from '@/app/components/AuthContext';
 import { useSocket } from '@/app/components/socketContext';
 import { PageLoader } from '@/app/components/spinner';
 import { STEP_LABEL } from '@/hooks/useProgress';
-import { useModeratorClassList } from '@/app/components/useModeratorClassList';
+import { useModeratorClassList } from '@/hooks/useModeratorClassList';
 import Tabs from '@/app/components/tabs';
 import type { LiveStudent, Step } from '@/types';
 import { StudentsTab } from './StudentsTab';
 import { LiveOverview } from './LiveOverview';
-import { studentName } from './liveStudent';
+import { displayName } from '@/lib/displayName';
 import { summarizeGroups, waitingOn, type GroupSummary } from './overviewStats';
 
 const LiveClass = () => {
@@ -253,7 +253,7 @@ const LiveClass = () => {
           headline={`Unstick Group ${unstick.groupId}?`}
           message={`Everyone in the group is marked done with ${STEP_LABEL[unstick.from]} and moved on to ${STEP_LABEL[unstick.to]}. No work is deleted.${
             unstickWaiting.length > 0
-              ? ` Not finished yet: ${unstickWaiting.map(studentName).join(', ')}.`
+              ? ` Not finished yet: ${unstickWaiting.map(displayName).join(', ')}.`
               : ''
           }`}
           onDismiss={() => setUnstick(null)}

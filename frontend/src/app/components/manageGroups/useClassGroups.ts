@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { Socket } from 'socket.io-client';
 import type { ClassBoard, Group, User } from '@/types';
-import { useModeratorClassList } from '@/app/components/useModeratorClassList';
+import { useModeratorClassList } from '@/hooks/useModeratorClassList';
 import { trailingThrottle } from '@/lib/throttle';
 import { fetchGroupJob, loadBoard } from './loadBoard';
 

@@ -82,7 +82,7 @@ export const PageLoader: React.FC = () => (
         />
       </div>
       {/* The shredder's front, drawn over the paper as it goes in. */}
-      <div className="absolute left-[38px] top-[133px] w-[160px] h-[62px] bg-northeasternRed" />
+      <div className="absolute left-[38px] top-[133px] w-[160px] h-[62px] bg-neu-red" />
     </div>
   </div>
 );

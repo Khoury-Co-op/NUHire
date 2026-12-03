@@ -1,6 +1,5 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import Footer from '@/app/components/footer';
 import Slideshow from '@/app/components/slideshow';
 import { useAuth } from '@/app/components/AuthContext';
 import { PageLoader } from '@/app/components/spinner';
@@ -50,7 +49,7 @@ export default function InstructionsPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-white">
+    <div className="flex flex-1 flex-col bg-white">
       <div className="fixed inset-0 z-0">
         <Slideshow />
       </div>
@@ -124,8 +123,6 @@ export default function InstructionsPage() {
           Continue to Dashboard
         </button>
       </div>
-
-      <Footer />
     </div>
   );
 }

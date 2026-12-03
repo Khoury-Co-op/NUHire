@@ -4,8 +4,7 @@ import { API_BASE_URL } from '@/lib/api';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Instructions from '@/app/components/instructions';
 import { usePathname, useRouter } from 'next/navigation';
-import { useProgress } from '@/hooks/useProgress';
-import Footer from '@/app/components/footer';
+import { STEP_TO_ROUTE, useProgress } from '@/hooks/useProgress';
 import Popup from '@/app/components/popup';
 import { useProgressManager } from '@/app/components/progress';
 import { useSocket } from '@/app/components/socketContext';
@@ -290,7 +289,13 @@ export default function ResReviewGroup() {
     }) => {
       if (!user) return;
 
-      if (groupId == user.group_id && classId == user.class) {
+      // The room also hears a teammate's late moveGroup for this page itself.
+      // Taking it wrote 'interview' and reloaded the page mid-shortlist.
+      if (
+        groupId == user.group_id &&
+        classId == user.class &&
+        targetPage === STEP_TO_ROUTE.interview
+      ) {
         try {
           await updateProgress(user, 'interview');
           localStorage.setItem('progress', 'interview');
@@ -712,7 +717,6 @@ export default function ResReviewGroup() {
         </div>
       </div>
 
-      <Footer />
       {popup && (
         <Popup headline={popup.headline} message={popup.message} onDismiss={() => setPopup(null)} />
       )}

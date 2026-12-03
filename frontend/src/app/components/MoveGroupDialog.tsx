@@ -1,18 +1,22 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { API_BASE_URL } from '@/lib/api';
 import { reassignStudent } from '@/lib/reassignStudent';
 import { Button } from '@/app/components/button';
 import { Card } from '@/app/components/card';
 import { Modal } from '@/app/components/modal';
 import { Spinner } from '@/app/components/spinner';
-import type { LiveStudent } from '@/types';
-import { studentName } from './liveStudent';
+import { getJson } from '@/app/components/manageGroups/loadBoard';
+import type { Student } from '@/types';
+import { displayName } from '@/lib/displayName';
+
+type Person = Pick<Student, 'id' | 'email' | 'f_name' | 'l_name' | 'group_id'>;
 
 interface MoveGroupDialogProps {
   classId: string;
-  student: LiveStudent;
+  student: Person;
+  // The class's students, to list who is already in the group picked.
+  roster: Person[];
   onDismiss: () => void;
   onMoved: (groupId: number) => void;
 }
@@ -26,12 +30,9 @@ function useClassGroupIds(classId: string) {
   useEffect(() => {
     let cancelled = false;
     setFailed(false);
-    fetch(`${API_BASE_URL}/groups?class=${classId}`, { credentials: 'include' })
-      .then((response) => {
-        if (!response.ok) throw new Error(`groups ${response.status}`);
-        return response.json() as Promise<number[]>;
-      })
+    getJson<number[]>(`/groups?class=${classId}`)
       .then((ids) => {
+        if (!ids) throw new Error(`Could not load the groups of class ${classId}`);
         if (!cancelled) setGroups(ids.map(Number));
       })
       .catch((error) => {
@@ -46,14 +47,21 @@ function useClassGroupIds(classId: string) {
   return { groups, failed, retry: () => setAttempt((n) => n + 1) };
 }
 
-export function MoveGroupDialog({ classId, student, onDismiss, onMoved }: MoveGroupDialogProps) {
-  const name = studentName(student);
+export function MoveGroupDialog({
+  classId,
+  student,
+  roster,
+  onDismiss,
+  onMoved,
+}: MoveGroupDialogProps) {
+  const name = displayName(student);
   const from = student.group_id;
   const { groups, failed, retry } = useClassGroupIds(classId);
   const [target, setTarget] = useState<number | null>(null);
   const [moving, setMoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const choices = groups?.filter((id) => id !== from) ?? [];
+  const targetMembers = roster.filter((person) => person.group_id === target);
 
   const move = async () => {
     if (target === null) return;
@@ -73,7 +81,7 @@ export function MoveGroupDialog({ classId, student, onDismiss, onMoved }: MoveGr
     picker = (
       <div className="flex items-center gap-3">
         <p className="text-black">The groups could not be loaded.</p>
-        <Button size="sm" variant="secondary" onClick={retry}>
+        <Button size="sm" variant="brandOutline" onClick={retry}>
           Retry
         </Button>
       </div>
@@ -81,7 +89,7 @@ export function MoveGroupDialog({ classId, student, onDismiss, onMoved }: MoveGr
   } else if (!groups) {
     picker = <Spinner label="Loading groups" />;
   } else if (choices.length === 0) {
-    picker = <p className="text-gray3">This class has no other group to move to.</p>;
+    picker = <p className="text-gray-500">This class has no other group to move to.</p>;
   } else {
     picker = (
       <div role="radiogroup" aria-label="Move to" className="flex flex-wrap gap-2">
@@ -104,25 +112,41 @@ export function MoveGroupDialog({ classId, student, onDismiss, onMoved }: MoveGr
 
   return (
     <Modal label={`Move ${name}`} onDismiss={moving ? undefined : onDismiss}>
-      <Card tone="highlighted" padding="lg" className="w-[440px] max-w-full flex flex-col gap-4">
+      <Card tone="highlighted" className="p-8 w-[440px] max-w-full flex flex-col gap-4">
         <h2 className="text-2xl font-semibold text-black">Move {name}</h2>
         <p className="text-black">
-          {name} is in Group {from}. Pick the group to move them to.
+          {from === null
+            ? `${name} is not in a group yet. Pick the group to put them in.`
+            : `${name} is in Group ${from}. Pick the group to move them to.`}
         </p>
         {picker}
         {target !== null && (
-          <p className="text-sm text-gray4">
+          <div className="text-sm">
+            <p className="font-semibold text-black">Already in Group {target}</p>
+            {targetMembers.length === 0 ? (
+              <p className="text-gray-500">Empty group</p>
+            ) : (
+              <ul className="text-gray-600">
+                {targetMembers.map((person) => (
+                  <li key={person.id}>{displayName(person)}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        {target !== null && from !== null && (
+          <p className="text-sm text-gray-600">
             Their finished steps and confirmations from Group {from} are cleared, so moving them
             back later starts those over.
           </p>
         )}
         {error && (
-          <p role="alert" className="text-sm text-northeasternRed">
+          <p role="alert" className="text-sm text-neu-red">
             {error}
           </p>
         )}
         <div className="flex gap-4">
-          <Button variant="secondary" className="flex-1" onClick={onDismiss} disabled={moving}>
+          <Button variant="brandOutline" className="flex-1" onClick={onDismiss} disabled={moving}>
             Cancel
           </Button>
           <Button className="flex-1" onClick={move} disabled={target === null} busy={moving}>

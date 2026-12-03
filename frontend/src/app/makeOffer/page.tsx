@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import { useSocket } from '@/app/components/socketContext';
 import { usePathname } from 'next/navigation';
 import { useProgress } from '@/hooks/useProgress';
-import Footer from '@/app/components/footer';
 import Popup from '@/app/components/popup';
 import Instructions from '@/app/components/instructions';
 import { useProgressManager } from '@/app/components/progress';
@@ -804,7 +803,6 @@ export default function MakeOffer() {
             </div>
           </div>
         </div>
-        <Footer />
       </div>
     );
   }
@@ -1048,7 +1046,6 @@ export default function MakeOffer() {
           </button>
         </div>
       </div>
-      <Footer />
     </div>
   );
 }

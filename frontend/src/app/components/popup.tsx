@@ -25,12 +25,12 @@ const Popup = ({
   busy = false,
 }: PopupProps) => (
   <Modal label={headline} onDismiss={busy ? undefined : onDismiss}>
-    <Card tone="highlighted" padding="lg" className="w-96 max-w-full">
+    <Card tone="highlighted" className="p-8 w-96 max-w-full">
       <h2 className="text-subheader font-medium text-black mb-4">{headline}</h2>
       <p className="text-base text-black mb-6">{message}</p>
       {onConfirm ? (
         <div className="flex gap-4">
-          <Button variant="secondary" className="flex-1" onClick={onDismiss} disabled={busy}>
+          <Button variant="brandOutline" className="flex-1" onClick={onDismiss} disabled={busy}>
             Cancel
           </Button>
           <Button className="flex-1" onClick={onConfirm} busy={busy}>

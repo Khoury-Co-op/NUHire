@@ -27,6 +27,9 @@ import uploadRoutes, { uploadedFileRoutes } from './routes/upload.routes';
 import csvRoutes from './routes/csv.routes';
 import deleteRoutes from './routes/delete.routes';
 import factsRoutes from './routes/facts.routes';
+import sessionRoutes from './routes/session.routes';
+import screeningRoutes from './routes/screening.routes';
+import debriefRoutes from './routes/debrief.routes';
 
 const routeCallCount: Record<string, number> = {};
 const routeCallTimestamps: Record<string, number[]> = {};
@@ -181,7 +184,7 @@ export class App {
     this.app.use('/auth', authRoutes(this.prisma));
     this.app.use('/users', userRoutes(this.db, this.io));
     this.app.use('/resume', resumeRoutes(this.db, this.io, this.screens));
-    this.app.use('/resume_pdf', resumePdfRoutes(this.db, this.io, this.screens));
+    this.app.use('/resume_pdf', resumePdfRoutes(this.db, this.prisma, this.io, this.screens));
     this.app.use('/interview', interviewRoutes(this.db, this.io));
     this.app.use('/jobs', jobRoutes(this.db, this.io, this.screens));
     this.app.use('/groups', groupRoutes(this.db, this.io));
@@ -196,6 +199,9 @@ export class App {
     this.app.use('/uploads', uploadedFileRoutes());
     this.app.use('/csv', csvRoutes(this.db, this.io));
     this.app.use('/facts', factsRoutes(this.prisma, this.io));
+    this.app.use('/sessions', sessionRoutes(this.db, this.prisma));
+    this.app.use('/screening', screeningRoutes(this.db, this.screens));
+    this.app.use('/debrief', debriefRoutes(this.db, this.prisma));
     this.app.use('/delete', deleteRoutes(this.db, this.io, this.screens));
 
     // Last, so a throw inside a route gets a 500 instead of a hanging request.

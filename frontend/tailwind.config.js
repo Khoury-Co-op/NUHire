@@ -25,6 +25,12 @@ const gray3 = '#6B6B6B';
 const gray4 = '#484848';
 const gray5 = '#1A1A1A';
 
+// Status tints from the Figma Chip component (Kind=Success, Kind=Warning).
+const success50 = '#E3F3EA';
+const success700 = '#1A6B45';
+const warning50 = '#FCF0D6';
+const warning700 = '#8F5200';
+
 // Tailwind's default gray, red and blue scales are replaced so existing
 // gray-*/red-*/blue-* classes render the design system. Figma defines fewer
 // steps than Tailwind; a missing step takes the nearest Figma value. Every step
@@ -44,21 +50,6 @@ module.exports = {
         'neu-red': neuRed,
         'steel-blue': steelBlue,
 
-        // Flat names for the design-system library's components (Button, Card,
-        // Modal...), built from the same primitives as the scales above.
-        northeasternRed: neuRed,
-        red100: neuRed100,
-        red300: neuRed300,
-        red700: neuRed900,
-        steelBlue,
-        steel100: steelBlue100,
-        steel300: steelBlue300,
-        steel700: steelBlue900,
-        gray0,
-        gray1,
-        gray2,
-        gray3,
-        gray4,
         // A session that is open right now.
         live: '#1f3a2f',
         liveMint: '#80ffc5',
@@ -98,6 +89,8 @@ module.exports = {
           900: neuRed900,
           950: neuRed900,
         },
+        success: { 50: success50, 700: success700 },
+        warning: { 50: warning50, 700: warning700 },
         blue: {
           50: blue100,
           100: blue100,
@@ -119,10 +112,8 @@ module.exports = {
         subheader: ['2rem', { lineHeight: 'normal' }],
       },
       boxShadow: {
-        raised: '0 4px 2px rgba(0, 0, 0, 0.25)',
-        pill: '0 4px 4px rgba(0, 0, 0, 0.25)',
-        // Hover and pressed: the library swaps the raised shadow for this.
-        pressed: 'inset 0 4px 4px rgba(0, 0, 0, 0.25)',
+        // Figma's card elevation: a 1px contact shadow under a soft 18px one.
+        card: '0 1px 2px rgba(20, 22, 27, 0.04), 0 6px 18px rgba(20, 22, 27, 0.06)',
       },
     },
   },
