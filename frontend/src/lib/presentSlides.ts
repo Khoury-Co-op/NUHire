@@ -1,4 +1,5 @@
 import type { ClassDebrief } from '@/types';
+import { summarizeResults } from './classResults';
 
 // The numbers behind the professor's present mode. Everything here is projected
 // to the room, so it works from candidates and groups and never reads a
@@ -41,27 +42,22 @@ export interface OfferShares {
   noOffer: number;
 }
 
-/** Which candidate each group's final offer went to, whatever the professor decided on it. */
+/**
+ * Which candidate each group's offer went to, from the same counting as the
+ * students' Results page, so the projector and their screens cannot disagree.
+ */
 export function offerShares(debrief: ClassDebrief): OfferShares {
-  const counts = new Map<number, { name: string; groups: number }>();
-  let made = 0;
-  for (const { offer } of debrief.groups) {
-    if (!offer) continue;
-    made++;
-    const entry = counts.get(offer.candidateId) ?? { name: offer.name, groups: 0 };
-    entry.groups++;
-    counts.set(offer.candidateId, entry);
-  }
-  const top = Math.max(0, ...[...counts.values()].map((c) => c.groups));
-  const bars = [...counts.entries()]
-    .sort(([, a], [, b]) => b.groups - a.groups || a.name.localeCompare(b.name))
-    .map(([candidateId, c]) => ({
+  const { shares, classPick, groupsWithPick } = summarizeResults(debrief, null);
+  const leaders = new Set(classPick.map((pick) => pick.candidateId));
+  return {
+    bars: shares.map(({ candidateId, name, groups }) => ({
       candidateId,
-      name: c.name,
-      share: c.groups / made,
-      leading: c.groups === top,
-    }));
-  return { bars, noOffer: debrief.groups.length - made };
+      name,
+      share: groups / groupsWithPick,
+      leading: leaders.has(candidateId),
+    })),
+    noOffer: debrief.groups.length - groupsWithPick,
+  };
 }
 
 // Four bars fill the slide at projector size, as on the offers slide.
