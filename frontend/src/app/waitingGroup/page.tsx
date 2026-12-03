@@ -1,14 +1,13 @@
 'use client';
 export const dynamic = 'force-dynamic';
-import { API_BASE_URL } from '../../lib/api';
+import { API_BASE_URL } from '@/lib/api';
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import Image from 'next/image';
-import Slideshow from '../components/slideshow';
-import { useSocket } from '../components/socketContext';
-import Facts from '../components/facts';
-import { useAuth } from '../components/AuthContext';
-import { PageLoader } from '../components/spinner';
+import Slideshow from '@/app/components/slideshow';
+import { useSocket } from '@/app/components/socketContext';
+import Facts from '@/app/components/facts';
+import { useAuth } from '@/app/components/AuthContext';
+import { PageLoader } from '@/app/components/spinner';
 
 export default function WaitingGroupPage() {
   const socket = useSocket();
@@ -137,7 +136,7 @@ export default function WaitingGroupPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-white">
+    <div className="flex flex-1 flex-col bg-white">
       {/* Background Slideshow */}
       <div className="fixed inset-0 z-0">
         <Slideshow />
@@ -175,19 +174,6 @@ export default function WaitingGroupPage() {
           </div>
         </div>
       </div>
-
-      {/* Footer */}
-      <footer className="w-full flex justify-center p-2 bg-black/90 backdrop-blur-sm shadow-md text-2xl z-20">
-        <a
-          className="flex items-center text-gray-200 hover:text-blue-300 transition-colors duration-200"
-          href="https://discord.com/invite/jyvzqyJHy6"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image src="/discord.svg" alt="Discord icon" width={25} height={25} />
-          <span className="ml-2">Join our Discord</span>
-        </a>
-      </footer>
     </div>
   );
 }

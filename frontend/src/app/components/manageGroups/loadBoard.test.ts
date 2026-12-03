@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Student } from '../../../types';
+import type { Student } from '@/types';
 import { fetchGroupJob, loadBoard } from './loadBoard';
 
 // loadBoard is everything the teacher's Manage Groups board draws for a class,
@@ -29,6 +29,7 @@ const student = (id: number, f_name: string, group_id: number | null): Student =
   l_name: 'Test',
   group_id,
   class: 9001,
+  affiliation: 'student',
 });
 
 const realFetch = globalThis.fetch;

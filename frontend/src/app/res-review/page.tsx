@@ -1,24 +1,24 @@
 'use client';
 export const dynamic = 'force-dynamic';
-import { API_BASE_URL } from '../../lib/api';
+import { API_BASE_URL } from '@/lib/api';
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
-import { useProgress } from '../../hooks/useProgress';
+import { useProgress } from '@/hooks/useProgress';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
 import { Document, Page, pdfjs } from 'react-pdf';
-import { pdfSource } from '../../lib/pdfSource';
-import { dropOtherUsersKeys, userScope } from '../../lib/userStorage';
-import Footer from '../components/footer';
-import Popup from '../components/popup';
-import { usePathname } from 'next/navigation';
-import Instructions from '../components/instructions';
-import { useProgressManager } from '../components/progress';
-import { useSocket } from '../components/socketContext';
-import Facts from '../components/facts';
-import { useAuth } from '../components/AuthContext';
-import { useJobDescription } from '../../hooks/useJobDescription';
-import { PageLoader, Spinner } from '../components/spinner';
-import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
+import { pdfSource } from '@/lib/pdfSource';
+import { dropOtherUsersKeys, userScope } from '@/lib/userStorage';
+import Popup from '@/app/components/popup';
+import Instructions from '@/app/components/instructions';
+import { useProgressManager } from '@/app/components/progress';
+import { useSocket } from '@/app/components/socketContext';
+import Facts from '@/app/components/facts';
+import { useAuth } from '@/app/components/AuthContext';
+import { useCurrentPage } from '@/hooks/useCurrentPage';
+import { useJobDescription } from '@/hooks/useJobDescription';
+import { PageLoader, Spinner } from '@/app/components/spinner';
+import type { BarrierStatus } from '@/types';
+import { useShowInstructionsListener } from '@/hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -43,12 +43,10 @@ type SavedDecision = {
   vote: 'yes' | 'no' | 'unanswered';
 };
 
-// Every localStorage key is scoped by user id. The old keys were shared
-// constants, so a second student on the same lab machine inherited the
-// previous student's 10/10 counters (and was announced finished with zero
-// rows saved), and their Retry button replayed the previous student's queued
-// votes under that student's student_id. Nothing is read or written until
-// `user` is loaded, and keys that belong to anyone else are dropped on load.
+// Every localStorage key is scoped by user id, because a shared lab machine
+// would otherwise hand one student's counters and queued votes to the next.
+// Nothing is read or written until `user` is loaded, and keys that belong to
+// anyone else are dropped on load.
 const STORAGE_PREFIX = 'resumeReview';
 
 const storageKeys = (userId: string) => {
@@ -96,15 +94,12 @@ export default function ResumesPage() {
   const [currentResumeIndex, setCurrentResumeIndex] = useState(0);
   const [fadingEffect, setFadingEffect] = useState(false);
   const [timeSpent, setTimeSpent] = useState(0);
-  const [groupSize, setGroupSize] = useState(0);
-  const [groupSubmissions, setGroupSubmissions] = useState(0);
   const [disabled, setDisabled] = useState(true);
   const [resumeLoading, setResumeLoading] = useState(true);
   const [popup, setPopup] = useState<{
     headline: string;
     message: string;
   } | null>(null);
-  const pathname = usePathname();
   const [restricted, setRestricted] = useState(false);
   const [showInstructions, setShowInstructions] = useState(true);
   const [showJobDescription, setShowJobDescription] = useState(false);
@@ -129,7 +124,7 @@ export default function ResumesPage() {
   const totalDecisions = accepted + rejected + noResponse;
   const maxDecisions = totalDecisions >= 10;
   const resumeRef = useRef<HTMLDivElement | null>(null);
-  const hasUpdatedPageRef = useRef(false);
+  useCurrentPage('resumepage');
   const hadSavedProgressRef = useRef(false);
   const serverRestoreDoneRef = useRef(false);
   const announcedFinishRef = useRef(false);
@@ -161,39 +156,6 @@ export default function ResumesPage() {
     }
   }, []);
 
-  const fetchGroupSize = async () => {
-    try {
-      const response = await fetch(
-        `${API_BASE_URL}/interview/group-size/${user?.group_id}/${user?.class}`,
-        { credentials: 'include' }
-      );
-      if (response.ok) {
-        const data = await response.json();
-        setGroupSize(data.count);
-      }
-    } catch (err) {
-      console.error('Failed to fetch group size:', err);
-    }
-  };
-
-  const fetchFinished = async () => {
-    try {
-      const response = await fetch(
-        `${API_BASE_URL}/resume/finished-count/${user?.group_id}/${user?.class}`,
-        {
-          credentials: 'include',
-        }
-      );
-
-      if (response.ok) {
-        const data = await response.json();
-        setGroupSubmissions(data.finishedCount);
-      }
-    } catch (err) {
-      console.error('Failed to fetch finished count:', err);
-    }
-  };
-
   // The saved counters used to be wiped the moment the tenth decision landed,
   // while the student was still sitting on this page waiting for teammates. A
   // refresh at that point dropped them back to resume 1 with 0/10 and no way to
@@ -207,8 +169,7 @@ export default function ResumesPage() {
     const userId = String(user.id);
     const keys = storageKeys(userId);
 
-    // Another student's counters must never seed this one. Before this, a
-    // shared lab browser carried the previous student's 10/10 across logins.
+    // Another student's counters must never seed this one.
     dropOtherUsersKeys(STORAGE_PREFIX, userId);
 
     const savedIndex = localStorage.getItem(keys.index);
@@ -298,51 +259,28 @@ export default function ResumesPage() {
     // for the rest of the class. Joining on 'connect' rather than once on
     // mount is what makes a wifi blip recoverable; the server re-evaluates the
     // barrier on every join, so a release missed while offline is re-sent.
+    //
+    // A completion emitted while the API was down is lost the same way, and
+    // without its Step_Completion row the group never releases, so it is sent
+    // again too. The server keeps the first completion time on a duplicate.
     const announce = () => {
       socket.emit('studentOnline', { studentId: user.email });
       socket.emit('joinGroup', roomId);
-      socket.emit('studentPageChanged', {
-        studentId: user.email,
-        currentPage: pathname,
-      });
+      if (announcedFinishRef.current) {
+        socket.emit('userCompletedResReview', { groupId: user.group_id });
+      }
     };
 
     if (socket.connected) announce();
     socket.on('connect', announce);
 
-    if (!hasUpdatedPageRef.current) {
-      const updateCurrentPage = async () => {
-        try {
-          await fetch(`${API_BASE_URL}/users/update-currentpage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              page: 'resumepage',
-              user_email: user.email,
-            }),
-            credentials: 'include',
-          });
-          hasUpdatedPageRef.current = true;
-        } catch (error) {
-          console.error('Error updating current page:', error);
-        }
-      };
-
-      updateCurrentPage();
-    }
-
     return () => {
       socket.off('connect', announce);
     };
-  }, [socket, user?.email, pathname]);
+  }, [socket, user?.email]);
 
   useEffect(() => {
     if (!socket || !user) return;
-
-    const roomId = `group_${user.group_id}_class_${user.class}`;
-    socket.emit('joinGroup', roomId);
-    socket.emit('studentOnline', { studentId: user.email });
-    socket.emit('studentPageChanged', { studentId: user.email, currentPage: pathname });
 
     const handleReceivePopup = ({ headline, message }: { headline: string; message: string }) => {
       setPopup({ headline, message });
@@ -370,46 +308,19 @@ export default function ResumesPage() {
           console.error('Error updating progress while moving group:', err);
         }
         localStorage.setItem('progress', 'res_2');
-        // The saved counters used to be dropped when the tenth decision landed.
-        // Now that they survive until the student leaves, this path has to
-        // clear them too or a return visit restores a finished review.
+        // The saved counters survive until the student leaves, so this path has
+        // to clear them too or a return visit restores a finished review.
         clearSavedProgress(String(user.id));
         window.location.href = targetPage;
       }
     };
 
-    const handleUserCompletedResReview = ({ groupId }: { groupId: number }) => {
-      if (groupId === user.group_id) {
-        fetchFinished();
-      }
-    };
-
-    const handleStudentRemoved = ({ groupId, classId }: { groupId: number; classId: number }) => {
-      if (user && groupId === user.group_id && classId == user.class) {
-        fetchGroupSize();
-        fetchFinished();
-      }
-    };
-
-    const handleStudentAdded = ({ groupId, classId }: { groupId: number; classId: number }) => {
-      if (user && groupId === user.group_id && classId == user.class) {
-        fetchGroupSize();
-        fetchFinished();
-      }
-    };
-
-    socket.on('userCompletedResReview', handleUserCompletedResReview);
     socket.on('receivePopup', handleReceivePopup);
     socket.on('moveGroup', handleMoveGroup);
-    socket.on('studentRemovedFromGroup', handleStudentRemoved);
-    socket.on('studentAddedToGroup', handleStudentAdded);
 
     return () => {
       socket.off('receivePopup', handleReceivePopup);
-      socket.off('userCompletedResReview', handleUserCompletedResReview);
       socket.off('moveGroup', handleMoveGroup);
-      socket.off('studentRemovedFromGroup', handleStudentRemoved);
-      socket.off('studentAddedToGroup', handleStudentAdded);
     };
   }, [socket, user]);
 
@@ -427,22 +338,36 @@ export default function ResumesPage() {
     };
   }, [socket]);
 
-  useEffect(() => {
-    if (totalDecisions === 10 && groupSize > 0 && groupSubmissions >= groupSize) {
-      setDisabled(false);
-    }
-  }, [groupSize, groupSubmissions, totalDecisions]);
-
-  useEffect(() => {
-    if (!user?.group_id) return;
-
-    fetchGroupSize();
-    fetchFinished();
-  }, [user?.group_id]);
-
   const userId = user?.id;
   const userGroupId = user?.group_id;
   const userClass = user?.class;
+
+  // The release event is one emit at one instant, and a socket that is down
+  // then never sees it. Asking the barrier itself is the fallback. Next used
+  // to unlock when every roster member had ten saved votes instead, which is
+  // not what the barrier counts: a student whose completion was lost could
+  // leave while the rest of the group waited for it forever.
+  useEffect(() => {
+    if (!disabled || totalDecisions < 10 || !userGroupId || !userClass) return;
+
+    const checkBarrier = async () => {
+      try {
+        const response = await fetch(
+          `${API_BASE_URL}/groups/barrier-status/${userClass}/${userGroupId}`,
+          { credentials: 'include' }
+        );
+        if (!response.ok) return;
+        const status = (await response.json()) as BarrierStatus;
+        if (status.released) setDisabled(false);
+      } catch (error) {
+        console.error('Failed to read the resume-review barrier:', error);
+      }
+    };
+
+    checkBarrier();
+    const poll = setInterval(checkBarrier, 5000);
+    return () => clearInterval(poll);
+  }, [disabled, totalDecisions, userGroupId, userClass]);
 
   // The rows the server actually holds for this student, scoped by group_id
   // AND class (a row from another section, or from a group this student was
@@ -512,18 +437,15 @@ export default function ResumesPage() {
   }, [userId, userGroupId, userClass, resumesList, fetchSavedDecisions, applySavedDecisions]);
 
   // Announce completion only once every decision is actually in the database,
-  // and the database says so. Three things used to let the announce run early,
-  // and each one opens the server barrier (Step_Completion, which does not
-  // count Resume rows) with fewer than ten rows saved:
+  // and the database says so. The announce opens the server barrier
+  // (Step_Completion, which does not count Resume rows), and the on-screen
+  // counters can run ahead of the rows:
   //
-  //  1. The counters are bumped on the click, before the POST resolves, so the
-  //     tenth click hit 10/10 with the tenth row still in flight. `pendingCount`
+  //  1. They are bumped on the click, before the POST resolves. `pendingCount`
   //     holds the announce until every POST has settled.
-  //  2. A tab closed mid-POST persisted the counter but never reached the
-  //     unsaved queue, so a reload showed 10/10, an empty queue, and no row.
-  //  3. Counters restored from localStorage (a previous student on a shared
-  //     browser, the old batch flow, or devtools) drove the announce with
-  //     nothing behind them.
+  //  2. A tab closed mid-POST keeps the counter but never queues the vote, so
+  //     a reload shows 10/10, an empty queue, and no row.
+  //  3. Counters restored from localStorage can have nothing behind them.
   //
   // So the counters only decide when to ask; the server decides the answer.
   // If it holds fewer than ten rows, the screen is reconciled to what is
@@ -565,7 +487,6 @@ export default function ResumesPage() {
 
       announcedFinishRef.current = true;
       socket.emit('userCompletedResReview', { groupId: user.group_id });
-      fetchFinished();
     };
 
     verifyAndAnnounce();
@@ -606,7 +527,6 @@ export default function ResumesPage() {
       }
     }
 
-    // Wait for progress update before navigating
     await updateProgress(user, 'res_2');
     localStorage.setItem('progress', 'res_2');
     clearSavedProgress(String(user.id));
@@ -634,9 +554,8 @@ export default function ResumesPage() {
     }
   }, [currentResumeIndex, showInstructions]);
 
-  // One decision, one POST. /resume/vote upserts a single row and has been
-  // genuinely idempotent since uniq_resume_vote was added, so replaying a
-  // decision is safe.
+  // One decision, one POST. /resume/vote upserts a single row on
+  // uniq_resume_vote, so replaying a decision is safe.
   const persistVote = useCallback(async (voteData: VoteRecord): Promise<boolean> => {
     try {
       const response = await fetch(`${API_BASE_URL}/resume/vote`, {
@@ -693,11 +612,8 @@ export default function ResumesPage() {
     return stillFailing.length;
   };
 
-  // Previously the votes accumulated in React state and only POSTed when the
-  // array hit exactly 10. The counters persisted to localStorage but the array
-  // did not, so a refresh mid-review meant the array never reached 10, the POST
-  // never fired, the student was never counted finished, and the whole group's
-  // barrier stayed shut. Each decision is written as it is cast instead.
+  // Each decision is written as it is cast, so a refresh mid-review cannot
+  // lose decisions the group barrier is waiting on.
   const sendVoteToBackend = async (vote: 'yes' | 'no' | 'unanswered') => {
     if (!user || !user.id || !user.group_id || !user.class) {
       console.error('Missing user data, vote not saved');
@@ -984,8 +900,15 @@ export default function ResumesPage() {
               className={`${fadingEffect ? 'fade-out' : 'fade-in'} h-full w-full overflow-auto flex [justify-content:safe_center]`}
               ref={resumeRef}
             >
+              {/* Keyed by URL so each PDF gets its own Document. react-pdf 9
+                  keeps a document that finishes loading after its file prop
+                  has changed, then destroys it, and the Page crashes asking it
+                  for page 1. On a reload after any decision, the saved
+                  decisions move the index off resume 1 while resume 1 is
+                  still loading, which crashed the page. */}
               {showJobDescription && currentJobDescFile ? (
                 <Document
+                  key={currentJobDescFile}
                   file={pdfSource(currentJobDescFile)}
                   onLoadError={console.error}
                   onLoadSuccess={({ numPages }) => {
@@ -1006,6 +929,7 @@ export default function ResumesPage() {
                 </Document>
               ) : currentResumeFile ? (
                 <Document
+                  key={currentResumeFile}
                   file={pdfSource(currentResumeFile)}
                   onLoadError={console.error}
                   onLoadSuccess={() => {
@@ -1111,7 +1035,6 @@ export default function ResumesPage() {
           </div>
         )}
       </div>
-      <Footer />
     </div>
   );
 }

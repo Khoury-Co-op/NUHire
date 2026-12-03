@@ -217,6 +217,21 @@ export function broadcastGroupBarrier(
   });
 }
 
+// Recount every gate a group waits at, after its roster changed: a student
+// joined, left, was moved or was deleted. A gate may have been waiting only on
+// the student who left. Fire-and-forget, since the roster change is already
+// committed and a failed recount must not turn it into an error.
+export function recountGroupGates(
+  io: SocketIOServer,
+  db: Pool,
+  classId: number | string,
+  groupId: number | string
+): void {
+  broadcastGroupBarrier(io, db, classId, groupId, RES_REVIEW_BARRIER_STEP).catch((err) => {
+    console.error(`Error recounting the barrier for group ${groupId}/${classId}:`, err);
+  });
+}
+
 // Read live, not from `onlineStudents`, which misses anyone who reconnected.
 export async function connectedEmails(io: SocketIOServer): Promise<Set<string>> {
   const sockets = await io.fetchSockets();

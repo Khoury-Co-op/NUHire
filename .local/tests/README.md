@@ -27,6 +27,7 @@ Keycloak and API: `docker compose -f compose.dev.yaml up -d --wait db keycloak a
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run seed`                            | Builds the class in Keycloak and MySQL. Safe to run again.                                                                                                                                                        |
 | `npm run seed -- --scenario=NAME`         | The same, left in a later state. See [Scenarios](#scenarios).                                                                                                                                                     |
+| `npm run seed -- --sample-pack`           | The same, plus the fictional sample resumes a professor's "Load sample resumes" button adds, loaded through that endpoint. Works with `--scenario` and `seed:reset`.                                              |
 | `npm run seed:check [-- --scenario=NAME]` | Logs in every account except the dormant student through Keycloak, checks the database, and asks the real API about the scenario (`fresh` unless you name the one you seeded). Exits non-zero if anything is off. |
 | `npm run seed:wipe`                       | Deletes the class and its accounts. Lists what it will remove and asks you to type the class number.                                                                                                              |
 | `npm run seed:reset [-- --scenario=NAME]` | Wipe the database side, keep the Keycloak accounts, seed again. A reset takes a couple of seconds.                                                                                                                |
@@ -65,7 +66,7 @@ all read it.
 
 **The stale `Progress` row.** `student12` is in group 3, but their `Progress` row
 still says group 2, as if they had been moved between groups. Group 2's progress
-list (`GET /progress/group/9001/2`) includes them, group 3's does not, and the
+list (`GET /groups/getProgress/9001/2`) includes them, group 3's does not, and the
 step the teacher dashboard shows for group 2 is worked out with their row
 counted. The student's own page still works, because the app looks `Progress` up
 by email.

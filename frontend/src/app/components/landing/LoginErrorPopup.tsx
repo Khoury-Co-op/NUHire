@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
-import Popup from '../popup';
-import { loginErrorPopup } from '../../../lib/loginError';
-import type { PopupMessage } from '../../../types';
+import Popup from '@/app/components/popup';
+import { loginErrorPopup } from '@/lib/loginError';
+import type { PopupMessage } from '@/types';
 
 /**
  * Explains a failed login. The API sends one back to `/?error=<code>`, and

@@ -1,5 +1,5 @@
-import type { ClassBoard, DbBool, Group, Student } from '../../../types';
-import { API_BASE_URL } from '../../../lib/api';
+import type { ClassBoard, DbBool, Group, Student } from '@/types';
+import { API_BASE_URL } from '@/lib/api';
 
 // Fetching and assembling the Manage Groups board. Kept out of the hook so the
 // hook only decides when to load and which load may draw.
@@ -10,7 +10,7 @@ type GroupState = Pick<Group, 'isStarted' | 'jobAssignment' | 'progress'>;
 
 // The reply's JSON, or null when the API does not answer 2xx. A network
 // failure still throws.
-async function getJson<T>(path: string): Promise<T | null> {
+export async function getJson<T>(path: string): Promise<T | null> {
   const response = await fetch(`${API_BASE_URL}${path}`, { credentials: 'include' });
   return response.ok ? response.json() : null;
 }
@@ -39,7 +39,8 @@ async function fetchGroupState(classId: string, groupId: number): Promise<GroupS
   }
 }
 
-const byFirstName = (a: Student, b: Student) => (a.f_name || '').localeCompare(b.f_name || '');
+export const byFirstName = (a: Student, b: Student) =>
+  (a.f_name || '').localeCompare(b.f_name || '');
 
 // One card per group in `groupIds` order, then one for students with no group.
 function buildGroups(students: Student[], groupIds: number[], states: GroupState[]): Group[] {
