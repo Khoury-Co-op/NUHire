@@ -115,7 +115,7 @@ export default function PresentMode() {
         <footer className="flex flex-col gap-6">
           <div className="flex flex-wrap items-center gap-4">
             <p className="text-base text-gray-500">
-              Each group sees these results on its own screen once it sends its offer.
+              Class results are hidden from student screens until you release them.
             </p>
             <div className="flex-1" />
             <button
