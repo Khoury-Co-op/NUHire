@@ -166,9 +166,6 @@ export function LiveOverview({
   const [showAll, setShowAll] = useState(false);
   const stats = classStats(students, groups);
   const attention = needsAttention(groups);
-  const flagged = new Set(
-    attention.flatMap((item) => (item.kind === 'group' ? [item.group.groupId] : []))
-  );
 
   if (students.length === 0) {
     return (
@@ -239,7 +236,7 @@ export function LiveOverview({
               <GroupRow
                 key={group.groupId}
                 group={group}
-                flagged={flagged.has(group.groupId)}
+                flagged={group.stuck}
                 onUnstick={onUnstick}
               />
             ))}
