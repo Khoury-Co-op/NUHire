@@ -1,27 +1,22 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { API_BASE_URL } from '@/lib/api';
+import { getJson } from '@/app/components/manageGroups/loadBoard';
 import type { ClassInfo, ClassOverview, JobOption, ResumePdf, Student } from '@/types';
 import { useModeratorClassList } from './useModeratorClassList';
 
-async function listOf<T>(url: string): Promise<T[] | null> {
-  try {
-    const response = await fetch(url, { credentials: 'include' });
-    if (!response.ok) return null;
-    const rows: unknown = await response.json();
-    return Array.isArray(rows) ? (rows as T[]) : null;
-  } catch (error) {
-    console.error(`Error loading ${url}:`, error);
+// A failed list is null, so it blanks only its own section of the class card.
+const listOf = <T>(path: string) =>
+  getJson<T[]>(path).catch((error) => {
+    console.error(`Error loading ${path}:`, error);
     return null;
-  }
-}
+  });
 
 const overviewOf = async ({ crn }: ClassInfo): Promise<ClassOverview> => {
   const [students, groups, jobs, resumes] = await Promise.all([
-    listOf<Student>(`${API_BASE_URL}/groups/students-by-class/${crn}`),
-    listOf<number>(`${API_BASE_URL}/groups?class=${crn}`),
-    listOf<JobOption>(`${API_BASE_URL}/jobs?class_id=${crn}`),
-    listOf<ResumePdf>(`${API_BASE_URL}/resume_pdf?class_id=${crn}`),
+    listOf<Student>(`/groups/students-by-class/${crn}`),
+    listOf<number>(`/groups?class=${crn}`),
+    listOf<JobOption>(`/jobs?class_id=${crn}`),
+    listOf<ResumePdf>(`/resume_pdf?class_id=${crn}`),
   ]);
   return {
     crn: Number(crn),

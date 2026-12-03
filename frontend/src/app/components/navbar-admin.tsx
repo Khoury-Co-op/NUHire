@@ -1,10 +1,11 @@
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from './AuthContext';
 import { useLogout } from '@/hooks/useLogout';
+import { displayName, initialOf } from '@/lib/displayName';
+import NuhireLogo from './NuhireLogo';
 import { PROFESSOR_MENU, PROFESSOR_TABS, isActiveTab } from './professorNav';
 
 const NavbarAdmin = () => {
@@ -30,22 +31,14 @@ const NavbarAdmin = () => {
     };
   }, [menuOpen]);
 
-  const name = [user?.f_name, user?.l_name].filter(Boolean).join(' ') || user?.email || '';
-  const initial = (user?.f_name || user?.email || '?').charAt(0).toUpperCase();
+  const name = user ? displayName(user) : '';
+  const initial = user ? initialOf(user) : '?';
 
   return (
     <header className="relative z-40 w-full h-[72px] bg-white border-b border-gray1 flex items-center justify-between px-8">
       <div className="flex items-center gap-8 h-full">
-        <Link
-          href="/advisor-dashboard"
-          aria-label="NUHire home"
-          className="flex items-center gap-1"
-        >
-          <Image src="/nuhire-husky.png" alt="" width={44} height={44} priority />
-          <span className="text-[32px] leading-none font-semibold tracking-tight" aria-hidden>
-            <span className="text-northeasternRed">NU</span>
-            <span className="text-black">Hire</span>
-          </span>
+        <Link href="/advisor-dashboard" aria-label="NUHire home">
+          <NuhireLogo />
         </Link>
         <nav aria-label="Professor" className="flex items-center gap-8 h-full">
           {PROFESSOR_TABS.map((tab) => {

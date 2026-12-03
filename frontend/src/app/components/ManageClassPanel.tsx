@@ -5,9 +5,9 @@ import Tabs from './tabs';
 import { Button } from './button';
 import { Card } from './card';
 import { plural } from '@/lib/plural';
+import { displayName } from '@/lib/displayName';
+import { byFirstName } from './manageGroups/loadBoard';
 import type { ClassOverview, Student } from '@/types';
-
-const fullName = (s: Student) => [s.f_name, s.l_name].filter(Boolean).join(' ') || s.email;
 
 interface RetryProps {
   onRetry: () => void;
@@ -48,7 +48,7 @@ function GroupTile({
         <ul className="text-sm text-gray4">
           {shown.map((s) => (
             <li key={s.id} className="truncate">
-              {fullName(s)}
+              {displayName(s)}
             </li>
           ))}
           {students.length > shown.length && <li>+{students.length - shown.length} more</li>}
@@ -68,8 +68,7 @@ function StudentsAndGroups({
   if (!students || !groups)
     return <Unavailable what="The roster" onRetry={onRetry} refreshing={refreshing} />;
 
-  const byName = (a: Student, b: Student) => (a.f_name || '').localeCompare(b.f_name || '');
-  const unassigned = students.filter((s) => s.group_id === null).sort(byName);
+  const unassigned = students.filter((s) => s.group_id === null).sort(byFirstName);
 
   return (
     <div className="flex flex-col gap-4">
@@ -90,7 +89,7 @@ function StudentsAndGroups({
             <GroupTile
               key={id}
               title={`Group ${id}`}
-              students={students.filter((s) => s.group_id === id).sort(byName)}
+              students={students.filter((s) => s.group_id === id).sort(byFirstName)}
             />
           ))}
           {unassigned.length > 0 && <GroupTile title="Unassigned" students={unassigned} dashed />}

@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { API_BASE_URL } from '@/lib/api';
 import { reassignStudent } from '@/lib/reassignStudent';
 import { Button } from '@/app/components/button';
 import { Card } from '@/app/components/card';
 import { Modal } from '@/app/components/modal';
 import { Spinner } from '@/app/components/spinner';
+import { getJson } from '@/app/components/manageGroups/loadBoard';
 import type { LiveStudent } from '@/types';
 import { displayName } from '@/lib/displayName';
 
@@ -26,12 +26,9 @@ function useClassGroupIds(classId: string) {
   useEffect(() => {
     let cancelled = false;
     setFailed(false);
-    fetch(`${API_BASE_URL}/groups?class=${classId}`, { credentials: 'include' })
-      .then((response) => {
-        if (!response.ok) throw new Error(`groups ${response.status}`);
-        return response.json() as Promise<number[]>;
-      })
+    getJson<number[]>(`/groups?class=${classId}`)
       .then((ids) => {
+        if (!ids) throw new Error(`Could not load the groups of class ${classId}`);
         if (!cancelled) setGroups(ids.map(Number));
       })
       .catch((error) => {
