@@ -2,7 +2,7 @@
 export const dynamic = 'force-dynamic';
 import { useState, useEffect } from 'react';
 import { useSocket } from '@/app/components/socketContext';
-import { useProgress } from '@/hooks/useProgress';
+import { STEP_LABEL, useProgress } from '@/hooks/useProgress';
 import Popup from '@/app/components/popup';
 import Instructions from '@/app/components/instructions';
 import { useProgressManager } from '@/app/components/progress';
@@ -1036,7 +1036,7 @@ export default function MakeOffer() {
             }`}
             disabled={!acceptedOffer && !allRejected}
           >
-            Next: Employer Panel →
+            Next: {STEP_LABEL.employer} →
           </button>
         </div>
       </div>

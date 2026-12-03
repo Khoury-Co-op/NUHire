@@ -87,6 +87,13 @@ export interface ClassModerator {
   admin_email: string;
 }
 
+/** What GET /classes/:class_id/code and its regenerate return: the code
+ *  students type to join the class. */
+export interface ClassCode {
+  classId: number;
+  code: string;
+}
+
 /** A row of `Notes`. `id` is `int AUTO_INCREMENT`, not a string. */
 export interface Note {
   id: number;
@@ -268,4 +275,26 @@ export interface ScreeningResult {
 export interface PopupMessage {
   headline: string;
   message: string;
+}
+
+/** A candidate in the debrief. `candidateId` is a `Resume_pdfs` id. */
+export interface DebriefCandidate {
+  candidateId: number;
+  name: string;
+}
+
+/** One group's path through the activity, from `GET /debrief`. */
+export interface DebriefGroup {
+  groupId: number;
+  students: number;
+  /** Most yes votes first. */
+  resumeVotes: (DebriefCandidate & { yes: number; voters: number })[];
+  /** Highest total first; a total sums all four ratings over every rater. */
+  interviews: (DebriefCandidate & { total: number; raters: number; noShow: boolean })[];
+  offer: (DebriefCandidate & { status: Offer['status'] }) | null;
+}
+
+export interface ClassDebrief {
+  classId: number;
+  groups: DebriefGroup[];
 }
