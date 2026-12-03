@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from '@/app/components/AuthContext';
-import { buttonClass } from '@/app/components/button';
+import { Button, buttonClass } from '@/app/components/button';
 import NuhireLogo from '@/app/components/NuhireLogo';
 import { PageLoader, Spinner } from '@/app/components/spinner';
 import { API_BASE_URL } from '@/lib/api';
@@ -11,8 +11,10 @@ import { SLIDES, stepSlide } from '@/lib/presentSlides';
 import type { ClassDebrief } from '@/types';
 import { PresentSlide } from './slides';
 
-const PILL = 'rounded-full border border-gray-800 px-5 py-1.5 text-base text-gray-800';
-const PILL_ON = 'rounded-full border border-gray-600 bg-gray-600 px-5 py-1.5 text-base text-white';
+// The frame's slide pills: the current one filled, the others outlined.
+const PILL = 'rounded-full px-4 py-[9px] text-[13px] font-bold leading-5';
+const PILL_ON = `${PILL} bg-gray-900 text-white`;
+const PILL_OFF = `${PILL} border border-gray-200 bg-white text-gray-700 hover:bg-gray-50`;
 
 // The class debrief as full-screen slides the professor projects at the end
 // of the activity. No navbar, so nothing but the results is on the projector.
@@ -86,9 +88,9 @@ export default function PresentMode() {
     body = (
       <div className="flex flex-col items-start gap-4">
         <p className="text-2xl text-gray-800">The class results could not be loaded.</p>
-        <button type="button" onClick={() => setAttempt((n) => n + 1)} className={PILL}>
+        <Button variant="secondary" onClick={() => setAttempt((n) => n + 1)}>
           Try again
-        </button>
+        </Button>
       </div>
     );
   } else if (!debrief) {
@@ -100,60 +102,41 @@ export default function PresentMode() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col gap-10 bg-white px-8 py-10 lg:px-20">
-      <header className="flex items-center gap-4">
+    <div className="flex min-h-screen flex-col bg-white">
+      <header className="flex items-center gap-4 px-8 py-7 lg:px-12">
         <NuhireLogo />
-        <span className="text-lg text-gray-600">Class debrief{crn ? ` · CRN ${crn}` : ''}</span>
+        <span className="text-[15px] leading-6 text-gray-500">{crn ? `Class ${crn}` : ''}</span>
         <div className="flex-1" />
         <Link href={exitHref} className={buttonClass('secondary')}>
           Exit present mode
         </Link>
       </header>
 
-      <main className="flex flex-1 flex-col gap-10">{body}</main>
+      <main className="flex flex-1 flex-col gap-7 px-8 py-10 lg:px-[120px]">
+        {body}
 
-      {showSlides ? (
-        <footer className="flex flex-col gap-6">
-          <div className="flex flex-wrap items-center gap-4">
-            <p className="text-base text-gray-500">
+        {showSlides ? (
+          <footer className="flex flex-wrap items-center gap-2.5">
+            <p className="text-[13px] leading-5 text-gray-500">
               Class results are hidden from student screens until you release them.
             </p>
             <div className="flex-1" />
-            <button
-              type="button"
-              onClick={() => setSlide((s) => stepSlide(s, -1))}
-              disabled={slide === 0}
-              className={`${PILL} disabled:opacity-40`}
-            >
-              ‹ Prev
-            </button>
-            <span className="text-base font-bold text-gray-800">
-              {slide + 1} / {SLIDES.length}
-            </span>
-            <button
-              type="button"
-              onClick={() => setSlide((s) => stepSlide(s, 1))}
-              disabled={slide === SLIDES.length - 1}
-              className={`${PILL_ON} disabled:opacity-40`}
-            >
-              Next ›
-            </button>
-          </div>
-          <nav aria-label="Slides" className="flex flex-wrap gap-3">
-            {SLIDES.map((name, i) => (
-              <button
-                key={name}
-                type="button"
-                aria-current={i === slide ? 'step' : undefined}
-                onClick={() => setSlide(i)}
-                className={i === slide ? PILL_ON : PILL}
-              >
-                {name}
-              </button>
-            ))}
-          </nav>
-        </footer>
-      ) : null}
+            <nav aria-label="Slides" className="flex flex-wrap gap-2.5">
+              {SLIDES.map((name, i) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-current={i === slide ? 'step' : undefined}
+                  onClick={() => setSlide(i)}
+                  className={i === slide ? PILL_ON : PILL_OFF}
+                >
+                  {name}
+                </button>
+              ))}
+            </nav>
+          </footer>
+        ) : null}
+      </main>
     </div>
   );
 }

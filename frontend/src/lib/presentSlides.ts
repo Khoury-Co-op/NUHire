@@ -5,7 +5,8 @@ import { summarizeResults } from './classResults';
 // to the room, so it works from candidates and groups and never reads a
 // student's name.
 
-export const SLIDES = ['Overview', 'Offers', 'Biggest splits', 'Groups'] as const;
+// The three slides the Figma present-mode frame's pills name.
+export const SLIDES = ['Picks', 'Biggest splits', 'Groups'] as const;
 export type Slide = (typeof SLIDES)[number];
 
 /** A candidate's bar on a slide. `share` is 0 to 1. */

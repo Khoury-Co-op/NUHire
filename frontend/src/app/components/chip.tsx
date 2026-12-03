@@ -12,17 +12,9 @@ const KIND: Record<ChipKind, string> = {
   info: 'bg-blue-50 text-blue-500',
 };
 
-const Chip = ({
-  kind = 'neutral',
-  className = '',
-  children,
-}: {
-  kind?: ChipKind;
-  className?: string;
-  children: ReactNode;
-}) => (
+const Chip = ({ kind = 'neutral', children }: { kind?: ChipKind; children: ReactNode }) => (
   <span
-    className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium leading-4 tracking-[0.02em] ${KIND[kind]} ${className}`}
+    className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium leading-4 tracking-[0.02em] ${KIND[kind]}`}
   >
     {children}
   </span>
