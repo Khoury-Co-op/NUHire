@@ -23,12 +23,6 @@ export interface SocketEvents {
     checked: boolean;
   };
 
-  // Page change events
-  studentPageChanged: {
-    studentId: string;
-    currentPage: string;
-  };
-
   // Popup events
   sendPopupToGroups: {
     groups: number[];
