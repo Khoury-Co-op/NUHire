@@ -9,23 +9,20 @@ import { ResetWorkConfirmModal } from './manageGroups/ResetWorkConfirmModal';
 import { SendPopupModal } from './manageGroups/SendPopupModal';
 import { AddStudentModal } from './manageGroups/AddStudentModal';
 import { ConfirmActionModal } from './manageGroups/ConfirmActionModal';
-import { ReassignStudentModal } from './manageGroups/ReassignStudentModal';
+import { MoveGroupDialog } from './MoveGroupDialog';
 import { ClassPicker } from './manageGroups/ClassPicker';
 import { GroupCard, type ScrollState } from './manageGroups/GroupCard';
 import { useClassGroups } from './manageGroups/useClassGroups';
 import { useOffers } from './manageGroups/useOffers';
 import { useAuth } from './AuthContext';
 import type { JobOption, Student } from '@/types';
-import { reassignStudent as reassignStudentRequest } from '@/lib/reassignStudent';
 import { API_BASE_URL } from '@/lib/api';
 
 export function ManageGroupsTab() {
   const { user, loading: userloading } = useAuth();
   const [isStartingAll, setIsStartingAll] = useState(false);
   const [startingGroups, setStartingGroups] = useState<Set<number>>(new Set());
-  const [reassignModalOpen, setReassignModalOpen] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
-  const [newGroupId, setNewGroupId] = useState<number>(1);
   const router = useRouter();
   const [isCreatingGroup, setIsCreatingGroup] = useState(false);
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
@@ -362,15 +359,9 @@ export function ManageGroupsTab() {
     }
   };
 
-  const reassignStudent = async (studEmail: string, newGroup: number) => {
-    const error = await reassignStudentRequest(studEmail, newGroup, selectedClass);
-    if (error) {
-      setPopup({ headline: 'Error', message: `Failed to reassign student: ${error}` });
-      return;
-    }
-    await refreshGroupsAndStudents();
-    setReassignModalOpen(false);
+  const handleReassigned = async () => {
     setSelectedStudent(null);
+    await refreshGroupsAndStudents();
     setPopup({ headline: 'Success', message: 'Student reassigned successfully!' });
   };
 
@@ -914,11 +905,7 @@ export function ManageGroupsTab() {
                             return newSet;
                           })
                         }
-                        onReassign={(student) => {
-                          setSelectedStudent(student);
-                          setNewGroupId(availableGroups.length > 0 ? availableGroups[0] : 1);
-                          setReassignModalOpen(true);
-                        }}
+                        onReassign={setSelectedStudent}
                         onRemove={removeStudentFromGroup}
                         onDelete={deleteStudent}
                         onAddStudent={() => {
@@ -1049,19 +1036,13 @@ export function ManageGroupsTab() {
         />
       )}
 
-      {/* Reassign Student Modal */}
-      {reassignModalOpen && selectedStudent && (
-        <ReassignStudentModal
+      {selectedStudent && (
+        <MoveGroupDialog
+          classId={selectedClass}
           student={selectedStudent}
-          groups={groups}
-          availableGroups={availableGroups}
-          newGroupId={newGroupId}
-          onSelectGroup={setNewGroupId}
-          onReassign={() => reassignStudent(selectedStudent.email, newGroupId)}
-          onCancel={() => {
-            setReassignModalOpen(false);
-            setSelectedStudent(null);
-          }}
+          roster={groups.flatMap((group) => group.students)}
+          onDismiss={() => setSelectedStudent(null)}
+          onMoved={handleReassigned}
         />
       )}
 

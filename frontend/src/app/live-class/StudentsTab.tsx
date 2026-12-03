@@ -138,6 +138,7 @@ export function StudentsTab({ classId, students, onMoved }: StudentsTabProps) {
         <MoveGroupDialog
           classId={classId}
           student={moving}
+          roster={students}
           onDismiss={() => setMoving(null)}
           onMoved={(groupId) => {
             setMoving(null);
