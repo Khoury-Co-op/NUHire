@@ -1,11 +1,12 @@
 import { Response } from 'express';
 import { AuthRequest } from '../models/AuthRequest';
 import { User, isAdmin } from '../models/User';
-import { Pool, RowDataPacket } from 'mysql2';
+import { Pool, ResultSetHeader, RowDataPacket } from 'mysql2';
 import { Server as SocketIOServer } from 'socket.io';
 import { PoolConnection } from 'mysql2/promise';
 import {
   RES_REVIEW_BARRIER_STEP,
+  announceStudentAdded,
   broadcastGroupBarrier,
   connectedEmails,
   recountGroupGates,
@@ -21,16 +22,14 @@ import { dbNow } from '../config/database';
 // unstamped, since they still have not shown up. The `?` takes dbNow().
 const RESTAMP_ON_MOVE = 'present_at = IF(present_at IS NULL, NULL, ?)';
 
+type CreatedGroup = { id: number; insertId: number };
+
 export class GroupController {
   constructor(
     private db: Pool,
     private io: SocketIOServer
   ) {}
 
-  // Re-evaluate a group's barrier after its roster changed, and release the
-  // group if that change completed it. Fire-and-forget on purpose: the caller
-  // has already told the student their change succeeded, and a failure to
-  // recount must not turn that into a 500.
   // The group a student is in before a change moves them out of it, so that
   // group's barrier can be recounted too.
   private async currentGroupId(
@@ -46,25 +45,54 @@ export class GroupController {
     return rows[0]?.group_id ?? undefined;
   }
 
+  // A moved or removed student's confirmation and step-completion rows describe
+  // the group they LEFT. Left in place they are ignored by the current-member
+  // joins, but the moment the student is moved back (a mis-click, undone) they
+  // would reappear as already confirmed and already finished for a selection
+  // they never saw. A failure is logged rather than thrown: the roster change
+  // has already been made, and the recount after this still has to run.
+  private async clearStaleMemberRows(
+    email: string,
+    classId: number | string,
+    action: 'reassign' | 'remove'
+  ): Promise<void> {
+    const db = this.db.promise();
+    try {
+      await db.query(
+        'DELETE gc FROM GroupConfirmations gc JOIN Users u ON u.id = gc.student_id WHERE u.email = ? AND u.class = ?',
+        [email, classId]
+      );
+    } catch (error) {
+      console.error(`Could not clear stale confirmations on ${action}:`, error);
+    }
+    try {
+      await db.query(
+        'DELETE sc FROM Step_Completion sc JOIN Users u ON u.id = sc.student_id WHERE u.email = ? AND u.class = ?',
+        [email, classId]
+      );
+    } catch (error) {
+      console.error(`Could not clear stale completions on ${action}:`, error);
+    }
+  }
+
   getGroups = async (req: AuthRequest, res: Response): Promise<void> => {
     const { class: classId } = req.query;
 
     try {
-      const promiseDb = this.db.promise();
-      const [groupsResult] = (await promiseDb.query(
-        'SELECT DISTINCT group_id FROM `GroupsInfo` WHERE class_id = ? ORDER BY group_id',
-        [classId]
-      )) as any[];
-
-      const groupIds = groupsResult.map((group: any) => group.group_id);
-      res.json(groupIds);
+      const [groups] = await this.db
+        .promise()
+        .query<(RowDataPacket & { group_id: number })[]>(
+          'SELECT DISTINCT group_id FROM `GroupsInfo` WHERE class_id = ? ORDER BY group_id',
+          [classId]
+        );
+      res.json(groups.map((group) => group.group_id));
     } catch (error) {
       console.error('Error fetching groups:', error);
       res.status(500).json({ error: 'Failed to fetch groups' });
     }
   };
 
-  createGroups = (req: AuthRequest, res: Response): void => {
+  createGroups = async (req: AuthRequest, res: Response): Promise<void> => {
     const { class_id, num_groups } = req.body;
 
     if (!class_id || !num_groups) {
@@ -74,87 +102,79 @@ export class GroupController {
       return;
     }
 
-    this.db.query(
-      'SELECT COUNT(*) as group_count FROM `GroupsInfo` WHERE class_id = ?',
-      [class_id],
-      (err, result: any[]) => {
-        if (err) {
-          console.error('Error checking existing groups:', err);
-          res.status(500).json({ error: 'Failed to check existing groups' });
-          return;
-        }
+    const db = this.db.promise();
 
-        const existingGroupCount = result[0].group_count;
+    let existingGroupCount: number;
+    try {
+      const [rows] = await db.query<RowDataPacket[]>(
+        'SELECT COUNT(*) as group_count FROM `GroupsInfo` WHERE class_id = ?',
+        [class_id]
+      );
+      existingGroupCount = rows[0].group_count;
+    } catch (err) {
+      console.error('Error checking existing groups:', err);
+      res.status(500).json({ error: 'Failed to check existing groups' });
+      return;
+    }
 
-        if (existingGroupCount > 0) {
-          res.status(400).json({
-            error: 'Groups already exist for this class',
-            existing_groups: existingGroupCount,
-          });
-          return;
-        }
+    if (existingGroupCount > 0) {
+      res.status(400).json({
+        error: 'Groups already exist for this class',
+        existing_groups: existingGroupCount,
+      });
+      return;
+    }
 
-        const insertPromises = [];
-        for (let i = 1; i <= num_groups; i++) {
-          const insertPromise = new Promise((resolve, reject) => {
-            const query = `
-            INSERT INTO GroupsInfo (class_id, group_id, started)
-            VALUES (?, ?, 0)
-          `;
+    // Each group is inserted on its own, and the reply counts the ones that
+    // failed rather than failing the whole request.
+    const inserts: Promise<CreatedGroup>[] = [];
+    for (let i = 1; i <= num_groups; i++) {
+      inserts.push(
+        db
+          .query<ResultSetHeader>(
+            'INSERT INTO GroupsInfo (class_id, group_id, started) VALUES (?, ?, 0)',
+            [class_id, i]
+          )
+          .then(
+            ([result]) => ({ id: i, insertId: result.insertId }),
+            (insertErr: Error) => Promise.reject({ id: i, error: insertErr.message })
+          )
+      );
+    }
 
-            this.db.query(query, [class_id, i], (insertErr, insertResult: any) => {
-              if (insertErr) {
-                reject({ id: i, error: insertErr.message });
-              } else {
-                resolve({
-                  id: i,
-                  insertId: insertResult.insertId,
-                });
-              }
-            });
-          });
+    const results = await Promise.allSettled(inserts);
+    const successful = results
+      .filter((r): r is PromiseFulfilledResult<CreatedGroup> => r.status === 'fulfilled')
+      .map((r) => r.value);
+    const failed = results
+      .filter((r): r is PromiseRejectedResult => r.status === 'rejected')
+      .map((r) => r.reason);
 
-          insertPromises.push(insertPromise);
-        }
+    if (failed.length > 0) {
+      console.error(`Failed to create ${failed.length} groups:`, failed);
+    }
 
-        Promise.allSettled(insertPromises).then((results) => {
-          const successful = results
-            .filter((r) => r.status === 'fulfilled')
-            .map((r) => (r as any).value);
-          const failed = results
-            .filter((r) => r.status === 'rejected')
-            .map((r) => (r as any).reason);
-
-          if (failed.length > 0) {
-            console.error(`Failed to create ${failed.length} groups:`, failed);
-          }
-
-          res.json({
-            message: 'Groups created successfully',
-            class_id: parseInt(class_id),
-            groups_created: successful.length,
-            groups_failed: failed.length,
-            groups: successful,
-          });
-        });
-      }
-    );
+    res.json({
+      message: 'Groups created successfully',
+      class_id: parseInt(class_id),
+      groups_created: successful.length,
+      groups_failed: failed.length,
+      groups: successful,
+    });
   };
 
-  getStudentsByClass = (req: AuthRequest, res: Response): void => {
+  getStudentsByClass = async (req: AuthRequest, res: Response): Promise<void> => {
     const { classId } = req.params;
 
-    const query = `SELECT * FROM Users WHERE class = ?`;
-
-    this.db.query(query, [classId], (err, results) => {
-      if (err) {
-        console.error('Error fetching students by class:', err);
-        res.status(500).json({ error: 'Failed to fetch students' });
-        return;
-      }
-
-      res.json(results);
-    });
+    try {
+      const [students] = await this.db
+        .promise()
+        .query<RowDataPacket[]>('SELECT * FROM Users WHERE class = ?', [classId]);
+      res.json(students);
+    } catch (err) {
+      console.error('Error fetching students by class:', err);
+      res.status(500).json({ error: 'Failed to fetch students' });
+    }
   };
 
   reassignStudent = async (req: AuthRequest, res: Response): Promise<void> => {
@@ -176,68 +196,42 @@ export class GroupController {
       return;
     }
 
-    const updateQuery = `UPDATE Users SET group_id = ?, ${RESTAMP_ON_MOVE} WHERE email = ? AND class = ?`;
-
-    this.db.query(updateQuery, [new_group_id, dbNow(), email, class_id], (err, result: any) => {
-      if (err) {
-        console.error('Error reassigning student to new group:', err);
-        res.status(500).json({ error: 'Failed to reassign student' });
-        return;
-      }
-
+    try {
+      const [result] = await this.db
+        .promise()
+        .query<ResultSetHeader>(
+          `UPDATE Users SET group_id = ?, ${RESTAMP_ON_MOVE} WHERE email = ? AND class = ?`,
+          [new_group_id, dbNow(), email, class_id]
+        );
       if (result.affectedRows === 0) {
         res.status(404).json({ error: 'Student not found in this class' });
         return;
       }
+    } catch (err) {
+      console.error('Error reassigning student to new group:', err);
+      res.status(500).json({ error: 'Failed to reassign student' });
+      return;
+    }
 
-      const roomId = `group_${new_group_id}_class_${class_id}`;
-      this.io.to(roomId).emit('studentAddedToGroup', {
-        groupId: new_group_id,
-        classId: class_id,
-      });
+    announceStudentAdded(this.io, new_group_id, class_id);
+    await this.clearStaleMemberRows(email, class_id, 'reassign');
 
-      // A moved student's confirmation and step-completion rows describe the
-      // group they LEFT. Left in place they are ignored by the current-member
-      // joins, but the moment the student is moved back (a mis-click, undone)
-      // they would reappear as already confirmed and already finished for a
-      // selection they never saw. Clear them before recounting.
-      const clearStale = (cb: () => void) => {
-        this.db.query(
-          'DELETE gc FROM GroupConfirmations gc JOIN Users u ON u.id = gc.student_id WHERE u.email = ? AND u.class = ?',
-          [email, class_id],
-          (e1) => {
-            if (e1) console.error('Could not clear stale confirmations on reassign:', e1);
-            this.db.query(
-              'DELETE sc FROM Step_Completion sc JOIN Users u ON u.id = sc.student_id WHERE u.email = ? AND u.class = ?',
-              [email, class_id],
-              (e2) => {
-                if (e2) console.error('Could not clear stale completions on reassign:', e2);
-                cb();
-              }
-            );
-          }
-        );
-      };
+    // The roster is what the barrier counts against, so a change to it can
+    // open or close the gate, in the group joined and the group left.
+    recountGroupGates(this.io, this.db, class_id, new_group_id);
+    if (studentGroupId && Number(studentGroupId) !== Number(new_group_id)) {
+      recountGroupGates(this.io, this.db, class_id, studentGroupId);
+    }
 
-      clearStale(() => {
-        // The roster is what the barrier counts against, so a change to it can
-        // open or close the gate, in the group joined and the group left.
-        recountGroupGates(this.io, this.db, class_id, new_group_id);
-        if (studentGroupId && Number(studentGroupId) !== Number(new_group_id)) {
-          recountGroupGates(this.io, this.db, class_id, studentGroupId);
-        }
-
-        res.json({
-          message: 'Student reassigned successfully',
-          email,
-          new_group_id,
-          class_id,
-        });
-      });
+    res.json({
+      message: 'Student reassigned successfully',
+      email,
+      new_group_id,
+      class_id,
     });
   };
 
-  removeFromGroup = (req: AuthRequest, res: Response): void => {
+  removeFromGroup = async (req: AuthRequest, res: Response): Promise<void> => {
     const { email, class_id } = req.body;
 
     if (!email || !class_id) {
@@ -247,70 +241,52 @@ export class GroupController {
       return;
     }
 
-    const getGroupQuery = 'SELECT group_id FROM Users WHERE email = ? AND class = ?';
+    let studentGroupId: number | undefined;
+    try {
+      studentGroupId = await this.currentGroupId(email, class_id);
+    } catch (lookupErr) {
+      console.error('Error fetching student group:', lookupErr);
+      res.status(500).json({ error: 'Failed to fetch student information' });
+      return;
+    }
 
-    this.db.query(getGroupQuery, [email, class_id], (err, results: any) => {
-      if (err) {
-        console.error('Error fetching student group:', err);
-        res.status(500).json({ error: 'Failed to fetch student information' });
+    try {
+      const [result] = await this.db
+        .promise()
+        .query<ResultSetHeader>('UPDATE Users SET group_id = NULL WHERE email = ? AND class = ?', [
+          email,
+          class_id,
+        ]);
+      if (result.affectedRows === 0) {
+        res.status(404).json({ error: 'Student not found in this class' });
         return;
       }
+    } catch (err) {
+      console.error('Error removing student from group:', err);
+      res.status(500).json({ error: 'Failed to remove student from group' });
+      return;
+    }
 
-      const studentGroupId = results[0]?.group_id;
-
-      const updateQuery = 'UPDATE Users SET group_id = NULL WHERE email = ? AND class = ?';
-
-      this.db.query(updateQuery, [email, class_id], (err, result: any) => {
-        if (err) {
-          console.error('Error removing student from group:', err);
-          res.status(500).json({ error: 'Failed to remove student from group' });
-          return;
-        }
-
-        if (result.affectedRows === 0) {
-          res.status(404).json({ error: 'Student not found in this class' });
-          return;
-        }
-
-        if (studentGroupId && this.io) {
-          const roomId = `group_${studentGroupId}_class_${class_id}`;
-          this.io.to(roomId).emit('studentRemovedFromGroup', {
-            email,
-            groupId: studentGroupId,
-            classId: class_id,
-          });
-        }
-
-        // Same reason as reassignStudent: rows for the group this student just
-        // left would come back as "already confirmed / already finished" the
-        // moment an advisor re-adds them. Clear, then recount.
-        this.db.query(
-          'DELETE gc FROM GroupConfirmations gc JOIN Users u ON u.id = gc.student_id WHERE u.email = ? AND u.class = ?',
-          [email, class_id],
-          (e1) => {
-            if (e1) console.error('Could not clear stale confirmations on remove:', e1);
-            this.db.query(
-              'DELETE sc FROM Step_Completion sc JOIN Users u ON u.id = sc.student_id WHERE u.email = ? AND u.class = ?',
-              [email, class_id],
-              (e2) => {
-                if (e2) console.error('Could not clear stale completions on remove:', e2);
-
-                // Removing the member a group was waiting on can complete it.
-                // The barrier is a count against the roster, and nothing else
-                // recounts it, so without this the remaining members stay
-                // blocked on someone who is no longer in their group.
-                if (studentGroupId) recountGroupGates(this.io, this.db, class_id, studentGroupId);
-
-                res.json({
-                  message: 'Student removed from group successfully',
-                  email,
-                  class_id,
-                });
-              }
-            );
-          }
-        );
+    if (studentGroupId) {
+      this.io.to(`group_${studentGroupId}_class_${class_id}`).emit('studentRemovedFromGroup', {
+        email,
+        groupId: studentGroupId,
+        classId: class_id,
       });
+    }
+
+    await this.clearStaleMemberRows(email, class_id, 'remove');
+
+    // Removing the member a group was waiting on can complete it. The barrier
+    // is a count against the roster, and nothing else recounts it, so without
+    // this the remaining members stay blocked on someone who is no longer in
+    // their group.
+    if (studentGroupId) recountGroupGates(this.io, this.db, class_id, studentGroupId);
+
+    res.json({
+      message: 'Student removed from group successfully',
+      email,
+      class_id,
     });
   };
 
@@ -400,49 +376,46 @@ export class GroupController {
     }
   };
 
-  getGroupStarted = (req: AuthRequest, res: Response): void => {
+  getGroupStarted = async (req: AuthRequest, res: Response): Promise<void> => {
     const { classId, groupId } = req.params;
 
-    const query = 'SELECT started FROM `GroupsInfo` WHERE class_id = ? AND group_id = ?';
-
-    this.db.query(query, [classId, groupId], (err, results: any[]) => {
-      if (err) {
-        console.error('Error checking if group is started:', err);
-        res.status(500).json({ error: 'Failed to check group status' });
-        return;
-      }
-
-      if (results.length === 0) {
+    try {
+      const [rows] = await this.db
+        .promise()
+        .query<RowDataPacket[]>(
+          'SELECT started FROM `GroupsInfo` WHERE class_id = ? AND group_id = ?',
+          [classId, groupId]
+        );
+      if (rows.length === 0) {
         res.status(404).json({ error: 'Group not found' });
         return;
       }
-
-      res.json({ started: results[0].started });
-    });
+      res.json({ started: rows[0].started });
+    } catch (err) {
+      console.error('Error checking if group is started:', err);
+      res.status(500).json({ error: 'Failed to check group status' });
+    }
   };
 
-  getGroupsSeen = (req: AuthRequest, res: Response): void => {
+  getGroupsSeen = async (req: AuthRequest, res: Response): Promise<void> => {
     const { email } = req.query;
 
-    const query = `SELECT seen FROM Users WHERE email = ?`;
-
-    this.db.query(query, [email], (err, results: any[]) => {
-      if (err) {
-        console.error('Error fetching groups seen status:', err);
-        res.status(500).json({ error: 'Failed to fetch groups seen status' });
-        return;
-      }
-
-      if (results.length === 0) {
+    try {
+      const [rows] = await this.db
+        .promise()
+        .query<RowDataPacket[]>('SELECT seen FROM Users WHERE email = ?', [email]);
+      if (rows.length === 0) {
         res.status(404).json({ error: 'User not found' });
         return;
       }
-
-      res.json({ seen: results[0].seen });
-    });
+      res.json({ seen: rows[0].seen });
+    } catch (err) {
+      console.error('Error fetching groups seen status:', err);
+      res.status(500).json({ error: 'Failed to fetch groups seen status' });
+    }
   };
 
-  createSingleGroup = (req: AuthRequest, res: Response): void => {
+  createSingleGroup = async (req: AuthRequest, res: Response): Promise<void> => {
     const { class_id, group_id } = req.body;
 
     if (!class_id || !group_id) {
@@ -452,31 +425,31 @@ export class GroupController {
       return;
     }
 
-    const query = `
-      INSERT INTO GroupsInfo (class_id, group_id, started)
-      VALUES (?, ?, 0)
-    `;
-
-    this.db.query(query, [class_id, group_id], (err) => {
-      if (err) {
-        if (err.code === 'ER_DUP_ENTRY') {
-          res.status(409).json({ error: 'Group already exists' });
-          return;
-        }
-        console.error('Error creating group:', err);
-        res.status(500).json({ error: 'Failed to create group' });
+    try {
+      await this.db
+        .promise()
+        .query('INSERT INTO GroupsInfo (class_id, group_id, started) VALUES (?, ?, 0)', [
+          class_id,
+          group_id,
+        ]);
+    } catch (err) {
+      if ((err as { code?: string }).code === 'ER_DUP_ENTRY') {
+        res.status(409).json({ error: 'Group already exists' });
         return;
       }
+      console.error('Error creating group:', err);
+      res.status(500).json({ error: 'Failed to create group' });
+      return;
+    }
 
-      res.json({
-        message: 'Group created successfully',
-        class_id: parseInt(class_id),
-        group_id: parseInt(group_id),
-      });
+    res.json({
+      message: 'Group created successfully',
+      class_id: parseInt(class_id),
+      group_id: parseInt(group_id),
     });
   };
 
-  addStudent = (req: AuthRequest, res: Response): void => {
+  addStudent = async (req: AuthRequest, res: Response): Promise<void> => {
     const { email, class_id, group_id, f_name, l_name } = req.body;
 
     if (!email || !class_id || !group_id) {
@@ -486,92 +459,78 @@ export class GroupController {
       return;
     }
 
-    const checkStudentQuery = 'SELECT * FROM Users WHERE email = ?';
+    const db = this.db.promise();
 
-    this.db.query(checkStudentQuery, [email], (checkErr, checkResults: any[]) => {
-      if (checkErr) {
-        console.error('Error checking student:', checkErr);
-        res.status(500).json({ error: 'Failed to check student' });
+    let existingStudent: RowDataPacket | undefined;
+    try {
+      const [rows] = await db.query<RowDataPacket[]>('SELECT * FROM Users WHERE email = ?', [
+        email,
+      ]);
+      existingStudent = rows[0];
+    } catch (checkErr) {
+      console.error('Error checking student:', checkErr);
+      res.status(500).json({ error: 'Failed to check student' });
+      return;
+    }
+
+    if (!existingStudent) {
+      try {
+        await db.query(
+          "INSERT INTO Users (email, affiliation, class, group_id) VALUES (?, 'student', ?, ?)",
+          [email, class_id, group_id]
+        );
+      } catch (insertErr) {
+        console.error('Error creating student:', insertErr);
+        res.status(500).json({ error: 'Failed to create student' });
         return;
       }
 
-      if (!checkResults || checkResults.length === 0) {
-        const insertQuery = `
-          INSERT INTO Users (email, affiliation, class, group_id)
-          VALUES (?, 'student', ?, ?)
-        `;
+      announceStudentAdded(this.io, group_id, class_id);
+      // A new member raises the group's total, so the barrier has to be
+      // recounted against the roster it now has.
+      recountGroupGates(this.io, this.db, class_id, group_id);
 
-        this.db.query(insertQuery, [email, class_id, group_id], (insertErr) => {
-          if (insertErr) {
-            console.error('Error creating student:', insertErr);
-            res.status(500).json({ error: 'Failed to create student' });
-            return;
-          }
+      res.status(201).json({
+        message: 'Student created and added to group successfully',
+        email,
+        group_id,
+        class_id,
+        f_name,
+        l_name,
+        action: 'created',
+      });
+      return;
+    }
 
-          const roomId = `group_${group_id}_class_${class_id}`;
-          this.io.to(roomId).emit('studentAddedToGroup', {
-            groupId: group_id,
-            classId: class_id,
-          });
+    if (Number(existingStudent.class) === Number(class_id)) {
+      res.status(409).json({ error: 'Student already exists in this class' });
+      return;
+    }
 
-          // A new member raises the group's total, so the barrier has to be
-          // recounted against the roster it now has.
-          recountGroupGates(this.io, this.db, class_id, group_id);
-
-          res.status(201).json({
-            message: 'Student created and added to group successfully',
-            email,
-            group_id,
-            class_id,
-            f_name,
-            l_name,
-            action: 'created',
-          });
-        });
-        return;
-      }
-
-      const existingStudent = checkResults[0];
-
-      if (Number(existingStudent.class) === Number(class_id)) {
-        res.status(409).json({ error: 'Student already exists in this class' });
-        return;
-      }
-
-      const updateQuery = `UPDATE Users SET class = ?, group_id = ?, ${RESTAMP_ON_MOVE} WHERE email = ?`;
-
-      this.db.query(
-        updateQuery,
-        [class_id, group_id, dbNow(), email],
-        (updateErr, updateResult: any) => {
-          if (updateErr) {
-            console.error('Error updating student:', updateErr);
-            res.status(500).json({ error: 'Failed to add student to class and group' });
-            return;
-          }
-
-          if (updateResult.affectedRows === 0) {
-            res.status(404).json({ error: 'Student not added' });
-            return;
-          }
-
-          const roomId = `group_${group_id}_class_${class_id}`;
-          this.io.to(roomId).emit('studentAddedToGroup', {
-            groupId: group_id,
-            classId: class_id,
-          });
-
-          recountGroupGates(this.io, this.db, class_id, group_id);
-
-          res.json({
-            message: 'Student added to group successfully',
-            email,
-            group_id,
-            class_id,
-            action: 'updated',
-          });
-        }
+    try {
+      const [result] = await db.query<ResultSetHeader>(
+        `UPDATE Users SET class = ?, group_id = ?, ${RESTAMP_ON_MOVE} WHERE email = ?`,
+        [class_id, group_id, dbNow(), email]
       );
+      if (result.affectedRows === 0) {
+        res.status(404).json({ error: 'Student not added' });
+        return;
+      }
+    } catch (updateErr) {
+      console.error('Error updating student:', updateErr);
+      res.status(500).json({ error: 'Failed to add student to class and group' });
+      return;
+    }
+
+    announceStudentAdded(this.io, group_id, class_id);
+    recountGroupGates(this.io, this.db, class_id, group_id);
+
+    res.json({
+      message: 'Student added to group successfully',
+      email,
+      group_id,
+      class_id,
+      action: 'updated',
     });
   };
 
@@ -592,46 +551,43 @@ export class GroupController {
       return;
     }
 
-    this.db.query(
-      'DELETE FROM Users WHERE email = ? AND class = ?',
-      [email, class_id],
-      (err, result: any) => {
-        if (err) {
-          res.status(500).json({ error: 'Failed to delete student' });
-          return;
-        }
-        if (result.affectedRows === 0) {
-          res.status(404).json({ error: 'Student not found' });
-          return;
-        }
-
-        if (studentGroupId) recountGroupGates(this.io, this.db, class_id, studentGroupId);
-
-        res.json({ message: 'Student deleted successfully', email, class_id });
-      }
-    );
-  };
-
-  getProgress = (req: AuthRequest, res: Response): void => {
-    const { classId, groupId } = req.params;
-
-    const query = `
-      SELECT step
-      FROM Progress
-      WHERE crn = ? AND group_id = ?
-    `;
-
-    this.db.query(query, [classId, groupId], (err, results: any[]) => {
-      if (err) {
-        console.error('Error fetching group progress:', err);
-        res.status(500).json({ error: 'Failed to fetch group progress' });
+    try {
+      const [result] = await this.db
+        .promise()
+        .query<ResultSetHeader>('DELETE FROM Users WHERE email = ? AND class = ?', [
+          email,
+          class_id,
+        ]);
+      if (result.affectedRows === 0) {
+        res.status(404).json({ error: 'Student not found' });
         return;
       }
+    } catch (err) {
+      console.error('Error deleting student:', err);
+      res.status(500).json({ error: 'Failed to delete student' });
+      return;
+    }
 
-      const leftmost = leftmostStep(results.map((row: any) => row.step));
+    if (studentGroupId) recountGroupGates(this.io, this.db, class_id, studentGroupId);
 
-      res.json({ progress: leftmost });
-    });
+    res.json({ message: 'Student deleted successfully', email, class_id });
+  };
+
+  getProgress = async (req: AuthRequest, res: Response): Promise<void> => {
+    const { classId, groupId } = req.params;
+
+    try {
+      const [rows] = await this.db
+        .promise()
+        .query<RowDataPacket[]>('SELECT step FROM Progress WHERE crn = ? AND group_id = ?', [
+          classId,
+          groupId,
+        ]);
+      res.json({ progress: leftmostStep(rows.map((row) => row.step)) });
+    } catch (err) {
+      console.error('Error fetching group progress:', err);
+      res.status(500).json({ error: 'Failed to fetch group progress' });
+    }
   };
 
   // How many members of this group have finished a step, answered over HTTP,
@@ -668,7 +624,7 @@ export class GroupController {
     }
   };
 
-  getLiveClass = (req: AuthRequest, res: Response): void => {
+  getLiveClass = async (req: AuthRequest, res: Response): Promise<void> => {
     const { classId } = req.params;
 
     // Joined on the student's current group, so rows left from an old group do not count.
@@ -701,22 +657,27 @@ export class GroupController {
       ORDER BY u.group_id, u.l_name, u.f_name
     `;
 
-    this.db.query<RowDataPacket[]>(query, [RES_REVIEW_BARRIER_STEP, classId], (err, students) => {
-      if (err) {
-        console.error('Error fetching live class view:', err);
-        res.status(500).json({ error: 'Failed to fetch live class view' });
-        return;
-      }
+    let students: RowDataPacket[];
+    try {
+      [students] = await this.db
+        .promise()
+        .query<RowDataPacket[]>(query, [RES_REVIEW_BARRIER_STEP, classId]);
+    } catch (err) {
+      console.error('Error fetching live class view:', err);
+      res.status(500).json({ error: 'Failed to fetch live class view' });
+      return;
+    }
 
-      connectedEmails(this.io)
-        .then((online) => {
-          res.json(students.map((student) => ({ ...student, online: online.has(student.email) })));
-        })
-        .catch((error) => {
-          console.error('Error reading connected sockets:', error);
-          res.status(500).json({ error: 'Failed to fetch live class view' });
-        });
-    });
+    let online: Set<string>;
+    try {
+      online = await connectedEmails(this.io);
+    } catch (error) {
+      console.error('Error reading connected sockets:', error);
+      res.status(500).json({ error: 'Failed to fetch live class view' });
+      return;
+    }
+
+    res.json(students.map((student) => ({ ...student, online: online.has(student.email) })));
   };
 
   // The professor's way past a stuck group. Writes the step for every member,

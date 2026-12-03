@@ -110,6 +110,16 @@ export async function markPresent(
     ]);
   const { group_id: groupId, class: classId } = user;
   if (result.affectedRows === 0 || !groupId || !classId) return;
+  announceStudentAdded(io, groupId, classId);
+}
+
+// Tells a group's room that its roster grew. Every gate page listens for this
+// and re-reads the group's size.
+export function announceStudentAdded(
+  io: SocketIOServer,
+  groupId: number | string,
+  classId: number | string
+): void {
   io.to(`group_${groupId}_class_${classId}`).emit('studentAddedToGroup', { groupId, classId });
 }
 
