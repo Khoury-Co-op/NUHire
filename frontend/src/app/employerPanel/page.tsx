@@ -113,6 +113,8 @@ export default function ClassDebriefPage() {
   const results = debrief ? summarizeResults(debrief, user?.group_id) : null;
   const ownChip = results?.ownPick ? OFFER_CHIP[results.ownPick.status] : null;
   const classPick = results?.classPick ?? [];
+  // A tie at the top is no single class pick, so there is nothing to agree with.
+  const tied = classPick.length > 1;
   const agreed = classPick[0]?.groups ?? 0;
 
   return (
@@ -138,17 +140,19 @@ export default function ClassDebriefPage() {
               />
               <StatCard
                 label="Class pick"
-                value={classPick.length ? classPick.map((share) => share.name).join(' & ') : '—'}
+                value={tied ? 'Tied' : (classPick[0]?.name ?? '—')}
                 detail={
-                  classPick.length
-                    ? `${classPick[0].percent}% of groups${classPick.length > 1 ? ' each' : ''}`
-                    : 'No group has made an offer'
+                  tied
+                    ? `${classPick.length} candidates at ${classPick[0].percent}% each`
+                    : classPick.length
+                      ? `${classPick[0].percent}% of groups`
+                      : 'No group has made an offer'
                 }
               />
               <StatCard
                 label="Groups that agreed"
-                value={`${agreed} of ${results.groupsWithPick}`}
-                detail="matched the class pick"
+                value={tied || !classPick.length ? '—' : `${agreed} of ${results.groupsWithPick}`}
+                detail={tied ? 'No single class pick' : 'matched the class pick'}
               />
             </div>
 
