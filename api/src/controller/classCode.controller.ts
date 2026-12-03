@@ -61,8 +61,7 @@ export class ClassCodeController {
       const newClass = await this.codes.findClass(code);
       if (newClass === null) {
         res.status(404).json({
-          error:
-            'That class code is not valid. It may have been replaced; ask your professor for the current code.',
+          error: "That code didn't match a class. Check it with your professor.",
         });
         return;
       }

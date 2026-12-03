@@ -197,12 +197,12 @@ describe('POST /classes/join', () => {
     expect(repo.findClass).not.toHaveBeenCalled();
   });
 
-  it('rejects an unknown or replaced code with a 404 that says why', async () => {
+  it('rejects an unknown or replaced code with a 404 in the Figma wording', async () => {
     // The class's code was regenerated to XYZ789, so ABC234 no longer matches.
     const repo = fakeRepo({ XYZ789: 202 });
     const { out } = await join(repo, student(), { code: 'ABC234', confirm: true });
     expect(out.status).toBe(404);
-    expect(out.body.error).toMatch(/replaced/);
+    expect(out.body.error).toBe("That code didn't match a class. Check it with your professor.");
     expect(wrote(repo)).toBe(0);
   });
 
