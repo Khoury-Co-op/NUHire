@@ -3,6 +3,7 @@ import type { Response } from 'express';
 import type { Pool } from 'mysql2';
 import type { Server as SocketIOServer } from 'socket.io';
 import type { PrismaDb } from '../src/config/database';
+import { Prisma } from '../src/generated/prisma/client';
 import { StepResetController } from '../src/controller/stepReset.controller';
 import type { AuthRequest } from '../src/models/AuthRequest';
 import type { StepResetPreview } from '../src/models/StepReset';
@@ -160,6 +161,7 @@ function fakePrisma(progressSteps: string[]) {
     interview_Status: model(),
     interviewPopup: model(),
     offers: model(),
+    group_Vote_Round: model(),
     $transaction: vi.fn(),
   };
   db.$transaction.mockImplementation((fn: (tx: typeof db) => unknown) => fn(db));
@@ -174,10 +176,11 @@ const WORK_MODELS = [
   'interview_Status',
   'interviewPopup',
   'offers',
+  'group_Vote_Round',
 ] as const;
 
 describe('createStepResetRepository.reset', () => {
-  it("erases only the interview's rows, scoped to the group and class", async () => {
+  it("erases the interview's rows and the offer a member past it made, scoped to the group", async () => {
     const db = fakePrisma(['interview', 'interview', 'offer']);
     const result = await createStepResetRepository(db as unknown as PrismaDb).reset(
       GROUP,
@@ -189,6 +192,8 @@ describe('createStepResetRepository.reset', () => {
         'interview ratings': 2,
         'interview progress': 2,
         'curveball interview results': 2,
+        offers: 2,
+        'final pick vote rounds': 2,
       },
     });
     expect(db.interviewPage.deleteMany).toHaveBeenCalledWith({
@@ -198,8 +203,14 @@ describe('createStepResetRepository.reset', () => {
       where: { group_id: '3', class: 101 },
     });
     expect(db.interviewPopup.deleteMany).toHaveBeenCalledOnce();
+    // The member at offer comes back to interview, so the offer goes too, or it
+    // would lock the group out when it gets back to offer.
+    expect(db.offers.deleteMany).toHaveBeenCalledWith({ where: { group_id: 3, class_id: 101 } });
+    expect(db.group_Vote_Round.deleteMany).toHaveBeenCalledExactlyOnceWith({
+      where: { group_id: 3, class: 101, kind: 'final_pick' },
+    });
     expect(db.interviewPage.count).not.toHaveBeenCalled();
-    for (const name of ['resume', 'groupConfirmations', 'offers'] as const) {
+    for (const name of ['resume', 'groupConfirmations'] as const) {
       expect(db[name].deleteMany).not.toHaveBeenCalled();
       expect(db[name].updateMany).not.toHaveBeenCalled();
     }
@@ -217,7 +228,7 @@ describe('createStepResetRepository.reset', () => {
     });
   });
 
-  it('unticks the shortlist for res_2 but keeps the solo votes under it', async () => {
+  it('unticks the shortlist and drops its vote for res_2 but keeps the solo votes under it', async () => {
     const db = fakePrisma(['res_2']);
     await createStepResetRepository(db as unknown as PrismaDb).reset(GROUP, 'res_2');
     expect(db.resume.updateMany).toHaveBeenCalledWith({
@@ -226,6 +237,27 @@ describe('createStepResetRepository.reset', () => {
     });
     expect(db.resume.deleteMany).not.toHaveBeenCalled();
     expect(db.groupConfirmations.deleteMany).toHaveBeenCalledOnce();
+    // A decided shortlist vote is what interviews read, so it has to go for the
+    // group to vote again.
+    expect(db.group_Vote_Round.deleteMany).toHaveBeenCalledWith({
+      where: { group_id: 3, class: 101, kind: 'resume_review' },
+    });
+  });
+
+  it('runs the whole reset again when it loses a deadlock', async () => {
+    const db = fakePrisma(['interview']);
+    const deadlock = new Prisma.PrismaClientKnownRequestError('fake P2034', {
+      code: 'P2034',
+      clientVersion: 'test',
+    });
+    const run = (fn: (tx: typeof db) => unknown) => fn(db);
+    db.$transaction.mockRejectedValueOnce(deadlock).mockImplementationOnce(run);
+    const result = await createStepResetRepository(db as unknown as PrismaDb).reset(
+      GROUP,
+      'interview'
+    );
+    expect(result.status).toBe('reset');
+    expect(db.$transaction).toHaveBeenCalledTimes(2);
   });
 
   it('refuses a step that is not the current one and writes nothing', async () => {
@@ -265,7 +297,13 @@ describe('createStepResetRepository.preview', () => {
     expect(preview).toEqual({
       step: 'interview',
       currentStep: 'interview',
-      counts: { 'interview ratings': 2, 'interview progress': 2, 'curveball interview results': 2 },
+      counts: {
+        'interview ratings': 2,
+        'interview progress': 2,
+        'curveball interview results': 2,
+        offers: 2,
+        'final pick vote rounds': 2,
+      },
       offerStatus: 'accepted',
     });
     expect(db.$transaction).not.toHaveBeenCalled();

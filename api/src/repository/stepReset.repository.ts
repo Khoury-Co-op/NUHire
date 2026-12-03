@@ -1,7 +1,13 @@
 import { DbClient, PrismaDb } from '../config/database';
 import { STEP_ORDER, leftmostStep } from '../config/steps';
 import { GroupKey } from '../models/GroupKey';
-import { ResettableStep, StepResetPreview, StepWorkCounts } from '../models/StepReset';
+import {
+  ResettableStep,
+  StepResetPreview,
+  StepWorkCounts,
+  isResettableStep,
+} from '../models/StepReset';
+import { withUniqueRetry } from './writes';
 
 export type StepResetResult =
   { status: 'reset'; erased: StepWorkCounts } | { status: 'not-current'; currentStep: string };
@@ -47,6 +53,16 @@ function rowsOf<Where>(
 
 const inGroup = ({ groupId, classId }: GroupKey) => ({ group_id: groupId, class: classId });
 
+// The group's vote rounds of one kind. A decided round is what the shortlist
+// and the offer are read from, so leaving it would keep the old result and
+// stop the group voting again. Deleting a round deletes its ballots.
+const voteRounds = (label: string, kind: 'resume_review' | 'final_pick') =>
+  rowsOf(
+    label,
+    (db) => db.group_Vote_Round,
+    (group: GroupKey) => ({ ...inGroup(group), kind })
+  );
+
 const STEP_WORK: Record<ResettableStep, StepWork[]> = {
   res_1: [rowsOf('resume votes', (db) => db.resume, inGroup)],
   // The group's shortlist is `Resume.checked`. The votes under it are the solo
@@ -62,6 +78,7 @@ const STEP_WORK: Record<ResettableStep, StepWork[]> = {
         }),
     },
     rowsOf('shortlist confirmations', (db) => db.groupConfirmations, inGroup),
+    voteRounds('shortlist vote rounds', 'resume_review'),
   ],
   interview: [
     rowsOf('interview ratings', (db) => db.interviewPage, inGroup),
@@ -79,10 +96,20 @@ const STEP_WORK: Record<ResettableStep, StepWork[]> = {
       (db) => db.offers,
       ({ groupId, classId }) => ({ group_id: groupId, class_id: classId })
     ),
+    voteRounds('final pick vote rounds', 'final_pick'),
   ],
 };
 
 const fromStepOn = (step: ResettableStep) => STEP_ORDER.slice(STEP_ORDER.indexOf(step));
+
+// The current step is the group's leftmost, so a member can already be past it
+// with later work, such as a shortlist confirmation after the resume barrier
+// opens. That member comes back to the step too, so their later work goes with
+// it; left behind it would count when the group gets there again.
+const workFromStepOn = (step: ResettableStep) =>
+  fromStepOn(step)
+    .filter(isResettableStep)
+    .flatMap((s) => STEP_WORK[s]);
 
 // The same reduction getProgress and forceAdvance use, so this agrees with the
 // step the professor's dashboard shows.
@@ -99,7 +126,9 @@ export function createStepResetRepository(db: PrismaDb): StepResetRepository {
     preview: async (group, step) => {
       const [counts, current, offer] = await Promise.all([
         Promise.all(
-          STEP_WORK[step].map(async (work) => [work.label, await work.count(db, group)] as const)
+          workFromStepOn(step).map(
+            async (work) => [work.label, await work.count(db, group)] as const
+          )
         ).then(Object.fromEntries<number>),
         currentStep(db, group),
         db.offers.findFirst({
@@ -110,32 +139,36 @@ export function createStepResetRepository(db: PrismaDb): StepResetRepository {
       return { step, currentStep: current, counts, offerStatus: offer?.status ?? null };
     },
 
+    // Whole, so a deadlock with a student's progress write retries the reset
+    // instead of answering 500.
     reset: (group, step) =>
-      db.$transaction(async (tx): Promise<StepResetResult> => {
-        const current = await currentStep(tx, group);
-        if (current !== step) return { status: 'not-current', currentStep: current };
+      withUniqueRetry(() =>
+        db.$transaction(async (tx): Promise<StepResetResult> => {
+          const current = await currentStep(tx, group);
+          if (current !== step) return { status: 'not-current', currentStep: current };
 
-        const erased: StepWorkCounts = {};
-        for (const work of STEP_WORK[step]) {
-          erased[work.label] = (await work.erase(tx, group)).count;
-        }
+          const erased: StepWorkCounts = {};
+          for (const work of workFromStepOn(step)) {
+            erased[work.label] = (await work.erase(tx, group)).count;
+          }
 
-        // A member already past the step comes back to its start with the rest.
-        // Completions from the step on go too: they mark the barriers the group
-        // now has to pass again.
-        await tx.progress.updateMany({
-          where: {
-            crn: group.classId,
-            group_id: group.groupId,
-            step: { in: fromStepOn(step).slice(1) },
-          },
-          data: { step },
-        });
-        await tx.step_Completion.deleteMany({
-          where: { ...inGroup(group), step: { in: fromStepOn(step) } },
-        });
+          // A member already past the step comes back to its start with the rest.
+          // Completions from the step on go too: they mark the barriers the group
+          // now has to pass again.
+          await tx.progress.updateMany({
+            where: {
+              crn: group.classId,
+              group_id: group.groupId,
+              step: { in: fromStepOn(step).slice(1) },
+            },
+            data: { step },
+          });
+          await tx.step_Completion.deleteMany({
+            where: { ...inGroup(group), step: { in: fromStepOn(step) } },
+          });
 
-        return { status: 'reset', erased };
-      }),
+          return { status: 'reset', erased };
+        })
+      ),
   };
 }
