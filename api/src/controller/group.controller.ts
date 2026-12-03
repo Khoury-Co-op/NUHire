@@ -8,6 +8,7 @@ import {
   RES_REVIEW_BARRIER_STEP,
   broadcastGroupBarrier,
   connectedEmails,
+  recountGroupGates,
   evaluateGroupBarrier,
 } from '../config/socket';
 import { STEP_ORDER, STEP_TO_ROUTE, leftmostStep, recordStep } from '../config/steps';
@@ -30,14 +31,6 @@ export class GroupController {
   // group if that change completed it. Fire-and-forget on purpose: the caller
   // has already told the student their change succeeded, and a failure to
   // recount must not turn that into a 500.
-  private recountBarrier(classId: number | string, groupId: number | string): void {
-    broadcastGroupBarrier(this.io, this.db, classId, groupId, RES_REVIEW_BARRIER_STEP).catch(
-      (error) => {
-        console.error(`Error recounting the barrier for group ${groupId}/${classId}:`, error);
-      }
-    );
-  }
-
   // The group a student is in before a change moves them out of it, so that
   // group's barrier can be recounted too.
   private async currentGroupId(
@@ -229,9 +222,9 @@ export class GroupController {
       clearStale(() => {
         // The roster is what the barrier counts against, so a change to it can
         // open or close the gate, in the group joined and the group left.
-        this.recountBarrier(class_id, new_group_id);
+        recountGroupGates(this.io, this.db, class_id, new_group_id);
         if (studentGroupId && Number(studentGroupId) !== Number(new_group_id)) {
-          this.recountBarrier(class_id, studentGroupId);
+          recountGroupGates(this.io, this.db, class_id, studentGroupId);
         }
 
         res.json({
@@ -306,7 +299,7 @@ export class GroupController {
                 // The barrier is a count against the roster, and nothing else
                 // recounts it, so without this the remaining members stay
                 // blocked on someone who is no longer in their group.
-                if (studentGroupId) this.recountBarrier(class_id, studentGroupId);
+                if (studentGroupId) recountGroupGates(this.io, this.db, class_id, studentGroupId);
 
                 res.json({
                   message: 'Student removed from group successfully',
@@ -523,7 +516,7 @@ export class GroupController {
 
           // A new member raises the group's total, so the barrier has to be
           // recounted against the roster it now has.
-          this.recountBarrier(class_id, group_id);
+          recountGroupGates(this.io, this.db, class_id, group_id);
 
           res.status(201).json({
             message: 'Student created and added to group successfully',
@@ -568,7 +561,7 @@ export class GroupController {
             classId: class_id,
           });
 
-          this.recountBarrier(class_id, group_id);
+          recountGroupGates(this.io, this.db, class_id, group_id);
 
           res.json({
             message: 'Student added to group successfully',
@@ -612,7 +605,7 @@ export class GroupController {
           return;
         }
 
-        if (studentGroupId) this.recountBarrier(class_id, studentGroupId);
+        if (studentGroupId) recountGroupGates(this.io, this.db, class_id, studentGroupId);
 
         res.json({ message: 'Student deleted successfully', email, class_id });
       }
