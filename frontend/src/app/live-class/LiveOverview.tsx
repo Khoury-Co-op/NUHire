@@ -88,11 +88,13 @@ function GroupRow({
     stage < SESSION_STAGES.length
       ? `Step ${stage + 1} · ${SESSION_STAGES[stage].label}`
       : 'Finished';
+  // Every row splits the same way, as in the frame, so the bars line up whether
+  // or not a row has an Unstick link.
   return (
-    <li className="grid grid-cols-[72px_minmax(0,1fr)_minmax(0,220px)_auto] items-center gap-3 py-1.5">
-      <span className="text-sm font-semibold text-black">Group {group.groupId}</span>
+    <li className="grid grid-cols-[70px_minmax(0,1fr)_minmax(0,170px)_4rem] items-center gap-3.5 py-1">
+      <span className="text-[13px] font-bold leading-5 text-black">Group {group.groupId}</span>
       <span
-        className="h-2.5 rounded-full bg-gray-100 overflow-hidden"
+        className="h-2 rounded-full bg-gray-100 overflow-hidden"
         role="progressbar"
         aria-label={`Group ${group.groupId} progress`}
         aria-valuemin={0}
@@ -104,14 +106,16 @@ function GroupRow({
           style={{ width: `${Math.max(4, progressOf(group.step) * 100)}%` }}
         />
       </span>
-      <span className={`truncate text-xs ${flagged ? 'text-warning-700' : 'text-gray-500'}`}>
+      <span
+        className={`truncate text-[13px] leading-5 ${flagged ? 'text-warning-700' : 'text-gray-500'}`}
+      >
         {where}
       </span>
       {group.canUnstick && group.next ? (
         <button
           type="button"
           onClick={() => onUnstick(group)}
-          className="text-xs font-medium text-neu-red hover:underline"
+          className="justify-self-end text-xs font-medium text-neu-red hover:underline"
         >
           Unstick
         </button>
