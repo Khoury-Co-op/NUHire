@@ -6,11 +6,7 @@ import { JoinClassConfirmNeeded } from '../models/ClassCode';
 import { isAdmin } from '../models/User';
 import { normalizeClassCode } from '../config/classCode';
 import { dbErrorStatus } from '../config/database';
-import {
-  RES_REVIEW_BARRIER_STEP,
-  broadcastGroupBarrier,
-  emitToClassModerators,
-} from '../config/socket';
+import { emitToClassModerators, recountGroupGates } from '../config/socket';
 import { ClassCodeRepository } from '../repository/classCode.repository';
 
 export class ClassCodeController {
@@ -101,7 +97,7 @@ export class ClassCodeController {
     }
   };
 
-  // Fire-and-forget, like GroupController.recountBarrier: the move is committed
+  // Fire-and-forget: the move is committed
   // and the student told, so a failed notification must not become a 500.
   private announceMove(
     email: string,
@@ -113,12 +109,7 @@ export class ClassCodeController {
       this.io
         .to(`group_${oldGroup}_class_${oldClass}`)
         .emit('studentRemovedFromGroup', { email, groupId: oldGroup, classId: oldClass });
-      // The old group may have been waiting only on this student.
-      broadcastGroupBarrier(this.io, this.db, oldClass, oldGroup, RES_REVIEW_BARRIER_STEP).catch(
-        (err) => {
-          console.error(`Error recounting the barrier for group ${oldGroup}/${oldClass}:`, err);
-        }
-      );
+      recountGroupGates(this.io, this.db, oldClass, oldGroup);
     }
     if (oldClass !== null && oldClass !== newClass) {
       emitToClassModerators(this.io, this.db, oldClass, 'userAdded');
