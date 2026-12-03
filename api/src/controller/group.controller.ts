@@ -10,13 +10,7 @@ import {
   connectedEmails,
   evaluateGroupBarrier,
 } from '../config/socket';
-import {
-  STEP_ORDER,
-  STEP_TO_ROUTE,
-  leftmostStep,
-  readGroupPosition,
-  recordStep,
-} from '../config/steps';
+import { STEP_ORDER, STEP_TO_ROUTE, leftmostStep, recordStep } from '../config/steps';
 import { dbNow } from '../config/database';
 
 // A student moved into a group arrives there now, whatever their stamp says.
@@ -778,9 +772,10 @@ export class GroupController {
       conn = await this.db.promise().getConnection();
       await conn.beginTransaction();
 
-      // Read in the same transaction as the write, so the step this decision
-      // is based on is the step that gets overwritten.
-      const { members, currentStep } = await readGroupPosition(conn, class_id, group_id);
+      const [members] = await conn.query<(RowDataPacket & Pick<User, 'id' | 'email'>)[]>(
+        "SELECT id, email FROM Users WHERE group_id = ? AND class = ? AND affiliation = 'student'",
+        [group_id, class_id]
+      );
 
       if (members.length === 0) {
         // Not an error the professor can fix by retrying, so say what is
@@ -792,6 +787,16 @@ export class GroupController {
         return;
       }
 
+      // Where the group is now, read in the same transaction as the write so
+      // the step this decision is based on is the step that gets overwritten.
+      // Same query and same reduction as getProgress, deliberately: the
+      // advisor dashboard shows the professor that number, and what this
+      // accepts has to line up with what they were just looking at.
+      const [progressRows] = await conn.query<RowDataPacket[]>(
+        'SELECT step FROM Progress WHERE crn = ? AND group_id = ?',
+        [class_id, group_id]
+      );
+      const currentStep = leftmostStep(progressRows.map((row) => row.step));
       const nextStep: string | undefined = stepOrder[stepOrder.indexOf(currentStep) + 1];
 
       if (target_step !== nextStep) {

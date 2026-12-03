@@ -392,19 +392,26 @@ export class Student {
   }
 
   // interview-stage/page.tsx: rate the four shortlisted candidates, wait for
-  // the whole group, Next. This page joins its room on mount only, not on
-  // reconnect.
+  // the whole group, Next. Like the page, it re-joins on every connect and
+  // re-reads the finished count, since a finish while it was down went to nobody.
   async interviews() {
     const { email, group_id, class: classId } = this.user;
     let finished = false;
     let moved = false;
-    const socket = this.open(
-      (s) => {
-        s.emit('joinGroup', this.room);
-        s.emit('studentOnline', { studentId: email });
-      },
-      { rejoin: false }
-    );
+    const readFinished = async () => {
+      const size = await this.groupSize();
+      const { finishedCount } = await this.call(
+        'GET',
+        '/interview/status/finished-count',
+        `/interview/status/finished-count?group_id=${group_id}&class_id=${classId}`
+      );
+      finished = finishedCount >= size;
+    };
+    const socket = this.open((s, reconnected) => {
+      s.emit('joinGroup', this.room);
+      s.emit('studentOnline', { studentId: email });
+      if (reconnected) readFinished();
+    });
     socket.on('interviewStatusUpdated', ({ count, total }) => {
       finished = count === total;
     });
@@ -432,13 +439,7 @@ export class Student {
         `/candidates/resume-with-file/${candidate}`
       );
     }
-    const size = await this.groupSize();
-    const { finishedCount } = await this.call(
-      'GET',
-      '/interview/status/finished-count',
-      `/interview/status/finished-count?group_id=${group_id}&class_id=${classId}`
-    );
-    finished = finishedCount >= size;
+    await readFinished();
     await this.currentPage('interviewpage');
 
     const rating = () => 1 + Math.floor(Math.random() * 10);

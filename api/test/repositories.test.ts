@@ -5,6 +5,7 @@ import { createFactsRepository } from '../src/repository/facts.repository';
 import { createGroupsRepository } from '../src/repository/groups.repository';
 import { createModeratorRepository } from '../src/repository/moderator.repository';
 import { createNotesRepository } from '../src/repository/notes.repository';
+import { createOfferGateRepository } from '../src/repository/offerGate.repository';
 import { createPdfTextRepository } from '../src/repository/pdfText.repository';
 import { RESUME_PACK } from '../src/config/resumePack';
 import { createScreeningRepository } from '../src/repository/screening.repository';
@@ -574,5 +575,62 @@ describe('screening repository: the queue', () => {
     const { screening, tx } = withTransaction(undefined);
     expect(await screening.replaceJobKeywords(101, 7, ['Go'])).toBeNull();
     expect(tx.job_descriptions.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('offer gate repository', () => {
+  const GROUP = { groupId: 3, classId: 42 };
+
+  function withGroup(members: { id: number }[], steps: (string | null)[]) {
+    const tx = {
+      users: { findMany: vi.fn(async () => members) },
+      progress: { findMany: vi.fn(async () => steps.map((step) => ({ step }))) },
+      step_Completion: { createMany: vi.fn(async () => ({ count: 1 })) },
+    };
+    const $transaction = vi.fn(async (run: (client: typeof tx) => Promise<unknown>) => run(tx));
+    const db = { $transaction } as unknown as PrismaDb;
+    return { offerGate: createOfferGateRepository(db), tx, $transaction };
+  }
+
+  it("marks make offer done for each member, reading that group's roster and progress in that class", async () => {
+    const { offerGate, tx, $transaction } = withGroup([{ id: 7 }, { id: 8 }], ['offer', 'offer']);
+    expect(await offerGate.release(GROUP)).toEqual({ result: 'released' });
+    expect($transaction).toHaveBeenCalledTimes(1);
+    expect(tx.users.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { group_id: 3, class: 42, affiliation: 'student' } })
+    );
+    expect(tx.progress.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { crn: 42, group_id: 3 } })
+    );
+    const rows = tx.step_Completion.createMany.mock.calls.map(([args]) => args);
+    expect(rows).toEqual(
+      [7, 8].map((id) => ({
+        data: [
+          {
+            student_id: id,
+            class: 42,
+            group_id: 3,
+            step: 'offer',
+            completed_at: expect.any(Date),
+          },
+        ],
+        skipDuplicates: true,
+      }))
+    );
+  });
+
+  it('writes nothing while the slowest member is still short of make offer', async () => {
+    const { offerGate, tx } = withGroup([{ id: 7 }, { id: 8 }], ['offer', 'interview']);
+    expect(await offerGate.release(GROUP)).toEqual({
+      result: 'wrongStep',
+      currentStep: 'interview',
+    });
+    expect(tx.step_Completion.createMany).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing for a group with nobody on its roster', async () => {
+    const { offerGate, tx } = withGroup([], []);
+    expect(await offerGate.release(GROUP)).toEqual({ result: 'noRoster' });
+    expect(tx.step_Completion.createMany).not.toHaveBeenCalled();
   });
 });
