@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import Popup from './popup';
 import { useAuth } from './AuthContext';
-import type { ClassInfo } from '@/types';
+import { useModeratorClassList } from '@/hooks/useModeratorClassList';
 import { API_BASE_URL } from '@/lib/api';
 import { emailColumnCandidates } from '@/lib/csvEmailColumn';
 
@@ -26,7 +26,6 @@ interface ValidationError {
 
 export function StudentCSVTab() {
   const [selectedClass, setSelectedClass] = useState<string>('');
-  const [classes, setClasses] = useState<ClassInfo[]>([]);
   const [csvStudents, setCsvStudents] = useState<CSVStudent[]>([]);
   const [validationErrors, setValidationErrors] = useState<ValidationError[]>([]);
   const [dragActive, setDragActive] = useState(false);
@@ -37,6 +36,7 @@ export function StudentCSVTab() {
   const { user, loading: userloading } = useAuth();
 
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
+  const { classes } = useModeratorClassList(user?.email, setPopup);
   // A file whose headers have several possible email columns, held until the
   // professor says which one to import.
   const [pendingCsv, setPendingCsv] = useState<{ rows: string[][]; columns: number[] } | null>(
@@ -55,27 +55,6 @@ export function StudentCSVTab() {
   // holds the real ones back.
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const NORTHEASTERN_DOMAIN = '@northeastern.edu';
-
-  useEffect(() => {
-    const fetchClasses = async () => {
-      if (!user?.email) return;
-
-      try {
-        const response = await fetch(`${API_BASE_URL}/moderator/classes-full/${user.email}`, {
-          credentials: 'include',
-        });
-
-        if (response.ok) {
-          const classData = await response.json();
-          setClasses(classData);
-        }
-      } catch (error) {
-        console.error('Error fetching classes:', error);
-      }
-    };
-
-    fetchClasses();
-  }, [user]);
 
   // Hand-rolled rather than `split(',')`: a Canvas gradebook export quotes any
   // name containing a comma ("Doe, John"), Windows files end lines in CRLF, and
