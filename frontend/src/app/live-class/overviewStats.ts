@@ -85,6 +85,10 @@ export const summarizeGroups = (
   });
 };
 
+/** Signed in at some point, but not connected right now. */
+export const isDisconnected = (student: LiveStudent): boolean =>
+  student.present_at !== null && !student.online;
+
 export type Attention =
   | { kind: 'group'; key: string; title: string; detail: string; group: GroupSummary }
   | { kind: 'student'; key: string; title: string; detail: string };
@@ -107,14 +111,12 @@ export const needsAttention = (groups: GroupSummary[]): Attention[] => {
     }));
 
   const students = groups.flatMap((group) => group.members);
-  const disconnected: Attention[] = students
-    .filter((student) => student.present_at !== null && !student.online)
-    .map((student) => ({
-      kind: 'student',
-      key: `student-${student.id}`,
-      title: `${displayName(student)} · Group ${student.group_id}`,
-      detail: 'Disconnected',
-    }));
+  const disconnected: Attention[] = students.filter(isDisconnected).map((student) => ({
+    kind: 'student',
+    key: `student-${student.id}`,
+    title: `${displayName(student)} · Group ${student.group_id}`,
+    detail: 'Disconnected',
+  }));
   const missing: Attention[] = students
     .filter((student) => student.started === 1 && student.present_at === null && !student.online)
     .map((student) => ({
@@ -133,6 +135,7 @@ export interface ClassStats {
   total: number;
   present: number;
   online: number;
+  disconnected: number;
   groups: number;
   finishedGroups: number;
   /** Signed-in students on each of the four steps, by their own progress. */
@@ -159,6 +162,7 @@ export const classStats = (students: LiveStudent[], groups: GroupSummary[]): Cla
     total: students.length,
     present: reached.length,
     online: students.filter((student) => student.online).length,
+    disconnected: students.filter(isDisconnected).length,
     groups: groups.length,
     finishedGroups: groups.filter((group) => stageOf(group.step) === FINISHED).length,
     perStage,

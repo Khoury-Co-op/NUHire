@@ -126,11 +126,21 @@ describe('classStats', () => {
       total: 4,
       present: 3,
       online: 3,
+      disconnected: 0,
       groups: 3,
       finishedGroups: 1,
       perStage: [0, 2, 0, 0],
       stageStatus: ['done', 'active', 'ahead', 'ahead'],
     });
+  });
+
+  it('counts as disconnected only students who signed in and dropped off', () => {
+    const students = [
+      student({ online: false }),
+      student({ online: true }),
+      student({ present_at: null, online: false }),
+    ];
+    expect(classStats(students, summarizeGroups(students, {})).disconnected).toBe(1);
   });
 
   it('never marks a step done while a signed-in student is still on it', () => {

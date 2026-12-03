@@ -176,7 +176,6 @@ export function LiveOverview({
   }
 
   const notSignedIn = stats.total - stats.present;
-  const disconnected = students.filter((s) => s.present_at !== null && !s.online).length;
 
   return (
     <div className="flex flex-col gap-6">
@@ -189,7 +188,11 @@ export function LiveOverview({
         <StatCard
           label="Online now"
           value={stats.online}
-          detail={disconnected === 0 ? 'Nobody has dropped off' : `${disconnected} disconnected`}
+          detail={
+            stats.disconnected === 0
+              ? 'Nobody has dropped off'
+              : `${stats.disconnected} disconnected`
+          }
         />
         <StatCard
           label="Groups finished"
