@@ -43,6 +43,18 @@ start.** Those break in ways you won't see until a full class is on it.
 
 ## In progress
 
+### Merge PRs through a merge queue
+
+- **Who:** Audrey Ng
+- **What:** Run CI on `merge_group` and record the merge queue in `.github/rulesets/main.json`, so PRs no longer need **Update branch** each time another one merges.
+- **Why it matters:** "Require branches to be up to date" makes every open PR update and rerun CI after each merge.
+- **Files:** `.github/workflows/ci.yml`, `.github/rulesets/main.json`, `cspell.json`
+- **Touches auth / sockets / schema / deploy?** No. CI and merge rules only; `deploy.yml` is unchanged.
+- **Size:** hours
+- **Status:** in review
+- **Branch:** `audreyng/merge-queue`
+- **Linear:** (Aarav fills in)
+
 ### Import frontend modules through the @/ alias
 
 - **Who:** Audrey Ng

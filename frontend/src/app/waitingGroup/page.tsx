@@ -3,7 +3,6 @@ export const dynamic = 'force-dynamic';
 import { API_BASE_URL } from '@/lib/api';
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import Footer from '@/app/components/footer';
 import Slideshow from '@/app/components/slideshow';
 import { useSocket } from '@/app/components/socketContext';
 import Facts from '@/app/components/facts';
@@ -137,7 +136,7 @@ export default function WaitingGroupPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-white">
+    <div className="flex flex-1 flex-col bg-white">
       {/* Background Slideshow */}
       <div className="fixed inset-0 z-0">
         <Slideshow />
@@ -175,8 +174,6 @@ export default function WaitingGroupPage() {
           </div>
         </div>
       </div>
-
-      <Footer />
     </div>
   );
 }
