@@ -1,25 +1,24 @@
 'use client';
 export const dynamic = 'force-dynamic';
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+import { API_BASE_URL } from '@/lib/api';
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
-import { useProgress } from '../components/useProgress';
-import Navbar from '../components/navbar';
+import { useProgress } from '@/hooks/useProgress';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
 import { Document, Page, pdfjs } from 'react-pdf';
-import { pdfSource } from '../../lib/pdfSource';
-import { dropOtherUsersKeys, userScope } from '../../lib/userStorage';
-import Footer from '../components/footer';
-import Popup from '../components/popup';
-import { usePathname } from 'next/navigation';
-import Instructions from '../components/instructions';
-import { useProgressManager } from '../components/progress';
-import { useSocket } from '../components/socketContext';
-import Facts from '../components/facts';
-import { useAuth } from '../components/AuthContext';
-import { useJobDescription } from '../components/useJobDescription';
-import { PageLoader, Spinner } from '../components/spinner';
-import { useBarrierReleased } from '../components/useBarrierReleased';
+import { pdfSource } from '@/lib/pdfSource';
+import { dropOtherUsersKeys, userScope } from '@/lib/userStorage';
+import Popup from '@/app/components/popup';
+import Instructions from '@/app/components/instructions';
+import { useProgressManager } from '@/app/components/progress';
+import { useSocket } from '@/app/components/socketContext';
+import Facts from '@/app/components/facts';
+import { useAuth } from '@/app/components/AuthContext';
+import { useCurrentPage } from '@/hooks/useCurrentPage';
+import { useJobDescription } from '@/hooks/useJobDescription';
+import { PageLoader, Spinner } from '@/app/components/spinner';
+import { useBarrierReleased } from '@/app/components/useBarrierReleased';
+import { useShowInstructionsListener } from '@/hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -44,12 +43,10 @@ type SavedDecision = {
   vote: 'yes' | 'no' | 'unanswered';
 };
 
-// Every localStorage key is scoped by user id. The old keys were shared
-// constants, so a second student on the same lab machine inherited the
-// previous student's 10/10 counters (and was announced finished with zero
-// rows saved), and their Retry button replayed the previous student's queued
-// votes under that student's student_id. Nothing is read or written until
-// `user` is loaded, and keys that belong to anyone else are dropped on load.
+// Every localStorage key is scoped by user id, because a shared lab machine
+// would otherwise hand one student's counters and queued votes to the next.
+// Nothing is read or written until `user` is loaded, and keys that belong to
+// anyone else are dropped on load.
 const STORAGE_PREFIX = 'resumeReview';
 
 const storageKeys = (userId: string) => {
@@ -103,7 +100,6 @@ export default function ResumesPage() {
     headline: string;
     message: string;
   } | null>(null);
-  const pathname = usePathname();
   const [restricted, setRestricted] = useState(false);
   const [showInstructions, setShowInstructions] = useState(true);
   const [showJobDescription, setShowJobDescription] = useState(false);
@@ -128,7 +124,7 @@ export default function ResumesPage() {
   const totalDecisions = accepted + rejected + noResponse;
   const maxDecisions = totalDecisions >= 10;
   const resumeRef = useRef<HTMLDivElement | null>(null);
-  const hasUpdatedPageRef = useRef(false);
+  useCurrentPage('resumepage');
   const hadSavedProgressRef = useRef(false);
   const serverRestoreDoneRef = useRef(false);
   const announcedFinishRef = useRef(false);
@@ -173,8 +169,7 @@ export default function ResumesPage() {
     const userId = String(user.id);
     const keys = storageKeys(userId);
 
-    // Another student's counters must never seed this one. Before this, a
-    // shared lab browser carried the previous student's 10/10 across logins.
+    // Another student's counters must never seed this one.
     dropOtherUsersKeys(STORAGE_PREFIX, userId);
 
     const savedIndex = localStorage.getItem(keys.index);
@@ -252,17 +247,7 @@ export default function ResumesPage() {
     localStorage.setItem(storageKeys(storageUserId).noResponse, String(noResponse));
   }, [storageUserId, noResponse]);
 
-  useEffect(() => {
-    const handleShowInstructions = () => {
-      setShowInstructions(true);
-    };
-
-    window.addEventListener('showInstructions', handleShowInstructions);
-
-    return () => {
-      window.removeEventListener('showInstructions', handleShowInstructions);
-    };
-  }, []);
+  useShowInstructionsListener(setShowInstructions);
 
   useEffect(() => {
     if (!socket || !user || !user.email) return;
@@ -281,10 +266,6 @@ export default function ResumesPage() {
     const announce = () => {
       socket.emit('studentOnline', { studentId: user.email });
       socket.emit('joinGroup', roomId);
-      socket.emit('studentPageChanged', {
-        studentId: user.email,
-        currentPage: pathname,
-      });
       if (announcedFinishRef.current) {
         socket.emit('userCompletedResReview', { groupId: user.group_id });
       }
@@ -293,39 +274,13 @@ export default function ResumesPage() {
     if (socket.connected) announce();
     socket.on('connect', announce);
 
-    if (!hasUpdatedPageRef.current) {
-      const updateCurrentPage = async () => {
-        try {
-          await fetch(`${API_BASE_URL}/users/update-currentpage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              page: 'resumepage',
-              user_email: user.email,
-            }),
-            credentials: 'include',
-          });
-          hasUpdatedPageRef.current = true;
-        } catch (error) {
-          console.error('Error updating current page:', error);
-        }
-      };
-
-      updateCurrentPage();
-    }
-
     return () => {
       socket.off('connect', announce);
     };
-  }, [socket, user?.email, pathname]);
+  }, [socket, user?.email]);
 
   useEffect(() => {
     if (!socket || !user) return;
-
-    const roomId = `group_${user.group_id}_class_${user.class}`;
-    socket.emit('joinGroup', roomId);
-    socket.emit('studentOnline', { studentId: user.email });
-    socket.emit('studentPageChanged', { studentId: user.email, currentPage: pathname });
 
     const handleReceivePopup = ({ headline, message }: { headline: string; message: string }) => {
       setPopup({ headline, message });
@@ -353,9 +308,8 @@ export default function ResumesPage() {
           console.error('Error updating progress while moving group:', err);
         }
         localStorage.setItem('progress', 'res_2');
-        // The saved counters used to be dropped when the tenth decision landed.
-        // Now that they survive until the student leaves, this path has to
-        // clear them too or a return visit restores a finished review.
+        // The saved counters survive until the student leaves, so this path has
+        // to clear them too or a return visit restores a finished review.
         clearSavedProgress(String(user.id));
         window.location.href = targetPage;
       }
@@ -470,18 +424,15 @@ export default function ResumesPage() {
   }, [userId, userGroupId, userClass, resumesList, fetchSavedDecisions, applySavedDecisions]);
 
   // Announce completion only once every decision is actually in the database,
-  // and the database says so. Three things used to let the announce run early,
-  // and each one opens the server barrier (Step_Completion, which does not
-  // count Resume rows) with fewer than ten rows saved:
+  // and the database says so. The announce opens the server barrier
+  // (Step_Completion, which does not count Resume rows), and the on-screen
+  // counters can run ahead of the rows:
   //
-  //  1. The counters are bumped on the click, before the POST resolves, so the
-  //     tenth click hit 10/10 with the tenth row still in flight. `pendingCount`
+  //  1. They are bumped on the click, before the POST resolves. `pendingCount`
   //     holds the announce until every POST has settled.
-  //  2. A tab closed mid-POST persisted the counter but never reached the
-  //     unsaved queue, so a reload showed 10/10, an empty queue, and no row.
-  //  3. Counters restored from localStorage (a previous student on a shared
-  //     browser, the old batch flow, or devtools) drove the announce with
-  //     nothing behind them.
+  //  2. A tab closed mid-POST keeps the counter but never queues the vote, so
+  //     a reload shows 10/10, an empty queue, and no row.
+  //  3. Counters restored from localStorage can have nothing behind them.
   //
   // So the counters only decide when to ask; the server decides the answer.
   // If it holds fewer than ten rows, the screen is reconciled to what is
@@ -563,7 +514,6 @@ export default function ResumesPage() {
       }
     }
 
-    // Wait for progress update before navigating
     await updateProgress(user, 'res_2');
     localStorage.setItem('progress', 'res_2');
     clearSavedProgress(String(user.id));
@@ -591,9 +541,8 @@ export default function ResumesPage() {
     }
   }, [currentResumeIndex, showInstructions]);
 
-  // One decision, one POST. /resume/vote upserts a single row and has been
-  // genuinely idempotent since uniq_resume_vote was added, so replaying a
-  // decision is safe.
+  // One decision, one POST. /resume/vote upserts a single row on
+  // uniq_resume_vote, so replaying a decision is safe.
   const persistVote = useCallback(async (voteData: VoteRecord): Promise<boolean> => {
     try {
       const response = await fetch(`${API_BASE_URL}/resume/vote`, {
@@ -650,11 +599,8 @@ export default function ResumesPage() {
     return stillFailing.length;
   };
 
-  // Previously the votes accumulated in React state and only POSTed when the
-  // array hit exactly 10. The counters persisted to localStorage but the array
-  // did not, so a refresh mid-review meant the array never reached 10, the POST
-  // never fired, the student was never counted finished, and the whole group's
-  // barrier stayed shut. Each decision is written as it is cast instead.
+  // Each decision is written as it is cast, so a refresh mid-review cannot
+  // lose decisions the group barrier is waiting on.
   const sendVoteToBackend = async (vote: 'yes' | 'no' | 'unanswered') => {
     if (!user || !user.id || !user.group_id || !user.class) {
       console.error('Missing user data, vote not saved');
@@ -806,10 +752,9 @@ export default function ResumesPage() {
   }
 
   return (
-    <div className="h-screen flex flex-col">
-      <Navbar />
+    <div className="h-full flex flex-col">
       <div className="flex-1 flex flex-col overflow-hidden">
-        <div className="flex justify-center items-center font-rubik text-redHeader text-2xl font-bold py-2">
+        <div className="flex justify-center items-center text-neu-red text-2xl font-bold py-2">
           <h1>Resume Review Part 1</h1>
         </div>
 
@@ -824,12 +769,12 @@ export default function ResumesPage() {
 
         <div className="flex-1 flex gap-3 px-4 pb-2 overflow-hidden">
           <div className="flex flex-col gap-2 w-[280px] min-w-[280px]">
-            <div className="bg-navy shadow-lg rounded-lg p-3 text-sand text-center">
+            <div className="bg-black shadow-lg rounded-lg p-3 text-white text-center">
               <h2 className="text-sm font-semibold">Time Remaining:</h2>
               <h2 className="text-2xl font-bold">{timeRemaining} sec</h2>
             </div>
 
-            <div className="bg-navy shadow-lg rounded-lg p-3 text-sand text-sm">
+            <div className="bg-black shadow-lg rounded-lg p-3 text-white text-sm">
               <div className="grid grid-cols-2 gap-1">
                 <span className="text-left">Resume</span>
                 <span className="text-right">{Math.min(currentResumeIndex + 1, 10)} / 10</span>
@@ -849,7 +794,7 @@ export default function ResumesPage() {
                 </h2>
                 <p className="text-xs mb-2">Your group cannot move on until these are saved.</p>
                 <button
-                  className={`w-full bg-red-700 text-white font-rubik px-3 py-1.5 rounded-lg shadow-md text-sm transition duration-300 ${
+                  className={`w-full bg-red-700 text-white px-3 py-1.5 rounded-lg shadow-md text-sm transition duration-300 ${
                     retrying ? 'opacity-50 cursor-not-allowed' : 'hover:bg-red-800'
                   }`}
                   onClick={retryUnsavedVotes}
@@ -861,7 +806,7 @@ export default function ResumesPage() {
             )}
 
             <button
-              className="bg-blue-600 text-white font-rubik px-4 py-2 rounded-lg shadow-md transition duration-300 hover:bg-blue-700"
+              className="bg-blue-600 text-white px-4 py-2 rounded-lg shadow-md transition duration-300 hover:bg-blue-700"
               onClick={() => {
                 setShowJobDescription(!showJobDescription);
                 setJobDescPageNumber(1);
@@ -871,19 +816,19 @@ export default function ResumesPage() {
             </button>
 
             {showJobDescription && jobDescNumPages && jobDescNumPages > 1 && (
-              <div className="flex items-center justify-between bg-navy p-2 rounded-lg">
+              <div className="flex items-center justify-between bg-black p-2 rounded-lg">
                 <button
-                  className="px-3 py-1 bg-sand text-navy rounded disabled:opacity-50"
+                  className="px-3 py-1 bg-white text-black rounded disabled:opacity-50"
                   onClick={() => setJobDescPageNumber((prev) => Math.max(1, prev - 1))}
                   disabled={jobDescPageNumber <= 1}
                 >
                   ←
                 </button>
-                <span className="text-sand text-sm">
+                <span className="text-white text-sm">
                   Page {jobDescPageNumber} / {jobDescNumPages}
                 </span>
                 <button
-                  className="px-3 py-1 bg-sand text-navy rounded disabled:opacity-50"
+                  className="px-3 py-1 bg-white text-black rounded disabled:opacity-50"
                   onClick={() =>
                     setJobDescPageNumber((prev) => Math.min(jobDescNumPages, prev + 1))
                   }
@@ -898,7 +843,7 @@ export default function ResumesPage() {
               {!restricted && (
                 <>
                   <button
-                    className={`bg-[#a2384f] text-white font-rubik px-4 py-2 rounded-lg shadow-md transition duration-300 ${
+                    className={`bg-red-700 text-white px-4 py-2 rounded-lg shadow-md transition duration-300 ${
                       resumes > 10 || resumeLoading
                         ? 'opacity-50 cursor-not-allowed'
                         : 'hover:bg-red-600'
@@ -910,7 +855,7 @@ export default function ResumesPage() {
                   </button>
 
                   <button
-                    className={`bg-gray-500 text-white font-rubik px-4 py-2 rounded-lg shadow-md transition duration-300 ${
+                    className={`bg-gray-500 text-white px-4 py-2 rounded-lg shadow-md transition duration-300 ${
                       resumes > 10 || resumeLoading
                         ? 'opacity-50 cursor-not-allowed'
                         : 'hover:bg-gray-600'
@@ -924,7 +869,7 @@ export default function ResumesPage() {
               )}
 
               <button
-                className={`bg-[#367b62] text-white font-rubik px-4 py-2 rounded-lg shadow-md transition duration-300 ${
+                className={`bg-[#367b62] text-white px-4 py-2 rounded-lg shadow-md transition duration-300 ${
                   resumes > 10 || resumeLoading
                     ? 'opacity-50 cursor-not-allowed'
                     : 'hover:bg-green-600'
@@ -939,11 +884,18 @@ export default function ResumesPage() {
 
           <div className="flex-1 flex justify-center items-start overflow-hidden bg-gray-100">
             <div
-              className={`${fadingEffect ? 'fade-out' : 'fade-in'} h-full w-full overflow-auto flex justify-center`}
+              className={`${fadingEffect ? 'fade-out' : 'fade-in'} h-full w-full overflow-auto flex [justify-content:safe_center]`}
               ref={resumeRef}
             >
+              {/* Keyed by URL so each PDF gets its own Document. react-pdf 9
+                  keeps a document that finishes loading after its file prop
+                  has changed, then destroys it, and the Page crashes asking it
+                  for page 1. On a reload after any decision, the saved
+                  decisions move the index off resume 1 while resume 1 is
+                  still loading, which crashed the page. */}
               {showJobDescription && currentJobDescFile ? (
                 <Document
+                  key={currentJobDescFile}
                   file={pdfSource(currentJobDescFile)}
                   onLoadError={console.error}
                   onLoadSuccess={({ numPages }) => {
@@ -964,6 +916,7 @@ export default function ResumesPage() {
                 </Document>
               ) : currentResumeFile ? (
                 <Document
+                  key={currentResumeFile}
                   file={pdfSource(currentResumeFile)}
                   onLoadError={console.error}
                   onLoadSuccess={() => {
@@ -995,13 +948,13 @@ export default function ResumesPage() {
         <div className="flex justify-between px-4 pb-2 gap-2">
           <button
             onClick={() => (window.location.href = '/jobdes')}
-            className="px-4 py-2 bg-redHeader text-white rounded-lg shadow-md hover:bg-blue-400 transition duration-300 font-rubik text-sm"
+            className="px-4 py-2 bg-neu-red text-white rounded-lg shadow-md hover:bg-blue-400 transition duration-300 text-sm"
           >
             ← Back: Job Description
           </button>
           <button
             onClick={completeResumes}
-            className={`px-4 py-2 bg-redHeader text-white rounded-lg shadow-md hover:bg-blue-400 transition duration-300 font-rubik text-sm
+            className={`px-4 py-2 bg-neu-red text-white rounded-lg shadow-md hover:bg-blue-400 transition duration-300 text-sm
               ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-blue-400'}`}
             disabled={disabled}
           >
@@ -1045,7 +998,7 @@ export default function ResumesPage() {
                   Your group cannot move on until they are.
                 </p>
                 <button
-                  className={`bg-red-700 text-white font-rubik px-4 py-2 rounded-lg shadow-md transition duration-300 ${
+                  className={`bg-red-700 text-white px-4 py-2 rounded-lg shadow-md transition duration-300 ${
                     retrying ? 'opacity-50 cursor-not-allowed' : 'hover:bg-red-800'
                   }`}
                   onClick={retryUnsavedVotes}
@@ -1055,8 +1008,8 @@ export default function ResumesPage() {
                 </button>
               </div>
             ) : (
-              <div className="bg-white border-4 border-navy rounded-lg shadow-lg p-8 text-center max-w-md mx-auto">
-                <h2 className="text-2xl font-bold text-navy mb-4">Waiting for Teammates</h2>
+              <div className="bg-white border-4 border-black rounded-lg shadow-lg p-8 text-center max-w-md mx-auto">
+                <h2 className="text-2xl font-bold text-black mb-4">Waiting for Teammates</h2>
                 <p className="text-lg text-gray-700 mb-4">
                   You have completed your resume decisions.
                   <br />
@@ -1069,7 +1022,6 @@ export default function ResumesPage() {
           </div>
         )}
       </div>
-      <Footer />
     </div>
   );
 }

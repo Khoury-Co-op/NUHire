@@ -1,7 +1,3 @@
-// ============================================
-// src/controller/resume.controller.ts
-// ============================================
-
 import { Response } from 'express';
 import { AuthRequest } from '../models/AuthRequest';
 import { Pool, RowDataPacket } from 'mysql2';
@@ -9,11 +5,15 @@ import { Server as SocketIOServer } from 'socket.io';
 import { retryOnDeadlock } from '../config/database';
 import fs from 'fs';
 import path from 'path';
+import { extractPdfText } from '../config/pdfText';
+import { queueScreens, Screens } from '../config/screeningQueue';
+import { dbErrorStatus } from '../config/database';
 
 export class ResumeController {
   constructor(
     private db: Pool,
-    private io: SocketIOServer
+    private io: SocketIOServer,
+    private screens: Screens
   ) {}
 
   getFinishedCount = (req: AuthRequest, res: Response): void => {
@@ -24,7 +24,7 @@ export class ResumeController {
       return;
     }
 
-    // Count how many students in this group have completed their 10 resume reviews
+    // A student has finished once they have voted on all 10 resumes.
     const query = `
       SELECT COUNT(DISTINCT student_id) as finishedCount
       FROM Resume
@@ -40,7 +40,7 @@ export class ResumeController {
         return;
       }
 
-      // Count the number of students who have finished
+      // One row per finished student.
       const finishedCount = results.length;
 
       res.json({ finishedCount });
@@ -117,7 +117,8 @@ export class ResumeController {
     const { student_id } = req.params;
     this.db.query('SELECT * FROM Resume WHERE student_id = ?', [student_id], (err, results) => {
       if (err) {
-        res.status(500).json({ error: err.message });
+        console.error('Error fetching resumes for student:', err);
+        res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch resumes' });
         return;
       }
       res.json(results);
@@ -133,7 +134,7 @@ export class ResumeController {
       return;
     }
 
-    // Just return ALL votes for this group/class - don't merge them
+    // Every member's vote row, not merged per resume.
     const getVotesQuery = `
       SELECT 
         res.resume_number,
@@ -147,16 +148,16 @@ export class ResumeController {
     this.db.query(getVotesQuery, [group_id, studentClass], (err, votes: any[]) => {
       if (err) {
         console.error('Error fetching votes:', err);
-        res.status(500).json({ error: err.message });
+        res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch votes' });
         return;
       }
 
-      res.json(votes); // Return ALL votes, not merged
+      res.json(votes);
     });
   };
 
   getAllResumePdfs = (req: AuthRequest, res: Response): void => {
-    const { class_id } = req.query; // Get class_id from query params
+    const { class_id } = req.query;
 
     if (!class_id) {
       res.status(400).json({ error: 'class_id is required' });
@@ -180,14 +181,15 @@ export class ResumeController {
 
     this.db.query(query, [class_id], (err, results) => {
       if (err) {
-        res.status(500).json({ error: err.message });
+        console.error('Error fetching resume PDFs:', err);
+        res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch resume PDFs' });
         return;
       }
       res.json(results);
     });
   };
 
-  createResumePdf = (req: AuthRequest, res: Response): void => {
+  createResumePdf = async (req: AuthRequest, res: Response): Promise<void> => {
     const { resTitle, filePath, f_name, l_name, vid, class_id } = req.body;
 
     if (!resTitle || !filePath || !f_name || !l_name || !vid || !class_id) {
@@ -197,8 +199,10 @@ export class ResumeController {
       return;
     }
 
-    const resumeSql = 'INSERT INTO Resume_pdfs (title, file_path, class_id) VALUES (?, ?, ?)';
-    this.db.query(resumeSql, [resTitle, filePath, class_id], (err, resumeResult: any) => {
+    const text = await extractPdfText('Resume_pdfs', filePath);
+    const resumeSql =
+      'INSERT INTO Resume_pdfs (title, file_path, class_id, extracted_text) VALUES (?, ?, ?, ?)';
+    this.db.query(resumeSql, [resTitle, filePath, class_id, text], (err, resumeResult: any) => {
       if (err) {
         console.error('Error inserting resume:', err);
 
@@ -218,13 +222,15 @@ export class ResumeController {
 
       const candidateSql =
         'INSERT INTO Candidates (resume_id, interview, f_name, l_name) VALUES (?, ?, ?, ?)';
-      this.db.query(candidateSql, [resumeId, vid, f_name, l_name], (err2) => {
+      this.db.query(candidateSql, [resumeId, vid, f_name, l_name], async (err2) => {
         if (err2) {
           console.error('Error inserting candidate:', err2);
           res.status(500).json({ error: 'Database error' });
           return;
         }
 
+        // Only the rows go in here; the screens run in the background.
+        await queueScreens(this.screens, Number(class_id), { resumeId });
         res.json({
           message: 'Resume and candidate added successfully!',
           resumeId: resumeId,
@@ -236,7 +242,8 @@ export class ResumeController {
   deleteResumeFile = (req: AuthRequest, res: Response): void => {
     // Express matches the route before decoding, so "..%2F..%2Fconfig" arrives
     // here as a param containing separators and the fs.unlinkSync below would
-    // follow it out of uploads/resumes. Same containment as getResumeFile.
+    // follow it out of uploads/resumes. Same containment as
+    // upload.controller.serveUploadedFile.
     const fileName = path.basename(req.params.fileName ?? '');
     const classId = req.query.class_id;
 
@@ -269,7 +276,8 @@ export class ResumeController {
 
         const resumeId = resumeResults[0].id;
 
-        // Delete candidates associated with this resume (CASCADE should handle this, but being explicit)
+        // Explicit even though the foreign key cascades, so the response can say
+        // whether a candidate was deleted.
         this.db.query(
           'DELETE FROM Candidates WHERE resume_id = ?',
           [resumeId],
@@ -280,7 +288,6 @@ export class ResumeController {
               return;
             }
 
-            // Delete the resume entry for this specific class
             this.db.query(
               'DELETE FROM Resume_pdfs WHERE id = ? AND class_id = ?',
               [resumeId, classId],
@@ -291,7 +298,6 @@ export class ResumeController {
                   return;
                 }
 
-                // Check if this file is still used by other classes
                 this.db.query(
                   'SELECT COUNT(*) as count FROM Resume_pdfs WHERE file_path = ?',
                   [`uploads/resumes/${fileName}`],
@@ -333,43 +339,12 @@ export class ResumeController {
     );
   };
 
-  // `fileName` is attacker-controlled and used to be joined straight onto the
-  // resumes directory. `path.join` resolves `../` before anything inspects the
-  // result, and `res.sendFile` with an absolute path and no `root` does no
-  // containment check of its own, so `..%2f..%2f.env` resolved to the API's own
-  // .env and returned it to any logged-in student. The percent-encoded form was
-  // needed only because `:fileName` will not match a literal slash; Express
-  // decodes the parameter before this runs.
-  //
-  // `path.basename` discards every directory component, so what reaches disk is
-  // always a bare name. `root` is then a second, independent check.
-  getResumeFile = (req: AuthRequest, res: Response): void => {
-    const { fileName } = req.params;
-    const resumesDir = path.join(__dirname, '../../uploads/resumes');
-    const safeName = path.basename(fileName);
-
-    if (!safeName || safeName === '.' || safeName === '..') {
-      res.status(400).json({ error: 'Invalid file name' });
-      return;
-    }
-
-    if (!fs.existsSync(path.join(resumesDir, safeName))) {
-      res.status(404).json({ error: `Resume not found: ${safeName}` });
-      return;
-    }
-
-    res.sendFile(safeName, { root: resumesDir }, (err) => {
-      if (err && !res.headersSent) {
-        res.status(404).json({ error: `Resume not found: ${safeName}` });
-      }
-    });
-  };
-
   getResumePdfById = (req: AuthRequest, res: Response): void => {
     const { id } = req.params;
     this.db.query('SELECT * FROM Resume_pdfs WHERE id = ?', [id], (err, results) => {
       if (err) {
-        res.status(500).json({ error: err.message });
+        console.error('Error fetching resume PDF:', err);
+        res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch resume PDF' });
         return;
       }
       res.json(results);

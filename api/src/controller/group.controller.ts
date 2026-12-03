@@ -44,6 +44,21 @@ export class GroupController {
     );
   }
 
+  // The group a student is in before a change moves them out of it, so that
+  // group's barrier can be recounted too.
+  private async currentGroupId(
+    email: string,
+    classId: number | string
+  ): Promise<number | undefined> {
+    const [rows] = await this.db
+      .promise()
+      .query<(RowDataPacket & Pick<User, 'group_id'>)[]>(
+        'SELECT group_id FROM Users WHERE email = ? AND class = ?',
+        [email, classId]
+      );
+    return rows[0]?.group_id ?? undefined;
+  }
+
   getGroups = async (req: AuthRequest, res: Response): Promise<void> => {
     const { class: classId } = req.query;
 
@@ -60,32 +75,6 @@ export class GroupController {
       console.error('Error fetching groups:', error);
       res.status(500).json({ error: 'Failed to fetch groups' });
     }
-  };
-
-  updateGroup = (req: AuthRequest, res: Response): void => {
-    const { group_id, students } = req.body;
-
-    if (!group_id || students.length === 0) {
-      res.status(400).json({ error: 'Group ID and students are required.' });
-      return;
-    }
-
-    const queries = students.map((email: string) => {
-      return new Promise((resolve, reject) => {
-        this.db.query(
-          'UPDATE Users SET `group_id` = ? WHERE email = ?',
-          [group_id, email],
-          (err, result) => {
-            if (err) reject(err);
-            resolve(result);
-          }
-        );
-      });
-    });
-
-    Promise.all(queries)
-      .then(() => res.json({ message: 'Group updated successfully!' }))
-      .catch((error) => res.status(500).json({ error: (error as any).message }));
   };
 
   createGroups = (req: AuthRequest, res: Response): void => {
@@ -181,13 +170,22 @@ export class GroupController {
     });
   };
 
-  reassignStudent = (req: AuthRequest, res: Response): void => {
+  reassignStudent = async (req: AuthRequest, res: Response): Promise<void> => {
     const { email, new_group_id, class_id } = req.body;
 
     if (!email || !new_group_id || !class_id) {
       res.status(400).json({
         error: 'Missing required fields: email, new_group_id, class_id',
       });
+      return;
+    }
+
+    let studentGroupId: number | undefined;
+    try {
+      studentGroupId = await this.currentGroupId(email, class_id);
+    } catch (lookupErr) {
+      console.error('Error fetching student group:', lookupErr);
+      res.status(500).json({ error: 'Failed to fetch student information' });
       return;
     }
 
@@ -236,11 +234,11 @@ export class GroupController {
 
       clearStale(() => {
         // The roster is what the barrier counts against, so a change to it can
-        // open or close the gate. Re-evaluating here is what stops a group that
-        // was waiting on somebody who has just been moved out from waiting
-        // forever. (The OLD group is not recounted: this handler never learns
-        // which group the student came from. That is TCH-16.)
+        // open or close the gate, in the group joined and the group left.
         this.recountBarrier(class_id, new_group_id);
+        if (studentGroupId && Number(studentGroupId) !== Number(new_group_id)) {
+          this.recountBarrier(class_id, studentGroupId);
+        }
 
         res.json({
           message: 'Student reassigned successfully',
@@ -436,27 +434,6 @@ export class GroupController {
     });
   };
 
-  getGroupStatus = (req: AuthRequest, res: Response): void => {
-    const { classId, groupId } = req.params;
-
-    const query = 'SELECT started FROM `GroupsInfo` WHERE class_id = ? AND group_id = ?';
-
-    this.db.query(query, [classId, groupId], (err, results: any[]) => {
-      if (err) {
-        console.error('Error fetching group status:', err);
-        res.status(500).json({ error: 'Failed to fetch group status' });
-        return;
-      }
-
-      if (results.length === 0) {
-        res.status(404).json({ error: 'Group not found' });
-        return;
-      }
-
-      res.json({ started: results[0].started });
-    });
-  };
-
   getGroupsSeen = (req: AuthRequest, res: Response): void => {
     const { email } = req.query;
 
@@ -569,7 +546,7 @@ export class GroupController {
 
       const existingStudent = checkResults[0];
 
-      if (existingStudent.class === class_id) {
+      if (Number(existingStudent.class) === Number(class_id)) {
         res.status(409).json({ error: 'Student already exists in this class' });
         return;
       }
@@ -611,11 +588,20 @@ export class GroupController {
     });
   };
 
-  deleteStudent = (req: AuthRequest, res: Response): void => {
+  deleteStudent = async (req: AuthRequest, res: Response): Promise<void> => {
     const { email, class_id } = req.body;
 
     if (!email || !class_id) {
       res.status(400).json({ error: 'Missing required fields: email, class_id' });
+      return;
+    }
+
+    let studentGroupId: number | undefined;
+    try {
+      studentGroupId = await this.currentGroupId(email, class_id);
+    } catch (lookupErr) {
+      console.error('Error fetching student group:', lookupErr);
+      res.status(500).json({ error: 'Failed to fetch student information' });
       return;
     }
 
@@ -631,6 +617,9 @@ export class GroupController {
           res.status(404).json({ error: 'Student not found' });
           return;
         }
+
+        if (studentGroupId) this.recountBarrier(class_id, studentGroupId);
+
         res.json({ message: 'Student deleted successfully', email, class_id });
       }
     );

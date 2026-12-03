@@ -1,23 +1,23 @@
 'use client';
 export const dynamic = 'force-dynamic';
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+import { API_BASE_URL } from '@/lib/api';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import Instructions from '../components/instructions';
-import Navbar from '../components/navbar';
-import { usePathname, useRouter } from 'next/navigation';
-import { STEP_TO_ROUTE, useProgress } from '../components/useProgress';
-import Footer from '../components/footer';
-import Popup from '../components/popup';
-import { useProgressManager } from '../components/progress';
-import { useSocket } from '../components/socketContext';
-import { useAuth } from '../components/AuthContext';
-import { useJobDescription } from '../components/useJobDescription';
+import Instructions from '@/app/components/instructions';
+import { useRouter } from 'next/navigation';
+import { STEP_TO_ROUTE, useProgress } from '@/hooks/useProgress';
+import Popup from '@/app/components/popup';
+import { useProgressManager } from '@/app/components/progress';
+import { useSocket } from '@/app/components/socketContext';
+import { useAuth } from '@/app/components/AuthContext';
+import { useCurrentPage } from '@/hooks/useCurrentPage';
+import { useJobDescription } from '@/hooks/useJobDescription';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
 import { Document, Page, pdfjs } from 'react-pdf';
-import { pdfSource } from '../../lib/pdfSource';
-import { PageLoader } from '../components/spinner';
-import type { DbBool, Resume } from '../../types';
+import { pdfSource } from '@/lib/pdfSource';
+import { PageLoader } from '@/app/components/spinner';
+import type { DbBool, Resume } from '@/types';
+import { useShowInstructionsListener } from '@/hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -53,23 +53,19 @@ export default function ResReviewGroup() {
   const [showInstructions, setShowInstructions] = useState(true);
   const [resumes, setResumes] = useState<ResumeCard[]>([]);
   const router = useRouter();
-  const pathname = usePathname();
   const [selectedResumeNumber, setSelectedResumeNumber] = useState<number | ''>('');
   const socket = useSocket();
   const initialFetchDone = useRef(false);
-  const hasUpdatedPageRef = useRef(false);
+  useCurrentPage('resumepage2');
   const { user, loading: userloading } = useAuth();
 
-  // Job description state
   const [showJobDescription, setShowJobDescription] = useState(false);
   const jobDescPath = useJobDescription(user).job?.filePath ?? '';
   const [jobDescNumPages, setJobDescNumPages] = useState<number | null>(null);
   const [jobDescPageNumber, setJobDescPageNumber] = useState(1);
 
-  // Team confirmation state. The list is server-backed (GroupConfirmations,
-  // keyed on group_id + class + student_id): it used to be pure client state,
-  // so a refresh reset it to [] while the Confirm button stayed disabled for
-  // whoever had already confirmed, and the group deadlocked with no way out.
+  // Server-backed (GroupConfirmations, keyed on group_id + class + student_id),
+  // so a refresh cannot reset the tally and strand the group.
   const [teamConfirmations, setTeamConfirmations] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
   const [groupSize, setGroupSize] = useState(4);
@@ -125,14 +121,13 @@ export default function ResReviewGroup() {
     }
   }, [user?.group_id]);
 
-  // OPTIMIZED: Fetch resumes and votes ONCE on page load
+  // Once per page load; the socket listeners below keep it current after that.
   useEffect(() => {
     const fetchInitialData = async () => {
       if (!user?.class || initialFetchDone.current) return;
       initialFetchDone.current = true;
 
       try {
-        // Fetch resumes
         const resumeResponse = await fetch(`${API_BASE_URL}/resume_pdf?class_id=${user.class}`, {
           credentials: 'include',
         });
@@ -144,14 +139,12 @@ export default function ResReviewGroup() {
           last_name: string;
         }[] = await resumeResponse.json();
 
-        // Fetch votes
         const voteResponse = await fetch(
           `${API_BASE_URL}/resume/group/${user.group_id}?class=${user.class}`,
           { credentials: 'include' }
         );
         const voteData: ResumeVote[] = await voteResponse.json();
 
-        // Process vote data
         const voteCounts: { [key: number]: VoteData } = {};
         const checkboxData: { [key: number]: boolean } = {};
 
@@ -174,7 +167,6 @@ export default function ResReviewGroup() {
         setVoteCounts(voteCounts);
         setCheckedState(checkboxData);
 
-        // Format resumes
         const formatted: ResumeCard[] = resumeData.map((item) => ({
           resume_number: item.id,
           file_path: item.file_path,
@@ -196,7 +188,6 @@ export default function ResReviewGroup() {
     fetchInitialData();
   }, [user?.group_id, user?.class]);
 
-  // OPTIMIZED: Socket listeners with live updates (NO REFETCHING)
   useEffect(() => {
     if (!socket || !user) return;
 
@@ -205,7 +196,6 @@ export default function ResReviewGroup() {
 
     const handleStudentRemoved = ({ groupId, classId }: { groupId: number; classId: number }) => {
       if (groupId == user.group_id && classId == user.class) {
-        // Refetch group size
         fetch(`${API_BASE_URL}/interview/group-size/${user.group_id}/${user.class}`, {
           credentials: 'include',
         })
@@ -215,7 +205,6 @@ export default function ResReviewGroup() {
       }
     };
 
-    // Update checkbox state live
     const handleCheckboxUpdated = ({
       resume_number,
       checked,
@@ -229,7 +218,7 @@ export default function ResReviewGroup() {
       }));
     };
 
-    // NEW: Update vote counts live WITHOUT refetching
+    // Adjust the counts from the event rather than refetching every vote.
     const handleVoteUpdated = ({
       resume_number,
       oldVote,
@@ -243,12 +232,10 @@ export default function ResReviewGroup() {
         const current = prev[resume_number] || { yes: 0, no: 0, undecided: 0 };
         const updated = { ...current };
 
-        // Remove old vote
         if (oldVote === 'yes') updated.yes = Math.max(0, updated.yes - 1);
         else if (oldVote === 'no') updated.no = Math.max(0, updated.no - 1);
         else if (oldVote === 'unanswered') updated.undecided = Math.max(0, updated.undecided - 1);
 
-        // Add new vote
         if (newVote === 'yes') updated.yes += 1;
         else if (newVote === 'no') updated.no += 1;
         else if (newVote === 'unanswered') updated.undecided += 1;
@@ -366,55 +353,22 @@ export default function ResReviewGroup() {
   }, [socket, user]);
 
   // Runs on mount and again whenever the roster changes, since a student
-  // joining or leaving changes who the tally is measured against. This used to
-  // clear the list locally, which would now desynchronise the page from the
-  // server and cost everyone else their confirmation. Re-read it instead: a
-  // removed student's row is dropped by the foreign key, and a new member
-  // simply has not confirmed yet.
+  // joining or leaving changes who the tally is measured against. Re-read it
+  // rather than clearing it locally: a removed student's row is already gone
+  // on the server, and a new member simply has not confirmed yet.
   useEffect(() => {
     if (groupSize > 0) {
       fetchConfirmations();
     }
   }, [groupSize, fetchConfirmations]);
 
-  // Student online and page change
   useEffect(() => {
     if (!socket || !user || !user.email) return;
 
     socket.emit('studentOnline', { studentId: user.email });
-    socket.emit('studentPageChanged', { studentId: user.email, currentPage: pathname });
+  }, [socket, user?.email]);
 
-    // Only update the database once per page visit
-    if (!hasUpdatedPageRef.current) {
-      const updateCurrentPage = async () => {
-        try {
-          await fetch(`${API_BASE_URL}/users/update-currentpage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ page: 'resumepage2', user_email: user.email }),
-            credentials: 'include',
-          });
-          hasUpdatedPageRef.current = true; // Mark as updated
-        } catch (error) {
-          console.error('Error updating current page:', error);
-        }
-      };
-
-      updateCurrentPage();
-    }
-  }, [socket, user?.email, pathname]);
-
-  useEffect(() => {
-    const handleShowInstructions = () => {
-      setShowInstructions(true);
-    };
-
-    window.addEventListener('showInstructions', handleShowInstructions);
-
-    return () => {
-      window.removeEventListener('showInstructions', handleShowInstructions);
-    };
-  }, []);
+  useShowInstructionsListener(setShowInstructions);
 
   const handleCheckboxChange = (resume_number: number) => {
     const currentChecked = checkedState[resume_number] || false;
@@ -497,8 +451,6 @@ export default function ResReviewGroup() {
     changeConfirmation('POST');
   };
 
-  // Nothing triggered the unconfirm path before, so a student who confirmed and
-  // then wanted to change the group's four had no way back.
   const handleTeamUnconfirm = () => {
     if (!hasConfirmed) return;
     changeConfirmation('DELETE');
@@ -516,7 +468,7 @@ export default function ResReviewGroup() {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-sand font-rubik overflow-hidden">
+    <div className="h-full flex flex-col bg-white overflow-hidden">
       {showInstructions && (
         <Instructions
           instructions={resumeInstructions}
@@ -525,14 +477,12 @@ export default function ResReviewGroup() {
           progress={2}
         />
       )}
-      <Navbar />
 
       <div className="flex-1 flex px-8 py-4 gap-6 overflow-hidden">
-        {/* Resume/Job Description Viewer */}
         <div className="w-1/2 flex flex-col overflow-hidden">
-          <div className="mb-3 p-3 bg-gray-100 border-2 border-northeasternRed rounded-lg flex-shrink-0">
+          <div className="mb-3 p-3 bg-gray-100 border-2 border-neu-red rounded-lg flex-shrink-0">
             <div className="flex items-center justify-between mb-1">
-              <h3 className="font-bold text-navy text-sm">📖 Document Viewer</h3>
+              <h3 className="font-bold text-black text-sm">📖 Document Viewer</h3>
               <button
                 onClick={() => {
                   setShowJobDescription(!showJobDescription);
@@ -543,7 +493,7 @@ export default function ResReviewGroup() {
                 {showJobDescription ? 'View Resume' : 'View Job Description'}
               </button>
             </div>
-            <p className="text-xs text-navy">
+            <p className="text-xs text-black">
               {showJobDescription
                 ? 'Viewing the job description. This viewer is for your personal use.'
                 : "Click on any candidate card to preview their resume. This viewer is for your personal use - other group members won't see what you're viewing here."}
@@ -551,22 +501,22 @@ export default function ResReviewGroup() {
           </div>
 
           {showJobDescription && jobDescPath ? (
-            <div className="flex-1 flex flex-col border-4 border-northeasternBlack rounded-lg overflow-hidden bg-white">
+            <div className="flex-1 flex flex-col border-4 border-black rounded-lg overflow-hidden bg-white">
               {/* Page navigation for job description */}
               {jobDescNumPages && jobDescNumPages > 1 && (
-                <div className="flex items-center justify-between bg-navy px-2 py-1">
+                <div className="flex items-center justify-between bg-black px-2 py-1">
                   <button
-                    className="px-2 py-0.5 bg-sand text-navy rounded disabled:opacity-50 text-xs"
+                    className="px-2 py-0.5 bg-white text-black rounded disabled:opacity-50 text-xs"
                     onClick={() => setJobDescPageNumber((prev) => Math.max(1, prev - 1))}
                     disabled={jobDescPageNumber <= 1}
                   >
                     ←
                   </button>
-                  <span className="text-sand text-xs font-semibold">
+                  <span className="text-white text-xs font-semibold">
                     Page {jobDescPageNumber} / {jobDescNumPages}
                   </span>
                   <button
-                    className="px-2 py-0.5 bg-sand text-navy rounded disabled:opacity-50 text-xs"
+                    className="px-2 py-0.5 bg-white text-black rounded disabled:opacity-50 text-xs"
                     onClick={() =>
                       setJobDescPageNumber((prev) => Math.min(jobDescNumPages, prev + 1))
                     }
@@ -600,7 +550,7 @@ export default function ResReviewGroup() {
               </div>
             </div>
           ) : selectedResume ? (
-            <div className="flex-1 border-4 border-northeasternBlack rounded-lg overflow-hidden">
+            <div className="flex-1 border-4 border-black rounded-lg overflow-hidden">
               <iframe
                 src={`${getResumeUrl(selectedResume.file_path)}#toolbar=0&navpanes=0&statusbar=0&messages=0`}
                 title={`Resume Preview ${selectedResume.resume_number}`}
@@ -616,11 +566,10 @@ export default function ResReviewGroup() {
           )}
         </div>
 
-        {/* Candidate Cards */}
         <div className="w-1/2 flex flex-col overflow-hidden">
-          <div className="mb-3 p-3 bg-gray-100 border-2 border-northeasternRed rounded-lg flex-shrink-0">
-            <h3 className="font-bold text-navy mb-1 text-sm">✅ Group Selection (Shared)</h3>
-            <p className="text-xs text-navy">
+          <div className="mb-3 p-3 bg-gray-100 border-2 border-neu-red rounded-lg flex-shrink-0">
+            <h3 className="font-bold text-black mb-1 text-sm">✅ Group Selection (Shared)</h3>
+            <p className="text-xs text-black">
               Select exactly 4 resumes as a group to advance to interviews. Click a card to preview,
               check the box to select. Changes are visible to all team members in real-time.
             </p>
@@ -637,12 +586,11 @@ export default function ResReviewGroup() {
                   key={n}
                   onClick={() => handleCardClick(n)}
                   className={`bg-gray-100 border-2 rounded-lg shadow-lg p-3 flex flex-col justify-between transition cursor-pointer hover:shadow-xl ${
-                    isSelected ? 'border-blue-500 bg-blue-50' : 'border-northeasternRed'
+                    isSelected ? 'border-blue-500 bg-blue-50' : 'border-neu-red'
                   }`}
                 >
-                  {/* Name and votes on same line */}
                   <div className="flex items-center justify-between mb-2">
-                    <h3 className="text-xl font-semibold text-navy">
+                    <h3 className="text-xl font-semibold text-black">
                       {resume.first_name} {resume.last_name}
                     </h3>
 
@@ -675,7 +623,7 @@ export default function ResReviewGroup() {
                       onChange={() => handleCheckboxChange(n)}
                       className="mr-1.5 h-3 w-3"
                     />
-                    <span className="text-navy font-semibold text-m">Select for Interview</span>
+                    <span className="text-black font-semibold text-m">Select for Interview</span>
                   </label>
                 </div>
               );
@@ -688,7 +636,7 @@ export default function ResReviewGroup() {
         <button
           onClick={() => router.push('/res-review')}
           disabled={true}
-          className="px-3 py-1.5 bg-redHeader text-white rounded-lg shadow hover:bg-blue-400 transition text-sm opacity-50 cursor-not-allowed"
+          className="px-3 py-1.5 bg-neu-red text-white rounded-lg shadow hover:bg-blue-400 transition text-sm opacity-50 cursor-not-allowed"
         >
           ← Back: Resume Review Pt.1
         </button>
@@ -701,7 +649,7 @@ export default function ResReviewGroup() {
               {selectedCount}/4 candidates selected
             </p>
             {selectedCount === 4 && (
-              <p className="text-xs text-navy">
+              <p className="text-xs text-black">
                 Team Confirmation: {teamConfirmations.length}/{groupSize} members ready
               </p>
             )}
@@ -724,7 +672,7 @@ export default function ResReviewGroup() {
 
             {/* Always offered once confirmed, including at a full tally: a
                 student who wants the group to pick a different four otherwise
-                has no way back, which is what deadlocked this step. */}
+                has no way back. */}
             {hasConfirmed && (
               <button
                 onClick={handleTeamUnconfirm}
@@ -746,7 +694,7 @@ export default function ResReviewGroup() {
               disabled={selectedCount !== 4 || teamConfirmations.length < groupSize}
               className={`px-4 py-1.5 rounded-lg shadow font-bold transition text-sm ${
                 selectedCount === 4 && teamConfirmations.length >= groupSize
-                  ? 'bg-redHeader text-white hover:bg-blue-400'
+                  ? 'bg-neu-red text-white hover:bg-blue-400'
                   : 'bg-gray-300 text-gray-600 cursor-not-allowed'
               }`}
             >
@@ -767,7 +715,6 @@ export default function ResReviewGroup() {
         </div>
       </div>
 
-      <Footer />
       {popup && (
         <Popup headline={popup.headline} message={popup.message} onDismiss={() => setPopup(null)} />
       )}

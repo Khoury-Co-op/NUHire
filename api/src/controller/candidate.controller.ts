@@ -71,35 +71,6 @@ export class CandidateController {
     });
   };
 
-  getAllCandidates = (req: AuthRequest, res: Response): void => {
-    this.db.query('SELECT * FROM Candidates', (err, results) => {
-      if (err) {
-        console.error('Error fetching candidates:', err);
-        res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch candidates' });
-        return;
-      }
-      res.json(results);
-    });
-  };
-
-  getCandidateById = (req: AuthRequest, res: Response): void => {
-    const { id } = req.params;
-    this.db.query('SELECT * FROM Candidates WHERE id = ?', [id], (err, results: any[]) => {
-      if (err) {
-        console.error(`Error fetching candidate ${id}:`, err);
-        res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch candidate' });
-        return;
-      }
-      // A 404, not an empty 200: an empty body makes the caller's
-      // response.json() throw somewhere unrelated to the real cause.
-      if (results.length === 0) {
-        res.status(404).json({ error: 'Candidate not found' });
-        return;
-      }
-      res.json(results[0]);
-    });
-  };
-
   getCandidateByResumeNumber = (req: AuthRequest, res: Response): void => {
     const { resume_number } = req.params;
     this.db.query(

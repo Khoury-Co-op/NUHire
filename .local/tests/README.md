@@ -15,6 +15,7 @@ override that.
   lib/          shared code: env, roster, db, keycloak admin, login, cleanup
   seed/         seed.mjs, wipe.mjs, check.mjs, scenarios.mjs
   load-tests/   run.mjs, student.mjs, advisor.mjs, journey.mjs, metrics.mjs
+  races/        run.mjs, harness.mjs, cases/ (one file per area)
 ```
 
 ## Commands
@@ -26,6 +27,7 @@ Keycloak and API: `docker compose -f compose.dev.yaml up -d --wait db keycloak a
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run seed`                            | Builds the class in Keycloak and MySQL. Safe to run again.                                                                                                                                                        |
 | `npm run seed -- --scenario=NAME`         | The same, left in a later state. See [Scenarios](#scenarios).                                                                                                                                                     |
+| `npm run seed -- --sample-pack`           | The same, plus the fictional sample resumes a professor's "Load sample resumes" button adds, loaded through that endpoint. Works with `--scenario` and `seed:reset`.                                              |
 | `npm run seed:check [-- --scenario=NAME]` | Logs in every account except the dormant student through Keycloak, checks the database, and asks the real API about the scenario (`fresh` unless you name the one you seeded). Exits non-zero if anything is off. |
 | `npm run seed:wipe`                       | Deletes the class and its accounts. Lists what it will remove and asks you to type the class number.                                                                                                              |
 | `npm run seed:reset [-- --scenario=NAME]` | Wipe the database side, keep the Keycloak accounts, seed again. A reset takes a couple of seconds.                                                                                                                |
@@ -64,7 +66,7 @@ all read it.
 
 **The stale `Progress` row.** `student12` is in group 3, but their `Progress` row
 still says group 2, as if they had been moved between groups. Group 2's progress
-list (`GET /progress/group/9001/2`) includes them, group 3's does not, and the
+list (`GET /groups/getProgress/9001/2`) includes them, group 3's does not, and the
 step the teacher dashboard shows for group 2 is worked out with their row
 counted. The student's own page still works, because the app looks `Progress` up
 by email.
@@ -117,6 +119,32 @@ Each method in `load-tests/student.mjs` copies one page's requests and socket
 events, bugs included. When a page changes, change its method. `journey.mjs`
 says where each student should end. Method and results:
 [docs/LOAD_TEST.md](../../docs/LOAD_TEST.md).
+
+## Race check
+
+`npm run races` builds `api/` and fires 30 concurrent first writes at each
+write that has to be atomic, five rounds each, then prints PASS or FAIL per
+case. It needs only MySQL up, not the API or Keycloak, and finishes in a few
+seconds.
+
+MySQL made these writes atomic with `ON DUPLICATE KEY UPDATE` and
+`INSERT IGNORE`. Prisma has neither, and its `upsert` reads before it writes,
+so the helpers in `api/src/repository/writes.ts` replace them (AGENTS.md, "How
+code should look here"). The script runs the compiled helpers and repositories
+against real tables, because the race only exists with a real database.
+
+- `cases/writes.mjs` checks each helper. Its two `INFO` lines are controls: a
+  bare `upsert`, and an upsert retried inside a transaction. Both lose writes,
+  which is the reason for each rule. They never fail the run, and say so if
+  the race did not show up.
+- `cases/<area>.mjs` checks an area's own repository writes. A ticket that
+  moves a write adds its case there and lists the file in `AREAS` in
+  `run.mjs`.
+
+Every case writes under class ids 990000 to 990999, which no real or seeded
+class uses, and the script deletes those rows before and after it runs. A case
+on a table with a foreign key creates the rows it needs in `setup`, in that
+range, and deletes them in its file's `cleanup`.
 
 ## How the fake students log in
 
