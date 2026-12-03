@@ -9,7 +9,7 @@ import { useAuth } from '@/app/components/AuthContext';
 import { useProgress } from '@/hooks/useProgress';
 import { API_BASE_URL } from '@/lib/api';
 import type { ClassDebrief, PopupMessage } from '@/types';
-import { OFFER_CHIP, summarizeResults } from './classResults';
+import { OFFER_CHIP, summarizeResults } from '@/lib/classResults';
 
 const RELEASE_POLL_MS = 10_000;
 

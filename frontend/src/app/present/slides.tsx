@@ -1,6 +1,6 @@
 import React from 'react';
 import Chip from '@/app/components/chip';
-import { OFFER_CHIP } from '@/app/employerPanel/classResults';
+import { OFFER_CHIP } from '@/lib/classResults';
 import { plural } from '@/lib/plural';
 import {
   biggestSplits,
