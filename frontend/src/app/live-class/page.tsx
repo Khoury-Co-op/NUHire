@@ -1,6 +1,8 @@
 'use client';
 export const dynamic = 'force-dynamic';
 import { API_BASE_URL } from '@/lib/api';
+import Link from 'next/link';
+import { buttonClass } from '@/app/components/button';
 import React, { useEffect, useRef, useState } from 'react';
 import NavbarAdmin from '@/app/components/navbar-admin';
 import Popup from '@/app/components/popup';
@@ -40,6 +42,8 @@ const LiveClass = () => {
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
   const { classes } = useModeratorClassList(user?.email, setPopup);
 
+  // Opens the class named in ?class=, which is how leaving present mode keeps
+  // the same class open.
   useEffect(() => {
     const crn = new URLSearchParams(window.location.search).get('class');
     if (crn) setSelectedClass(crn);
@@ -197,25 +201,32 @@ const LiveClass = () => {
               {selectedClass ? `Class ${selectedClass}` : 'Pick a class'}
             </h1>
           </div>
-          <label className="flex flex-col gap-1 text-sm text-gray-500">
-            Class
-            <select
-              value={selectedClass}
-              onChange={(e) => {
-                setSelectedClass(e.target.value);
-                setStudents([]);
-                setGroupSteps({});
-              }}
-              className="min-w-[240px] rounded-lg border border-gray-200 bg-white p-2.5 text-black shadow-card"
-            >
-              <option value="">Choose a class...</option>
-              {classes.map((cls) => (
-                <option key={cls.crn} value={cls.crn}>
-                  {cls.class_name} (CRN {cls.crn})
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="flex items-end gap-3">
+            {selectedClass && (
+              <Link href={`/present?class=${selectedClass}`} className={buttonClass('secondary')}>
+                Present mode
+              </Link>
+            )}
+            <label className="flex flex-col gap-1 text-sm text-gray-500">
+              Class
+              <select
+                value={selectedClass}
+                onChange={(e) => {
+                  setSelectedClass(e.target.value);
+                  setStudents([]);
+                  setGroupSteps({});
+                }}
+                className="min-w-[240px] rounded-lg border border-gray-200 bg-white p-2.5 text-black shadow-card"
+              >
+                <option value="">Choose a class...</option>
+                {classes.map((cls) => (
+                  <option key={cls.crn} value={cls.crn}>
+                    {cls.class_name} (CRN {cls.crn})
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
 
         {refreshError && (

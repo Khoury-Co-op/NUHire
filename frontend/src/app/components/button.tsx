@@ -34,9 +34,24 @@ const SIZE = {
   sm: 'px-4 py-2',
 };
 
+type ButtonSize = keyof typeof SIZE;
+
+/**
+ * A Button's look, for an element that has to be something else, such as a
+ * Next Link that navigates. Button itself is drawn from the same classes.
+ */
+export function buttonClass(
+  variant: ButtonVariant = 'primary',
+  size: ButtonSize = 'md',
+  state = VARIANT[variant].colors
+): string {
+  const shape = VARIANT[variant].pill ? 'rounded-full' : 'rounded-[10px]';
+  return `inline-flex items-center justify-center gap-2.5 text-[15px] leading-6 font-bold whitespace-nowrap transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neu-red ${shape} ${SIZE[size]} ${state}`;
+}
+
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
-  size?: keyof typeof SIZE;
+  size?: ButtonSize;
   icon?: React.ReactNode;
   // Disables the button and shows a spinner, for a request in flight.
   busy?: boolean;
@@ -53,15 +68,13 @@ export const Button: React.FC<ButtonProps> = ({
   children,
   ...rest
 }) => {
-  const { pill, colors } = VARIANT[variant];
-  const shape = pill ? 'rounded-full' : 'rounded-[10px]';
   // A busy button keeps its colours; it is working, not unavailable.
-  const state = disabled ? DISABLED : `${colors} ${busy ? 'cursor-wait' : ''}`;
+  const state = disabled ? DISABLED : `${VARIANT[variant].colors} ${busy ? 'cursor-wait' : ''}`;
   return (
     <button
       type={type}
       disabled={disabled || busy}
-      className={`inline-flex items-center justify-center gap-2.5 text-[15px] leading-6 font-bold whitespace-nowrap transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neu-red ${shape} ${SIZE[size]} ${state} ${className}`}
+      className={`${buttonClass(variant, size, state)} ${className}`}
       {...rest}
     >
       {busy ? <Spinner size="sm" label="Working" /> : icon}

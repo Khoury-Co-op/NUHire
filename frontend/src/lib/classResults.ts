@@ -1,4 +1,12 @@
-import type { ClassDebrief, DebriefGroup } from '@/types';
+import type { ChipKind } from '@/app/components/chip';
+import type { ClassDebrief, DebriefGroup, Offer } from '@/types';
+
+/** How an offer's status reads wherever a group's pick is shown, as a Chip. */
+export const OFFER_CHIP: Record<Offer['status'], { kind: ChipKind; label: string }> = {
+  accepted: { kind: 'success', label: 'Accepted' },
+  pending: { kind: 'warning', label: 'Waiting on the professor' },
+  rejected: { kind: 'neutral', label: 'Declined' },
+};
 
 /** One candidate the class picked, and how many groups picked them. */
 export interface PickShare {

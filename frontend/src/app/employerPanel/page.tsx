@@ -2,22 +2,16 @@
 
 import React, { useEffect, useState } from 'react';
 import { Card } from '@/app/components/card';
-import Chip, { type ChipKind } from '@/app/components/chip';
+import Chip from '@/app/components/chip';
 import Popup from '@/app/components/popup';
 import { PageLoader } from '@/app/components/spinner';
 import { useAuth } from '@/app/components/AuthContext';
 import { useProgress } from '@/hooks/useProgress';
 import { API_BASE_URL } from '@/lib/api';
-import type { ClassDebrief, Offer, PopupMessage } from '@/types';
-import { summarizeResults } from './classResults';
+import type { ClassDebrief, PopupMessage } from '@/types';
+import { OFFER_CHIP, summarizeResults } from '@/lib/classResults';
 
 const RELEASE_POLL_MS = 10_000;
-
-const OFFER_CHIP: Record<Offer['status'], { kind: ChipKind; label: string }> = {
-  accepted: { kind: 'success', label: 'Accepted' },
-  pending: { kind: 'warning', label: 'Waiting on the professor' },
-  rejected: { kind: 'neutral', label: 'Declined' },
-};
 
 function StatCard({
   label,
