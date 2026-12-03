@@ -1032,8 +1032,8 @@ at `:351-357`.
 
 ### Done when
 
-- [ ] The grep above returns nothing
-- [ ] Both packages typecheck; a student can still walk every step
+- [x] The grep above returns nothing
+- [x] Both packages typecheck; a student can still walk every step
 
 ---
 
