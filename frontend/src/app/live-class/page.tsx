@@ -187,17 +187,17 @@ const LiveClass = () => {
     : [];
 
   return (
-    <div className="flex flex-col min-h-screen bg-gray0">
+    <div className="flex flex-col min-h-screen bg-gray-50">
       <NavbarAdmin />
       <main className="w-full max-w-[1248px] mx-auto px-6 pt-10 pb-16">
         <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
           <div>
-            <p className="text-sm text-gray3">Live view</p>
+            <p className="text-sm text-gray-500">Live view</p>
             <h1 className="text-[40px] leading-[48px] font-bold text-black">
               {selectedClass ? `Class ${selectedClass}` : 'Pick a class'}
             </h1>
           </div>
-          <label className="flex flex-col gap-1 text-sm text-gray3">
+          <label className="flex flex-col gap-1 text-sm text-gray-500">
             Class
             <select
               value={selectedClass}
@@ -206,7 +206,7 @@ const LiveClass = () => {
                 setStudents([]);
                 setGroupSteps({});
               }}
-              className="min-w-[240px] rounded-lg border border-gray1 bg-white p-2.5 text-black shadow-raised"
+              className="min-w-[240px] rounded-lg border border-gray-200 bg-white p-2.5 text-black shadow-card"
             >
               <option value="">Choose a class...</option>
               {classes.map((cls) => (

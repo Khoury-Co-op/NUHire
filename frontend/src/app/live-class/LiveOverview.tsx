@@ -32,21 +32,21 @@ function StatCard({
   action?: React.ReactNode;
 }) {
   return (
-    <Card className="flex flex-col gap-1 border border-gray1">
-      <p className="text-[13px] text-gray3">{label}</p>
+    <Card className="flex flex-col gap-1 p-4">
+      <p className="text-[13px] text-gray-500">{label}</p>
       <div className="flex items-center justify-between gap-2">
         <p className="text-[32px] leading-10 font-bold text-black">{value}</p>
         {action}
       </div>
-      <p className="text-xs text-gray3">{detail}</p>
+      <p className="text-xs text-gray-500">{detail}</p>
     </Card>
   );
 }
 
 const STATUS_CHIP: Record<StageStatus, { label: string; className: string }> = {
   done: { label: 'Done', className: 'bg-liveMint/30 text-live' },
-  active: { label: 'In progress', className: 'bg-northeasternRed text-white' },
-  ahead: { label: 'Not reached', className: 'bg-gray1/60 text-gray4' },
+  active: { label: 'In progress', className: 'bg-neu-red text-white' },
+  ahead: { label: 'Not reached', className: 'bg-gray-200/60 text-gray-600' },
 };
 
 function StageCard({ index, here, status }: { index: number; here: number; status: StageStatus }) {
@@ -54,7 +54,7 @@ function StageCard({ index, here, status }: { index: number; here: number; statu
   return (
     <div
       className={`flex flex-col gap-1 rounded-xl p-4 ${
-        status === 'active' ? 'border-2 border-northeasternRed' : 'border border-gray1'
+        status === 'active' ? 'border-2 border-neu-red' : 'border border-gray-200'
       }`}
     >
       <div className="flex items-start justify-between gap-2">
@@ -65,7 +65,7 @@ function StageCard({ index, here, status }: { index: number; here: number; statu
           {chip.label}
         </span>
       </div>
-      <p className="text-xs text-gray3">{here === 1 ? '1 student here' : `${here} here`}</p>
+      <p className="text-xs text-gray-500">{here === 1 ? '1 student here' : `${here} here`}</p>
     </div>
   );
 }
@@ -86,7 +86,7 @@ function GroupRow({
     <li className="grid grid-cols-[72px_minmax(0,1fr)_minmax(0,220px)_auto] items-center gap-3 py-1.5">
       <span className="text-sm font-semibold text-black">Group {group.groupId}</span>
       <span
-        className="h-2.5 rounded-full bg-gray1/60 overflow-hidden"
+        className="h-2.5 rounded-full bg-gray-200/60 overflow-hidden"
         role="progressbar"
         aria-label={`Group ${group.groupId} progress`}
         aria-valuemin={0}
@@ -94,18 +94,18 @@ function GroupRow({
         aria-valuenow={Math.round(progressOf(group.step) * 100)}
       >
         <span
-          className={`block h-full rounded-full ${flagged ? 'bg-yellow-600' : 'bg-northeasternRed'}`}
+          className={`block h-full rounded-full ${flagged ? 'bg-yellow-600' : 'bg-neu-red'}`}
           style={{ width: `${Math.max(4, progressOf(group.step) * 100)}%` }}
         />
       </span>
-      <span className={`truncate text-xs ${flagged ? 'text-yellow-800' : 'text-gray3'}`}>
+      <span className={`truncate text-xs ${flagged ? 'text-yellow-800' : 'text-gray-500'}`}>
         {where}
       </span>
       {group.canUnstick && group.next ? (
         <button
           type="button"
           onClick={() => onUnstick(group)}
-          className="text-xs font-medium text-northeasternRed hover:underline"
+          className="text-xs font-medium text-neu-red hover:underline"
         >
           Unstick
         </button>
@@ -162,7 +162,7 @@ export function LiveOverview({
 
   if (students.length === 0) {
     return (
-      <Card className="border border-gray1 py-10 text-center text-gray3">
+      <Card className="px-4 py-10 text-center text-gray-500">
         No students in groups in this class yet.
       </Card>
     );
@@ -207,7 +207,7 @@ export function LiveOverview({
         />
       </div>
 
-      <Card className="border border-gray1">
+      <Card className="p-4">
         <h2 className="mb-3 text-base font-semibold text-black">Steps</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {STAGES.map((stage, index) => (
@@ -222,7 +222,7 @@ export function LiveOverview({
       </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2 border border-gray1">
+        <Card className="lg:col-span-2 p-4">
           <h2 className="mb-2 text-base font-semibold text-black">Progress by group</h2>
           <ul>
             {groups.map((group) => (
@@ -237,10 +237,10 @@ export function LiveOverview({
         </Card>
 
         <div ref={attentionRef}>
-          <Card className="border border-gray1">
+          <Card className="p-4">
             <h2 className="mb-3 text-base font-semibold text-black">Needs attention</h2>
             {attention.length === 0 ? (
-              <p className="py-4 text-center text-sm text-gray3">Nothing needs you right now.</p>
+              <p className="py-4 text-center text-sm text-gray-500">Nothing needs you right now.</p>
             ) : (
               <>
                 <ul className="flex flex-col gap-2">
@@ -252,7 +252,7 @@ export function LiveOverview({
                   <button
                     type="button"
                     onClick={() => setShowAll((all) => !all)}
-                    className="mt-3 text-sm font-medium text-northeasternRed hover:underline"
+                    className="mt-3 text-sm font-medium text-neu-red hover:underline"
                   >
                     {showAll ? 'Show fewer' : `Show ${attention.length - ATTENTION_SHOWN} more`}
                   </button>
