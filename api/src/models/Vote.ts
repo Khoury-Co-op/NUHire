@@ -22,6 +22,9 @@ export interface VoteRound {
   classId: number;
   groupId: number;
   kind: VoteKind;
+  // Starts at 1. A final pick whose offer was rejected is voted on again as
+  // the next attempt, over the candidates not yet offered.
+  attempt: number;
   round: number;
   options: number[];
   status: VoteRoundStatus;
@@ -54,6 +57,8 @@ export interface VoteState {
   classId: number;
   groupId: number;
   kind: VoteKind;
+  // Above 1 once the professor has rejected an offer this vote made.
+  attempt: number | null;
   // null when no round has been opened yet.
   round: number | null;
   status: VoteRoundStatus | null;

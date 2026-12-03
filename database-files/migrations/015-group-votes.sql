@@ -31,6 +31,9 @@ CREATE TABLE IF NOT EXISTS `Group_Vote_Round` (
   -- resume_review: a yes/no vote on every resume, which builds the shortlist.
   -- final_pick: one candidate per student, which becomes the group's offer.
   `kind` enum('resume_review','final_pick') NOT NULL,
+  -- final_pick only goes past 1: when the professor rejects the offer a vote
+  -- made, the group votes again over the candidates it has not yet offered.
+  `attempt` tinyint NOT NULL DEFAULT 1,
   -- 1 is the first vote, 2 the revote. There is never a third.
   `round` tinyint NOT NULL,
   -- Resume_pdfs ids on this round's ballot, as a JSON array. A revote carries
@@ -56,7 +59,7 @@ CREATE TABLE IF NOT EXISTS `Group_Vote_Round` (
   PRIMARY KEY (`id`),
   -- Also what keeps two members' simultaneous first ballots, or two
   -- evaluations racing to open the revote, from creating a second round.
-  UNIQUE KEY `uniq_group_vote_round` (`class`, `group_id`, `kind`, `round`)
+  UNIQUE KEY `uniq_group_vote_round` (`class`, `group_id`, `kind`, `attempt`, `round`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS `Group_Vote_Ballot` (

@@ -164,6 +164,7 @@ CREATE TABLE `Group_Vote_Round` (
   `class` int NOT NULL,
   `group_id` int NOT NULL,
   `kind` enum('resume_review','final_pick') NOT NULL,
+  `attempt` tinyint NOT NULL DEFAULT 1,
   `round` tinyint NOT NULL,
   `options` json NOT NULL,
   `status` enum('open','tied','escalated','decided') NOT NULL DEFAULT 'open',
@@ -174,7 +175,7 @@ CREATE TABLE `Group_Vote_Round` (
   `deadline_at` timestamp NULL DEFAULT NULL,
   `closed_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uniq_group_vote_round` (`class`, `group_id`, `kind`, `round`)
+  UNIQUE KEY `uniq_group_vote_round` (`class`, `group_id`, `kind`, `attempt`, `round`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE `Group_Vote_Ballot` (

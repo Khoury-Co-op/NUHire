@@ -15,6 +15,7 @@ import {
   isVoteKind,
   loadBallots,
   loadRounds,
+  offerRejected,
   presentIds,
   voteState,
 } from './groupVoteState';
@@ -32,9 +33,8 @@ import { VOTE_KINDS, VoteChange, VoteError, VoteKind, VoteRound } from '../model
 
 const roomOf = (classId: number, groupId: number) => `group_${groupId}_class_${classId}`;
 
-// The vote's rounds, opening round 1 if nobody has yet. The unique key on
-// (class, group_id, kind, round) means two members arriving at once open one
-// round between them, and only the one whose insert landed announces it.
+// The vote's rounds, opening round 1 if nobody has yet, or the next attempt
+// at a final pick whose offer the professor rejected.
 export async function ensureRound(
   io: SocketIOServer,
   db: Pool,
@@ -43,16 +43,47 @@ export async function ensureRound(
   kind: VoteKind
 ): Promise<VoteRound[] | VoteError> {
   const existing = await loadRounds(db.promise(), classId, groupId, kind);
-  if (existing.length > 0) return existing;
+  if (existing.length > 0 && !(await offerRejected(db, classId, groupId, existing))) {
+    return existing;
+  }
+  return openAttempt(io, db, classId, groupId, kind, (existing[0]?.attempt ?? 0) + 1);
+}
 
+// Straight after the professor rejects a group's offer, so the group sees its
+// next final pick open without waiting for a poll. A group that never voted
+// made its offer another way and is left alone.
+export async function reopenFinalPick(
+  io: SocketIOServer,
+  db: Pool,
+  classId: number,
+  groupId: number
+): Promise<void> {
+  const existing = await loadRounds(db.promise(), classId, groupId, 'final_pick');
+  if (existing.length === 0 || !(await offerRejected(db, classId, groupId, existing))) return;
+  // A refusal here means every candidate has been offered; the group was
+  // already told of the rejection and its poll shows the refusal.
+  await openAttempt(io, db, classId, groupId, 'final_pick', existing[0].attempt + 1);
+}
+
+// Open round 1 of an attempt. The unique key on (class, group_id, kind,
+// attempt, round) means two members arriving at once open one round between
+// them, and only the one whose insert landed announces it.
+async function openAttempt(
+  io: SocketIOServer,
+  db: Pool,
+  classId: number,
+  groupId: number,
+  kind: VoteKind,
+  attempt: number
+): Promise<VoteRound[] | VoteError> {
   const options = await firstRoundOptions(db, classId, groupId, kind);
   if (isVoteError(options)) return options;
 
   const [result] = await db.promise().query<ResultSetHeader>(
     `INSERT IGNORE INTO Group_Vote_Round
-       (class, group_id, kind, round, options, status, opened_at)
-     VALUES (?, ?, ?, 1, ?, 'open', ?)`,
-    [classId, groupId, kind, JSON.stringify(options), dbNow()]
+       (class, group_id, kind, attempt, round, options, status, opened_at)
+     VALUES (?, ?, ?, ?, 1, ?, 'open', ?)`,
+    [classId, groupId, kind, attempt, JSON.stringify(options), dbNow()]
   );
   if (result.affectedRows === 1) {
     await broadcastVote(io, db, classId, groupId, kind, 'opened');
@@ -167,12 +198,13 @@ export async function evaluateVote(
 
     await conn.query(
       `INSERT IGNORE INTO Group_Vote_Round
-         (class, group_id, kind, round, options, status, opened_at, deadline_at)
-       VALUES (?, ?, ?, ?, ?, 'open', ?, ?)`,
+         (class, group_id, kind, attempt, round, options, status, opened_at, deadline_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)`,
       [
         classId,
         groupId,
         kind,
+        current.attempt,
         current.round + 1,
         JSON.stringify(transition.tied),
         now,

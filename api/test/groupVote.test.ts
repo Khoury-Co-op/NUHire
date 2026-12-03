@@ -44,6 +44,7 @@ interface Round {
   class: number;
   group_id: number;
   kind: string;
+  attempt: number;
   round: number;
   options: string;
   status: string;
@@ -96,7 +97,7 @@ function fakeDb(members: Member[], opts: { resumes?: number[]; checked?: number[
       const mine = rounds.filter(
         (r) => r.class === classId && r.group_id === groupId && r.kind === kind
       );
-      const latest = mine.sort((a, b) => b.round - a.round)[0];
+      const latest = mine.sort((a, b) => b.attempt - a.attempt || b.round - a.round)[0];
       return [
         ballots
           .filter((b) => b.round_id === latest?.id && b.student_id === studentId)
@@ -116,9 +117,27 @@ function fakeDb(members: Member[], opts: { resumes?: number[]; checked?: number[
       return [
         rounds
           .filter((r) => r.class === classId && r.group_id === groupId && r.kind === kind)
-          .sort((a, b) => a.round - b.round)
+          .sort((a, b) => a.attempt - b.attempt || a.round - b.round)
           .map(roundRow),
       ];
+    }
+    if (sql.includes('SELECT winners FROM Group_Vote_Round')) {
+      const [classId, groupId] = params;
+      return [
+        rounds
+          .filter(
+            (r) =>
+              r.class === classId &&
+              r.group_id === groupId &&
+              r.kind === 'final_pick' &&
+              r.status === 'decided'
+          )
+          .map((r) => ({ winners: r.winners })),
+      ];
+    }
+    if (sql.includes('FROM Offers')) {
+      const [groupId, classId] = params;
+      return [offers.filter((o) => o.group_id === groupId && o.class_id === classId)];
     }
     if (sql.includes('FROM Group_Vote_Round WHERE class = ?')) {
       return [rounds.filter((r) => r.class === params[0]).map(roundRow)];
@@ -128,12 +147,16 @@ function fakeDb(members: Member[], opts: { resumes?: number[]; checked?: number[
     }
     if (sql.includes('INSERT IGNORE INTO Group_Vote_Round')) {
       const revote = sql.includes('deadline_at');
-      const [classId, groupId, kind] = params as [number, number, string];
-      const round = revote ? (params[3] as number) : 1;
+      const [classId, groupId, kind, attempt] = params as [number, number, string, number];
+      const round = revote ? (params[4] as number) : 1;
       if (
         rounds.some(
           (r) =>
-            r.class === classId && r.group_id === groupId && r.kind === kind && r.round === round
+            r.class === classId &&
+            r.group_id === groupId &&
+            r.kind === kind &&
+            r.attempt === attempt &&
+            r.round === round
         )
       ) {
         return [{ affectedRows: 0 }];
@@ -143,13 +166,14 @@ function fakeDb(members: Member[], opts: { resumes?: number[]; checked?: number[
         class: classId,
         group_id: groupId,
         kind,
+        attempt,
         round,
-        options: (revote ? params[4] : params[3]) as string,
+        options: (revote ? params[5] : params[4]) as string,
         status: 'open',
         winners: null,
         tied: null,
         decided_by: null,
-        deadline_at: revote ? (params[6] as string) : null,
+        deadline_at: revote ? (params[7] as string) : null,
       });
       return [{ affectedRows: 1 }];
     }
@@ -194,8 +218,10 @@ function fakeDb(members: Member[], opts: { resumes?: number[]; checked?: number[
     if (sql.includes('INSERT INTO Offers')) {
       const [group_id, class_id, candidate_id] = params as number[];
       const same = offers.find((o) => o.group_id === group_id && o.class_id === class_id);
-      if (same) same.candidate_id = candidate_id;
-      else offers.push({ group_id, class_id, candidate_id, status: 'pending' });
+      if (same && same.status !== 'accepted') {
+        same.candidate_id = candidate_id;
+        same.status = 'pending';
+      } else if (!same) offers.push({ group_id, class_id, candidate_id, status: 'pending' });
       return [{ affectedRows: 1, insertId: 1 }];
     }
     throw new Error(`Unexpected query in fake pool: ${sql}`);
@@ -715,6 +741,105 @@ describe('group vote', () => {
     expect(
       events(emitted, 'groupVoteUpdated').find((e) => e.payload.change === 'professor_decided')
     ).toMatchObject({ room: 'group_2_class_1', payload: { result: [11], decidedBy: 'professor' } });
+  });
+
+  it('votes again over the candidates not yet offered after the professor rejects the offer', async () => {
+    const [a, b] = [student(10), student(11)];
+    const { db, offers } = fakeDb([a, b], { checked: [11, 12, 13] });
+    const { connect, emitted, io } = fakeServer(db);
+    const controller = new VoteController(db, io);
+    const prof = connect(advisor);
+    const reject = async () => {
+      offers[0].status = 'rejected';
+      prof.send('makeOfferResponse', {
+        classId: CLASS,
+        groupId: 2,
+        candidateId: offers[0].candidate_id,
+        accepted: false,
+      });
+      await settle();
+    };
+
+    await castAll(controller, 'final_pick', [
+      [a, { resumeId: 11 }],
+      [b, { resumeId: 11 }],
+    ]);
+    expect(offers).toEqual([{ group_id: 2, class_id: CLASS, candidate_id: 11, status: 'pending' }]);
+
+    // The rejection opens the next attempt for the whole group, without 11.
+    await reject();
+    expect(
+      events(emitted, 'groupVoteUpdated').filter(
+        (e) => e.payload.kind === 'final_pick' && e.payload.change === 'opened'
+      )[1]?.payload
+    ).toMatchObject({ attempt: 2, round: 1, status: 'open', options: [12, 13] });
+
+    await castAll(controller, 'final_pick', [
+      [a, { resumeId: 12 }],
+      [b, { resumeId: 12 }],
+    ]);
+    expect(offers).toEqual([{ group_id: 2, class_id: CLASS, candidate_id: 12, status: 'pending' }]);
+    expect(events(emitted, 'makeOfferRequest')).toHaveLength(2);
+
+    // With the socket event lost, the group's own poll opens the next attempt.
+    offers[0].status = 'rejected';
+    const poll = fakeRes();
+    await controller.getVoteState(
+      asReq(studentUser(a), { params: { kind: 'final_pick' } }),
+      poll.res
+    );
+    expect(poll.out.body).toMatchObject({ attempt: 3, options: [13], myVotes: [] });
+
+    // Once every shortlisted candidate has said no, there is nobody left to vote on.
+    await castAll(controller, 'final_pick', [
+      [a, { resumeId: 13 }],
+      [b, { resumeId: 13 }],
+    ]);
+    await reject();
+    const last = fakeRes();
+    await controller.getVoteState(
+      asReq(studentUser(a), { params: { kind: 'final_pick' } }),
+      last.res
+    );
+    expect(last.out).toEqual({
+      status: 409,
+      body: { error: 'Every shortlisted candidate has turned down your offer' },
+    });
+  });
+
+  it('leaves an accepted offer, and a group that never voted, alone', async () => {
+    const [a, b] = [student(10), student(11)];
+    const { db, offers, rounds } = fakeDb([a, b], { checked: [11, 12] });
+    const { connect, io } = fakeServer(db);
+    const controller = new VoteController(db, io);
+    const prof = connect(advisor);
+
+    // An offer made on the makeOffer page, rejected: no vote is opened for it.
+    offers.push({ group_id: 2, class_id: CLASS, candidate_id: 11, status: 'rejected' });
+    prof.send('makeOfferResponse', {
+      classId: CLASS,
+      groupId: 2,
+      candidateId: 11,
+      accepted: false,
+    });
+    await settle();
+    expect(rounds).toEqual([]);
+    offers.length = 0;
+
+    await castAll(controller, 'final_pick', [
+      [a, { resumeId: 11 }],
+      [b, { resumeId: 11 }],
+    ]);
+    offers[0].status = 'accepted';
+    prof.send('makeOfferResponse', { classId: CLASS, groupId: 2, candidateId: 11, accepted: true });
+    await settle();
+    const poll = fakeRes();
+    await controller.getVoteState(
+      asReq(studentUser(a), { params: { kind: 'final_pick' } }),
+      poll.res
+    );
+    expect(poll.out.body).toMatchObject({ attempt: 1, status: 'decided', result: [11] });
+    expect(rounds).toHaveLength(1);
   });
 
   it('lets the professor force a vote that is still open, the override every gate needs', async () => {

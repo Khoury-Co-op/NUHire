@@ -35,7 +35,7 @@ export function isVoteKind(kind: unknown): kind is VoteKind {
 
 // Times come back as dbNow()-shaped strings so they compare with dbNow()
 // directly; mysql2 would otherwise read them as the API host's local time.
-const ROUND_COLUMNS = `id, class, group_id, kind, round, options, status, winners, tied,
+const ROUND_COLUMNS = `id, class, group_id, kind, attempt, round, options, status, winners, tied,
   decided_by, DATE_FORMAT(deadline_at, '%Y-%m-%d %H:%i:%s') AS deadline_at`;
 
 // mysql2 parses JSON columns, but a driver setting or a test can hand over the text.
@@ -50,6 +50,7 @@ function toRound(row: RowDataPacket): VoteRound {
     classId: row.class,
     groupId: row.group_id,
     kind: row.kind,
+    attempt: row.attempt,
     round: row.round,
     options: ids(row.options),
     status: row.status,
@@ -60,9 +61,9 @@ function toRound(row: RowDataPacket): VoteRound {
   };
 }
 
-// Every round of one vote for one group, oldest first. The last is current.
-// `lock` takes the rows FOR UPDATE, so a ballot, an evaluation and a professor
-// decision on the same vote run one at a time.
+// The rounds of one vote's latest attempt for one group, oldest first. The
+// last is current. `lock` takes every attempt's rows FOR UPDATE, so a ballot,
+// an evaluation and a professor decision on the same vote run one at a time.
 export async function loadRounds(
   q: Queryable,
   classId: number,
@@ -73,10 +74,31 @@ export async function loadRounds(
   const [rows] = await q.query<RowDataPacket[]>(
     `SELECT ${ROUND_COLUMNS} FROM Group_Vote_Round
       WHERE class = ? AND group_id = ? AND kind = ?
-      ORDER BY round${lock ? ' FOR UPDATE' : ''}`,
+      ORDER BY attempt, round${lock ? ' FOR UPDATE' : ''}`,
     [classId, groupId, kind]
   );
-  return rows.map(toRound);
+  const rounds = rows.map(toRound);
+  const latest = rounds[rounds.length - 1]?.attempt;
+  return rounds.filter((r) => r.attempt === latest);
+}
+
+// Whether the professor rejected the offer this final pick made, which is what
+// starts the next attempt.
+export async function offerRejected(
+  db: Pool,
+  classId: number,
+  groupId: number,
+  rounds: VoteRound[]
+): Promise<boolean> {
+  const current = rounds[rounds.length - 1];
+  if (current?.kind !== 'final_pick' || current.status !== 'decided') return false;
+  const [rows] = await db
+    .promise()
+    .query<RowDataPacket[]>(
+      'SELECT candidate_id, status FROM Offers WHERE group_id = ? AND class_id = ?',
+      [groupId, classId]
+    );
+  return rows[0]?.status === 'rejected' && Number(rows[0].candidate_id) === current.winners[0];
 }
 
 export async function loadBallots(q: Queryable, roundId: number): Promise<VoteBallot[]> {
@@ -94,7 +116,8 @@ export async function presentIds(db: Pool, classId: number, groupId: number): Pr
 // What round 1 is a vote between.
 //
 // resume_review: every resume uploaded for the class, the same list the review
-// pages show. final_pick: the group's decidedShortlist.
+// pages show. final_pick: the group's decidedShortlist, less every candidate an
+// earlier attempt already offered the job to.
 export async function firstRoundOptions(
   db: Pool,
   classId: number,
@@ -118,7 +141,17 @@ export async function firstRoundOptions(
   if (shortlist.length === 0) {
     return { status: 409, error: 'Your group has no shortlisted candidates to choose from' };
   }
-  return shortlist;
+  const [decided] = await db.promise().query<RowDataPacket[]>(
+    `SELECT winners FROM Group_Vote_Round
+      WHERE class = ? AND group_id = ? AND kind = 'final_pick' AND status = 'decided'`,
+    [classId, groupId]
+  );
+  const offered = new Set(decided.flatMap((row) => ids(row.winners)));
+  const left = shortlist.filter((id) => !offered.has(id));
+  if (left.length === 0) {
+    return { status: 409, error: 'Every shortlisted candidate has turned down your offer' };
+  }
+  return left;
 }
 
 // The resumes a group shortlisted: what its resume vote decided, or, for a
@@ -165,6 +198,7 @@ export async function voteState(
   if (!current) {
     return {
       ...base,
+      attempt: null,
       round: null,
       status: null,
       options: [],
@@ -181,6 +215,7 @@ export async function voteState(
   const open = current.status === 'open';
   return {
     ...base,
+    attempt: current.attempt,
     round: current.round,
     status: current.status,
     options: current.options,
@@ -208,8 +243,9 @@ export async function myVotes(
        FROM Group_Vote_Ballot b
        JOIN Group_Vote_Round r ON r.id = b.round_id
       WHERE r.class = ? AND r.group_id = ? AND r.kind = ? AND b.student_id = ?
-        AND r.round = (SELECT MAX(round) FROM Group_Vote_Round
-                        WHERE class = ? AND group_id = ? AND kind = ?)`,
+        AND r.id = (SELECT id FROM Group_Vote_Round
+                     WHERE class = ? AND group_id = ? AND kind = ?
+                     ORDER BY attempt DESC, round DESC LIMIT 1)`,
     [classId, groupId, kind, studentId, classId, groupId, kind]
   );
   return rows.map((row) => ({ resumeId: Number(row.resume_id), vote: row.vote }));
@@ -221,7 +257,7 @@ export async function classVotes(db: Pool, classId: number): Promise<VoteRound[]
   const [rows] = await db
     .promise()
     .query<RowDataPacket[]>(
-      `SELECT ${ROUND_COLUMNS} FROM Group_Vote_Round WHERE class = ? ORDER BY group_id, kind, round`,
+      `SELECT ${ROUND_COLUMNS} FROM Group_Vote_Round WHERE class = ? ORDER BY group_id, kind, attempt, round`,
       [classId]
     );
   const current = new Map<string, VoteRound>();

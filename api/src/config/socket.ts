@@ -4,7 +4,7 @@ import { SocketEvents } from '../models/SocketEvents';
 import { isAdmin } from '../models/User';
 import { BarrierStatus, PresentMember, StepCompletion } from '../models/Barrier';
 import { dbNow } from './database';
-import { castBallot, professorDecide, reevaluateVotes } from './groupVote';
+import { castBallot, professorDecide, reevaluateVotes, reopenFinalPick } from './groupVote';
 
 // Advisors join a room named after their own email (see 'adminOnline' below),
 // so notifying a class's teachers is one emit per Moderator row for that CRN.
@@ -613,6 +613,14 @@ export function initializeSocketHandlers(io: SocketIOServer, db: Pool): Record<s
         const payload = { classId, groupId, candidateId, accepted };
         io.to(`group_${groupId}_class_${classId}`).emit('makeOfferResponse', payload);
         emitToClassModerators(io, db, classId, 'makeOfferResponse', payload);
+        // The professor's page saves the rejection before sending this, so the
+        // group's next final pick can open now. Its poll opens it too if this
+        // event never arrives.
+        if (!accepted) {
+          reopenFinalPick(io, db, Number(classId), Number(groupId)).catch((err) => {
+            console.error(`Could not reopen the final pick for group ${groupId}/${classId}:`, err);
+          });
+        }
       }
     );
 
