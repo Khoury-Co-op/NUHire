@@ -3,6 +3,7 @@
 import React, { useRef, useState } from 'react';
 import { Button } from '@/app/components/button';
 import { Card } from '@/app/components/card';
+import Chip, { type ChipKind } from '@/app/components/chip';
 import { SESSION_STAGES } from '@/app/components/session/sessionSteps';
 import {
   classStats,
@@ -42,10 +43,10 @@ function StatCard({
   );
 }
 
-const STATUS_CHIP: Record<StageStatus, { label: string; className: string }> = {
-  done: { label: 'Done', className: 'bg-liveMint/30 text-live' },
-  active: { label: 'In progress', className: 'bg-neu-red text-white' },
-  ahead: { label: 'Not reached', className: 'bg-gray-200/60 text-gray-600' },
+const STATUS_CHIP: Record<StageStatus, { label: string; kind: ChipKind }> = {
+  done: { label: 'Done', kind: 'success' },
+  active: { label: 'In progress', kind: 'solid' },
+  ahead: { label: 'Not reached', kind: 'neutral' },
 };
 
 function StageCard({ index, here, status }: { index: number; here: number; status: StageStatus }) {
@@ -60,8 +61,8 @@ function StageCard({ index, here, status }: { index: number; here: number; statu
         <p className="text-sm font-semibold text-black">
           {index + 1} · {SESSION_STAGES[index].label}
         </p>
-        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${chip.className}`}>
-          {chip.label}
+        <span className="shrink-0">
+          <Chip kind={chip.kind}>{chip.label}</Chip>
         </span>
       </div>
       <p className="text-xs text-gray-500">{here === 1 ? '1 student here' : `${here} here`}</p>
