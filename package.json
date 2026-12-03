@@ -12,9 +12,8 @@
   },
   "scripts": {
     "install:all": "npm install && npm --prefix api install && npm --prefix frontend install",
-    "all": "docker compose -f compose.dev.yaml up --watch",
+    "all": "mprocs",
     "down": "docker compose -f compose.dev.yaml down",
-    "tui": "mprocs",
     "reset": "docker compose -f compose.dev.yaml down -v",
     "dev:services": "docker compose -f .local/compose.yaml up -d --wait",
     "seed": "node .local/tests/seed/seed.mjs",

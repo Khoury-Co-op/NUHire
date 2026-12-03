@@ -384,6 +384,7 @@ the Coolify service has to stay at 1 too.
 ```bash
 git clone git@github.com:Oasis-NEU/NUHire.git
 cd NUHire
+npm install
 npm run all
 ```
 

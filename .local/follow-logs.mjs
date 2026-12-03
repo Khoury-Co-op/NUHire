@@ -1,4 +1,4 @@
-// Follows one service's logs for an `npm run tui` pane. `docker compose logs -f`
+// Follows one service's logs for an `npm run all` pane. `docker compose logs -f`
 // exits when its container stops or is recreated (a --watch rebuild recreates
 // the API), and does nothing for a service that has not started yet, so this
 // keeps following, picking up from where the last run ended.

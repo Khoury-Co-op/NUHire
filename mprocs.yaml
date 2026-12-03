@@ -1,10 +1,15 @@
-# `npm run tui`: the local stack and one log pane per service, side by side.
-# See .local/README.md.
+# `npm run all`: the local stack, and one log pane per service. See .local/README.md.
+
+# Ctrl+C stops everything, as it did before mprocs, whichever pane is selected.
+# mprocs on its own sends it to the selected pane only.
+keymap_procs:
+  <C-c>: { c: quit }
+
 procs:
   stack:
-    shell: npm run all
-    # Stopping it presses Ctrl+C, as in the terminal, so compose stops the
-    # stack. A plain SIGINT reaches only the docker CLI, not compose.
+    shell: docker compose -f compose.dev.yaml up --watch
+    # Stopping it presses Ctrl+C in its terminal, so compose stops the stack.
+    # A plain SIGINT reaches only the docker CLI, not compose.
     stop:
       send-keys: ['<C-c>']
   db:

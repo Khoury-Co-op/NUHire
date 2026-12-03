@@ -43,13 +43,13 @@ start.** Those break in ways you won't see until a full class is on it.
 
 ## In progress
 
-### See every local service at once with npm run tui
+### npm run all shows each local service in its own pane
 
 - **Who:** Audrey Ng
-- **What:** `npm run tui` opens the local stack in `mprocs`, a terminal UI: one pane runs `npm run all`, and one pane per service shows only that service's logs.
+- **What:** `npm run all` opens the local stack in `mprocs`, a terminal UI: one pane runs `docker compose up --watch` as before, and one pane per service shows only that service's logs.
 - **Why it matters:** `npm run all` interleaves four services' logs in one terminal, so the API error you are looking for scrolls past under Keycloak and MySQL output.
-- **Files:** `mprocs.yaml`, `.local/follow-logs.mjs`, `.local/README.md`, `package.json`, `package-lock.json`, `cspell.json`, `.gitignore`
-- **Touches auth / sockets / schema / deploy?** No. Local dev only; `npm run all` is unchanged.
+- **Files:** `mprocs.yaml`, `.local/follow-logs.mjs`, `.local/README.md`, `package.json`, `package-lock.json`, `cspell.json`, `.gitignore`, `README.md`, `ONBOARDING.md`
+- **Touches auth / sockets / schema / deploy?** No. Local dev only, but it changes what everyone's `npm run all` looks like.
 - **Size:** hours
 - **Status:** in review
 - **Branch:** `audreyng/add-mprocs-tui`
