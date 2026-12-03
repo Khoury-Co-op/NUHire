@@ -6,6 +6,7 @@ import { useAuth } from './AuthContext';
 import { useLogout } from '@/hooks/useLogout';
 import { displayName, initialOf } from '@/lib/displayName';
 import NuhireLogo from './NuhireLogo';
+import Chip from './chip';
 import { PROFESSOR_MENU, PROFESSOR_TABS, isActiveTab } from './professorNav';
 
 const NavbarAdmin = () => {
@@ -88,9 +89,9 @@ const NavbarAdmin = () => {
               <div className="min-w-0">
                 <p className="font-semibold text-black truncate">{name}</p>
                 <p className="text-sm text-gray3 truncate">{user?.email}</p>
-                <span className="inline-block mt-2 px-2.5 py-0.5 rounded-full bg-red100/60 text-red700 text-xs">
-                  Instructor
-                </span>
+                <div className="mt-2">
+                  <Chip kind="brand">Instructor</Chip>
+                </div>
               </div>
             </div>
             <div className="border-t border-gray1 my-1" />

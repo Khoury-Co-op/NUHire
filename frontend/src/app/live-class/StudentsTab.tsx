@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Button } from '@/app/components/button';
 import { Card } from '@/app/components/card';
+import Chip from '@/app/components/chip';
 import { STEP_LABEL } from '@/hooks/useProgress';
 import type { LiveStudent } from '@/types';
 import { MoveGroupDialog } from '@/app/components/MoveGroupDialog';
@@ -36,12 +37,9 @@ function Avatar({
 function StepChip({ student }: { student: LiveStudent }) {
   const step = student.step ?? 'none';
   return (
-    <span
-      className={`w-fit rounded-full px-2.5 py-1 text-xs leading-4 ${
-        step === 'none' ? 'bg-gray1/60 text-gray4' : 'bg-steel100/60 text-steel700'
-      }`}
-    >
-      {STEP_LABEL[step]}
+    // The wrapper is the grid cell, so the chip keeps its own width.
+    <span>
+      <Chip kind={step === 'none' ? 'neutral' : 'info'}>{STEP_LABEL[step]}</Chip>
     </span>
   );
 }

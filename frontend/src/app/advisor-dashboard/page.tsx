@@ -8,6 +8,7 @@ import { useAuth } from '@/app/components/AuthContext';
 import { PageLoader, Spinner } from '@/app/components/spinner';
 import { Button } from '@/app/components/button';
 import { Card } from '@/app/components/card';
+import Chip from '@/app/components/chip';
 import { useModeratorClasses } from '@/hooks/useModeratorClasses';
 import { ManageClassPanel } from '@/app/components/ManageClassPanel';
 import { plural } from '@/lib/plural';
@@ -32,13 +33,8 @@ function ClassCard({
       aria-current={selected ? 'true' : undefined}
       className="flex flex-col gap-4 p-6"
     >
-      <div className="flex items-center justify-between">
-        <span className="px-2.5 py-0.5 rounded-full bg-gray0 border border-gray1 text-xs text-gray4">
-          No session
-        </span>
-        <span className="px-2.5 py-0.5 rounded-full bg-gray0 border border-gray1 text-xs text-gray4">
-          CRN {overview.crn}
-        </span>
+      <div className="flex justify-end">
+        <Chip>CRN {overview.crn}</Chip>
       </div>
       <div>
         <h2 className="text-xl font-semibold text-black">Class {overview.crn}</h2>
