@@ -103,6 +103,7 @@ model Moderator {
   id               Int                @id @default(autoincrement())
   admin_email      String             @db.VarChar(45)
   crn              Int                @unique(map: "crn_UNIQUE")
+  ClassCodes       ClassCodes?
   Class_Sessions   Class_Sessions[]
   GroupsInfo       GroupsInfo[]
   Resume_pdfs      Resume_pdfs[]
@@ -264,6 +265,13 @@ model Class_Sessions {
   Moderator           Moderator             @relation(fields: [class_id], references: [crn], onDelete: Cascade, onUpdate: NoAction, map: "class_sessions_class_fk")
 
   @@index([class_id, started_at], map: "class_sessions_class_idx")
+}
+
+model ClassCodes {
+  crn        Int       @id
+  code       String    @unique(map: "code_UNIQUE") @db.Char(6)
+  created_at DateTime  @default(now()) @db.Timestamp(0)
+  Moderator  Moderator @relation(fields: [crn], references: [crn], onDelete: Cascade, onUpdate: NoAction, map: "ClassCodes_ibfk_1")
 }
 
 model Group_Vote_Ballot {

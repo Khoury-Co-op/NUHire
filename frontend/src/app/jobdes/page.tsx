@@ -8,7 +8,6 @@ import { pdfSource } from '@/lib/pdfSource';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
 import Popup from '@/app/components/popup';
-import { usePathname } from 'next/navigation';
 import { useSocket } from '@/app/components/socketContext';
 import { useAuth } from '@/app/components/AuthContext';
 import { useCurrentPage } from '@/hooks/useCurrentPage';
@@ -46,7 +45,6 @@ export default function JobDescriptionPage() {
 
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
   const [pdfLoaded, setPdfLoaded] = useState(false);
-  const pathname = usePathname();
   useCurrentPage('jobdes');
   const [showScrollUp, setShowScrollUp] = useState(false);
   const [showScrollDown, setShowScrollDown] = useState(false);
@@ -95,8 +93,7 @@ export default function JobDescriptionPage() {
     if (!socket || !user?.email) return;
 
     socket.emit('studentOnline', { studentId: user.email });
-    socket.emit('studentPageChanged', { studentId: user.email, currentPage: pathname });
-  }, [socket, user?.email, pathname]);
+  }, [socket, user?.email]);
 
   useEffect(() => {
     if (!socket) return;
