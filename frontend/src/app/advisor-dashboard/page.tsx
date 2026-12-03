@@ -76,10 +76,6 @@ const Dashboard = () => {
     if (!socket || !user?.email) return;
 
     socket.emit('adminOnline', { adminEmail: user.email });
-
-    return () => {
-      socket.emit('adminOffline', { adminEmail: user.email });
-    };
   }, [socket, user?.email]);
 
   useEffect(() => {

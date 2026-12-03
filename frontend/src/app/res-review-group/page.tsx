@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 import { API_BASE_URL } from '@/lib/api';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Instructions from '@/app/components/instructions';
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { STEP_TO_ROUTE, useProgress } from '@/hooks/useProgress';
 import Popup from '@/app/components/popup';
 import { useProgressManager } from '@/app/components/progress';
@@ -53,7 +53,6 @@ export default function ResReviewGroup() {
   const [showInstructions, setShowInstructions] = useState(true);
   const [resumes, setResumes] = useState<ResumeCard[]>([]);
   const router = useRouter();
-  const pathname = usePathname();
   const [selectedResumeNumber, setSelectedResumeNumber] = useState<number | ''>('');
   const socket = useSocket();
   const initialFetchDone = useRef(false);
@@ -367,8 +366,7 @@ export default function ResReviewGroup() {
     if (!socket || !user || !user.email) return;
 
     socket.emit('studentOnline', { studentId: user.email });
-    socket.emit('studentPageChanged', { studentId: user.email, currentPage: pathname });
-  }, [socket, user?.email, pathname]);
+  }, [socket, user?.email]);
 
   useShowInstructionsListener(setShowInstructions);
 

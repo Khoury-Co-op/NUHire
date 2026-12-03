@@ -202,7 +202,6 @@ export class Student {
     const announce = (s) => {
       s.emit('joinGroup', this.room);
       s.emit('studentOnline', { studentId: email });
-      s.emit('studentPageChanged', { studentId: email, currentPage: '/dashboard' });
     };
     if (reload) this.open(announce);
     else announce(this.socket);
@@ -236,7 +235,6 @@ export class Student {
     const { email } = this.user;
     this.open((s) => {
       s.emit('studentOnline', { studentId: email });
-      s.emit('studentPageChanged', { studentId: email, currentPage: '/jobdes' });
     });
     await this.loadPage('job_description');
     await this.progress('job_description');
@@ -257,7 +255,6 @@ export class Student {
     const socket = this.open((s) => {
       s.emit('studentOnline', { studentId: email });
       s.emit('joinGroup', this.room);
-      s.emit('studentPageChanged', { studentId: email, currentPage: '/res-review' });
       // The page re-sends its completion on every connect once it has sent it.
       if (announced) s.emit('userCompletedResReview', { groupId: group_id });
     });
@@ -343,7 +340,6 @@ export class Student {
       // counted by timedCall.
       if (reconnected) readConfirmations().catch(() => {});
       s.emit('studentOnline', { studentId: email });
-      s.emit('studentPageChanged', { studentId: email, currentPage: '/res-review-group' });
     });
     socket.on('teamConfirmSelection', ({ studentId }) => confirmations.add(studentId));
     socket.on('teamUnconfirmSelection', ({ studentId }) => confirmations.delete(studentId));
@@ -401,14 +397,13 @@ export class Student {
   // the whole group, Next. This page joins its room on mount only, not on
   // reconnect.
   async interviews() {
-    const { id, email, group_id, class: classId } = this.user;
+    const { email, group_id, class: classId } = this.user;
     let finished = false;
     let moved = false;
     const socket = this.open(
       (s) => {
         s.emit('joinGroup', this.room);
         s.emit('studentOnline', { studentId: email });
-        s.emit('studentPageChanged', { studentId: email, currentPage: '/interview-stage' });
       },
       { rejoin: false }
     );
@@ -463,7 +458,6 @@ export class Student {
     await this.call('POST', '/interview/status/finished', '/interview/status/finished', {
       finished: 1,
     });
-    socket.emit('interviewStageFinished', { group_id, class_id: classId, student_id: id });
     if (NEEDS_TEACHER.has(group_id)) this.h.waiting(this, 'interview');
 
     await this.until(() => finished || moved, 'the rest of the group to finish interviews');
@@ -483,7 +477,6 @@ export class Student {
     let answer = null;
     const socket = this.open((s) => s.emit('joinGroup', this.room));
     socket.emit('studentOnline', { studentId: email });
-    socket.emit('studentPageChanged', { studentId: email, currentPage: '/makeOffer' });
     const candidateId = Math.min(...this.candidates);
     socket.on('confirmOffer', ({ candidateId: confirmed, studentId }) => {
       if (confirmed === candidateId) tally.add(studentId);

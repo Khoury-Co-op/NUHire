@@ -9,7 +9,6 @@ import { Document, Page, pdfjs } from 'react-pdf';
 import { pdfSource } from '@/lib/pdfSource';
 import { dropOtherUsersKeys, userScope } from '@/lib/userStorage';
 import Popup from '@/app/components/popup';
-import { usePathname } from 'next/navigation';
 import Instructions from '@/app/components/instructions';
 import { useProgressManager } from '@/app/components/progress';
 import { useSocket } from '@/app/components/socketContext';
@@ -101,7 +100,6 @@ export default function ResumesPage() {
     headline: string;
     message: string;
   } | null>(null);
-  const pathname = usePathname();
   const [restricted, setRestricted] = useState(false);
   const [showInstructions, setShowInstructions] = useState(true);
   const [showJobDescription, setShowJobDescription] = useState(false);
@@ -268,10 +266,6 @@ export default function ResumesPage() {
     const announce = () => {
       socket.emit('studentOnline', { studentId: user.email });
       socket.emit('joinGroup', roomId);
-      socket.emit('studentPageChanged', {
-        studentId: user.email,
-        currentPage: pathname,
-      });
       if (announcedFinishRef.current) {
         socket.emit('userCompletedResReview', { groupId: user.group_id });
       }
@@ -283,15 +277,10 @@ export default function ResumesPage() {
     return () => {
       socket.off('connect', announce);
     };
-  }, [socket, user?.email, pathname]);
+  }, [socket, user?.email]);
 
   useEffect(() => {
     if (!socket || !user) return;
-
-    const roomId = `group_${user.group_id}_class_${user.class}`;
-    socket.emit('joinGroup', roomId);
-    socket.emit('studentOnline', { studentId: user.email });
-    socket.emit('studentPageChanged', { studentId: user.email, currentPage: pathname });
 
     const handleReceivePopup = ({ headline, message }: { headline: string; message: string }) => {
       setPopup({ headline, message });
