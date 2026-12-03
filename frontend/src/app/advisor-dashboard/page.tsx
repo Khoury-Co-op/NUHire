@@ -99,12 +99,12 @@ const Dashboard = () => {
 
         <section aria-label="Classes" className="mt-6">
           {loading && classes.length === 0 ? (
-            <Card className="flex flex-col items-center gap-3 py-12">
+            <Card className="flex flex-col items-center gap-3 px-4 py-12">
               <Spinner label="Loading your classes" />
               <p className="text-gray-500">Loading your classes…</p>
             </Card>
           ) : error ? (
-            <Card className="flex flex-col items-center gap-4 py-12 text-center">
+            <Card className="flex flex-col items-center gap-4 px-4 py-12 text-center">
               <p className="text-black font-semibold">Your classes could not be loaded.</p>
               <p className="text-sm text-gray-500">Check your connection and try again.</p>
               <Button size="sm" onClick={retry}>

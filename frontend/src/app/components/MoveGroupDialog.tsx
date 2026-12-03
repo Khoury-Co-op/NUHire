@@ -112,7 +112,7 @@ export function MoveGroupDialog({
 
   return (
     <Modal label={`Move ${name}`} onDismiss={moving ? undefined : onDismiss}>
-      <Card tone="highlighted" padding="lg" className="w-[440px] max-w-full flex flex-col gap-4">
+      <Card tone="highlighted" className="p-8 w-[440px] max-w-full flex flex-col gap-4">
         <h2 className="text-2xl font-semibold text-black">Move {name}</h2>
         <p className="text-black">
           {from === null
