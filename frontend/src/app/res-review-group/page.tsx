@@ -5,7 +5,6 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Instructions from '@/app/components/instructions';
 import { usePathname, useRouter } from 'next/navigation';
 import { useProgress } from '@/hooks/useProgress';
-import Footer from '@/app/components/footer';
 import Popup from '@/app/components/popup';
 import { useProgressManager } from '@/app/components/progress';
 import { useSocket } from '@/app/components/socketContext';
@@ -712,7 +711,6 @@ export default function ResReviewGroup() {
         </div>
       </div>
 
-      <Footer />
       {popup && (
         <Popup headline={popup.headline} message={popup.message} onDismiss={() => setPopup(null)} />
       )}

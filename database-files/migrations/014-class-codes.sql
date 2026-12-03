@@ -1,5 +1,5 @@
 -- migrate:up
--- 012: `ClassCodes`, the short code a student types to join a class.
+-- 014: `ClassCodes`, the short code a student types to join a class.
 --
 -- A class has no table of its own; it is a CRN in `Moderator`. Students joined
 -- one only through the professor's CSV import. With a code they can join
