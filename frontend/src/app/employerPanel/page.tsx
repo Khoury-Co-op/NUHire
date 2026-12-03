@@ -1,19 +1,52 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Card } from '@/app/components/card';
+import Chip, { type ChipKind } from '@/app/components/chip';
 import Popup from '@/app/components/popup';
 import { PageLoader } from '@/app/components/spinner';
 import { useAuth } from '@/app/components/AuthContext';
 import { useProgress } from '@/hooks/useProgress';
 import { API_BASE_URL } from '@/lib/api';
-import type { ClassDebrief, PopupMessage } from '@/types';
-import { GroupDebriefCard } from './GroupDebriefCard';
+import type { ClassDebrief, Offer, PopupMessage } from '@/types';
+import { summarizeResults } from './classResults';
 
 const RELEASE_POLL_MS = 10_000;
 
-// The last step: every group in the section side by side, so the class can
-// talk through who picked whom and why.
+const OFFER_CHIP: Record<Offer['status'], { kind: ChipKind; label: string }> = {
+  accepted: { kind: 'success', label: 'Accepted' },
+  pending: { kind: 'warning', label: 'Waiting on the professor' },
+  rejected: { kind: 'neutral', label: 'Declined' },
+};
+
+function StatCard({
+  label,
+  value,
+  detail,
+  chip,
+}: {
+  label: string;
+  value: string;
+  detail: string;
+  chip?: React.ReactNode;
+}) {
+  return (
+    <Card className="flex flex-col gap-1 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[13px] leading-5 text-gray-500">{label}</p>
+        {chip}
+      </div>
+      <p className="truncate text-[28px] font-bold leading-9 tracking-[-0.14px] text-gray-900">
+        {value}
+      </p>
+      <p className="text-[13px] leading-5 text-gray-500">{detail}</p>
+    </Card>
+  );
+}
+
+// The last step, from the Figma "Results · released" frame: the student's own
+// group's pick against the rest of the class, so they can talk through who
+// picked whom and why.
 export default function ClassDebriefPage() {
   useProgress();
   const { user, loading } = useAuth();
@@ -77,36 +110,89 @@ export default function ClassDebriefPage() {
     );
   }
 
+  const results = debrief ? summarizeResults(debrief, user?.group_id) : null;
+  const ownChip = results?.ownPick ? OFFER_CHIP[results.ownPick.status] : null;
+  const classPick = results?.classPick ?? [];
+  const agreed = classPick[0]?.groups ?? 0;
+
   return (
     <div className="flex flex-1 flex-col bg-gray-50">
-      <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10">
-        <header className="flex flex-col gap-1">
-          <h1 className="text-[32px] font-bold leading-10 text-gray-800">Class debrief</h1>
-          <p className="text-base text-gray-600">
-            How every group in your section voted, rated and decided.
-          </p>
+      <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-4 py-9 sm:px-6">
+        <header className="flex flex-col gap-1.5">
+          <h1 className="text-[40px] font-bold leading-[48px] tracking-[-0.4px] text-gray-900">
+            Results
+          </h1>
+          {debrief && (
+            <p className="text-[15px] leading-6 text-gray-500">Class {debrief.classId}</p>
+          )}
         </header>
 
-        {debrief && debrief.groups.length ? (
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-            {debrief.groups.map((g) => (
-              <GroupDebriefCard
-                key={g.groupId}
-                group={g}
-                isOwnGroup={g.groupId === user?.group_id}
+        {results && (
+          <>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <StatCard
+                label="Your group’s pick"
+                value={results.ownPick?.name ?? 'No offer yet'}
+                detail={results.ownGroupId !== null ? `Group ${results.ownGroupId}` : ''}
+                chip={ownChip && <Chip kind={ownChip.kind}>{ownChip.label}</Chip>}
               />
-            ))}
-          </div>
-        ) : debrief ? (
-          <p className="text-gray-600">No groups in this class yet.</p>
-        ) : null}
+              <StatCard
+                label="Class pick"
+                value={classPick.length ? classPick.map((share) => share.name).join(' & ') : '—'}
+                detail={
+                  classPick.length
+                    ? `${classPick[0].percent}% of groups${classPick.length > 1 ? ' each' : ''}`
+                    : 'No group has made an offer'
+                }
+              />
+              <StatCard
+                label="Groups that agreed"
+                value={`${agreed} of ${results.groupsWithPick}`}
+                detail="matched the class pick"
+              />
+            </div>
 
-        <a
-          href="/dashboard"
-          className="self-start rounded-full bg-red-600 px-6 py-2 font-bold text-white hover:bg-red-700"
-        >
-          Back to dashboard
-        </a>
+            <Card className="flex flex-col gap-3.5 p-6">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-bold leading-6 text-gray-900">How groups voted</h2>
+                <Chip kind="neutral">
+                  {results.groupsWithPick === 1 ? '1 group' : `${results.groupsWithPick} groups`}
+                </Chip>
+              </div>
+              {results.shares.length ? (
+                <ul className="flex flex-col gap-3.5">
+                  {results.shares.map((share) => (
+                    <li key={share.candidateId} className="flex items-center gap-3.5">
+                      <span className="w-[120px] shrink-0 truncate text-[13px] font-bold leading-5 text-gray-900">
+                        {share.name}
+                      </span>
+                      <span className="h-2 flex-1 overflow-hidden rounded-full bg-gray-100">
+                        <span
+                          className={`block h-full rounded-full ${share.ownPick ? 'bg-neu-red' : 'bg-gray-400'}`}
+                          style={{ width: `${share.percent}%` }}
+                        />
+                      </span>
+                      <span
+                        className={`w-10 shrink-0 text-[13px] font-bold leading-5 ${share.ownPick ? 'text-red-700' : 'text-gray-500'}`}
+                      >
+                        {share.percent}%
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-[13px] leading-5 text-gray-500">
+                  No group has made an offer yet.
+                </p>
+              )}
+              {results.ownPick && (
+                <p className="text-xs font-medium leading-4 tracking-[0.24px] text-gray-500">
+                  Your group’s pick is shown in red.
+                </p>
+              )}
+            </Card>
+          </>
+        )}
       </main>
       {error && (
         <Popup headline={error.headline} message={error.message} onDismiss={() => setError(null)} />
