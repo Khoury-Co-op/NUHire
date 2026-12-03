@@ -116,6 +116,10 @@ async function main() {
     });
     say(`  ${SIM.jobTitle} assigned to all ${GROUP_IDS.length} groups`);
 
+    say('Waiting-room facts');
+    await callApi(config, await advisor(), 'POST', `/facts/create/${SIM.crn}`, SIM.facts);
+    say('  saved');
+
     say(`Scenario: ${scenarioName}`);
     say('  (what it holds: .local/tests/README.md#scenarios)');
     await scenario.apply({ conn, config, advisor });
