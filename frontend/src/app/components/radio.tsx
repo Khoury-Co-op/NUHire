@@ -36,7 +36,7 @@ export const Radio: React.FC<RadioProps> = ({
     />
     <span
       aria-hidden="true"
-      className="flex size-6 shrink-0 items-center justify-center rounded-full border-[1.5px] border-gray-400 bg-white peer-checked:border-red-600 peer-checked:bg-red-600 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-500 peer-focus-visible:ring-offset-2"
+      className="flex size-6 shrink-0 items-center justify-center rounded-full border-[1.5px] border-gray-400 bg-white peer-checked:border-red-600 peer-checked:bg-red-600 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-neu-red"
     >
       {checked ? <span className="size-2 rounded-full bg-white" /> : null}
     </span>

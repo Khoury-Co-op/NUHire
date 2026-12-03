@@ -8,9 +8,9 @@ type TextAreaProps = Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'on
   label: string;
 };
 
-// The design system's "Text field": a white raised box with a grey hint. The
-// Figma sets the hint in Lato Medium, which Google Fonts doesn't ship, so it
-// uses Regular like the buttons do.
+// App UI has no text area, so this follows its "App/Code field": a 1px grey
+// border that darkens on focus, 12px corners and no shadow. The hint is
+// gray-500, since the Figma's #8A8A8A is 3.4:1 on white and fails AA.
 export const TextArea: React.FC<TextAreaProps> = ({
   value,
   onChange,
@@ -25,6 +25,6 @@ export const TextArea: React.FC<TextAreaProps> = ({
     value={value}
     aria-label={label}
     onChange={(e) => onChange(e.target.value)}
-    className={`w-full resize-y rounded-lg bg-white p-[10px] text-base text-gray-800 placeholder:text-gray-400 drop-shadow-[0_4px_2px_rgba(0,0,0,0.25)] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+    className={`w-full resize-y rounded-xl border border-gray-400 bg-white px-4 py-3 text-base text-gray-800 placeholder:text-gray-500 focus:border-gray-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neu-red disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
   />
 );

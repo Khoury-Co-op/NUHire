@@ -29,7 +29,7 @@ export const Checkbox: React.FC<CheckboxProps> = ({
     />
     <span
       aria-hidden="true"
-      className="flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border-[1.5px] border-gray-400 bg-white text-[12px] leading-4 tracking-[0.24px] text-white peer-checked:border-red-600 peer-checked:bg-red-600 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-500 peer-focus-visible:ring-offset-2"
+      className="flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border-[1.5px] border-gray-400 bg-white text-[12px] leading-4 tracking-[0.24px] text-white peer-checked:border-red-600 peer-checked:bg-red-600 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-neu-red"
     >
       {checked ? '✓' : null}
     </span>
