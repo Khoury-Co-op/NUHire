@@ -7,7 +7,7 @@ import Popup from '@/app/components/popup';
 import Instructions from '@/app/components/instructions';
 import { useProgressManager } from '@/app/components/progress';
 import { useAuth } from '@/app/components/AuthContext';
-import { useOfferGateReleased } from '@/app/components/useOfferGateReleased';
+import { useOfferGateReleased } from '@/hooks/useOfferGateReleased';
 import { useCurrentPage } from '@/hooks/useCurrentPage';
 import { PageLoader } from '@/app/components/spinner';
 import {

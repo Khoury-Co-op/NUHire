@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { API_BASE_URL } from '../../lib/api';
-import type { BarrierStatus, Step } from '../../types';
+import { API_BASE_URL } from '@/lib/api';
+import type { BarrierStatus, Step } from '@/types';
 
 const POLL_MS = 5000;
 

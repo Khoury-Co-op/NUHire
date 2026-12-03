@@ -17,7 +17,7 @@ import { useAuth } from '@/app/components/AuthContext';
 import { useCurrentPage } from '@/hooks/useCurrentPage';
 import { useJobDescription } from '@/hooks/useJobDescription';
 import { PageLoader, Spinner } from '@/app/components/spinner';
-import { useBarrierReleased } from '@/app/components/useBarrierReleased';
+import { useBarrierReleased } from '@/hooks/useBarrierReleased';
 import { useShowInstructionsListener } from '@/hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
