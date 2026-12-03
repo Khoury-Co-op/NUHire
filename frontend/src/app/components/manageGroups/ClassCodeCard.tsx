@@ -6,6 +6,10 @@ import Popup from '@/app/components/popup';
 import { API_BASE_URL } from '@/lib/api';
 import type { ClassCode } from '@/types';
 
+// Shown in two groups of three, as the Figma writes codes ("ABC – 123"), so a
+// room can read it off a projector. Joining ignores the space.
+const groupCode = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
+
 interface ClassCodeCardProps {
   classId: string;
 }
@@ -64,7 +68,7 @@ export function ClassCodeCard({ classId }: ClassCodeCardProps) {
       <div>
         <p className="text-sm font-medium text-gray-700">Class code</p>
         <p className="font-mono text-3xl font-bold tracking-widest text-gray-900">
-          {code ?? '······'}
+          {code ? groupCode(code) : '··· ···'}
         </p>
       </div>
       <p className="flex-1 text-sm text-gray-600">
@@ -81,7 +85,7 @@ export function ClassCodeCard({ classId }: ClassCodeCardProps) {
       {confirming && (
         <Popup
           headline="Make a new class code?"
-          message={`The current code, ${code}, will stop working. Students already in the class stay in it.`}
+          message={`The current code, ${code && groupCode(code)}, will stop working. Students already in the class stay in it.`}
           onDismiss={() => setConfirming(false)}
           onConfirm={regenerate}
           confirmLabel="Make new code"
