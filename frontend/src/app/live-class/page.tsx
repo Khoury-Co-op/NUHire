@@ -8,7 +8,7 @@ import { useAuth } from '@/app/components/AuthContext';
 import { useSocket } from '@/app/components/socketContext';
 import { PageLoader } from '@/app/components/spinner';
 import { STEP_LABEL, STEP_ORDER } from '@/hooks/useProgress';
-import { useModeratorClassList } from '@/app/components/useModeratorClassList';
+import { useModeratorClassList } from '@/hooks/useModeratorClassList';
 import Tabs from '@/app/components/tabs';
 import type { LiveStudent, Step } from '@/types';
 import { StudentsTab } from './StudentsTab';

@@ -3,7 +3,7 @@
 import { useState, useRef } from 'react';
 import Popup from './popup';
 import { useAuth } from './AuthContext';
-import { useModeratorClassList } from './useModeratorClassList';
+import { useModeratorClassList } from '@/hooks/useModeratorClassList';
 import { API_BASE_URL } from '@/lib/api';
 
 /** Students per group when the professor has not said otherwise. Four members

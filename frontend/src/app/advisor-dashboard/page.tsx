@@ -8,7 +8,7 @@ import { useAuth } from '@/app/components/AuthContext';
 import { PageLoader, Spinner } from '@/app/components/spinner';
 import { Button } from '@/app/components/button';
 import { Card } from '@/app/components/card';
-import { useModeratorClasses } from '@/app/components/useModeratorClasses';
+import { useModeratorClasses } from '@/hooks/useModeratorClasses';
 import { ManageClassPanel } from '@/app/components/ManageClassPanel';
 import { plural } from '@/lib/plural';
 import type { ClassOverview } from '@/types';

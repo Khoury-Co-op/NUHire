@@ -6,7 +6,7 @@ import NavbarAdmin from '@/app/components/navbar-admin';
 import Popup from '@/app/components/popup';
 import SamplePackButton from '@/app/components/samplePackButton';
 import { useAuth } from '@/app/components/AuthContext';
-import { useModeratorClassList } from '@/app/components/useModeratorClassList';
+import { useModeratorClassList } from '@/hooks/useModeratorClassList';
 import type { ResumePdfWithCandidate } from '@/types';
 
 interface Job {
