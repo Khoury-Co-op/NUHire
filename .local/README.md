@@ -28,6 +28,20 @@ after the examples, so they win, and git ignores them. `DATABASE_URL` is the
 exception: compose always sets it, so a host-style value in `api/.env` cannot
 break the containers. Don't edit the `.env.example` files for local tweaks.
 
+### Every service at once
+
+    npm run tui
+
+The same stack as `npm run all`, in a terminal UI with one pane per service:
+`stack` runs `npm run all`, and `db`, `keycloak`, `api` and `frontend` each
+show only that service's logs. A log pane waits for its service to start and
+keeps following when `--watch` recreates the container. Up and down pick a
+pane, `r` restarts it, `x` stops it, `z` zooms it, and `q` stops everything,
+the same as Ctrl+C. Run one of `npm run tui` and `npm run all`, not both.
+
+The panes are in [`mprocs.yaml`](../mprocs.yaml) at the repo root, and the
+log follower is [`follow-logs.mjs`](follow-logs.mjs).
+
 ### Running the apps on the host instead
 
 Useful for attaching a debugger. Copy the env files once, then:

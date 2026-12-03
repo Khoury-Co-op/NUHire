@@ -1,0 +1,17 @@
+# `npm run tui`: the local stack and one log pane per service, side by side.
+# See .local/README.md.
+procs:
+  stack:
+    shell: npm run all
+    # Stopping it presses Ctrl+C, as in the terminal, so compose stops the
+    # stack. A plain SIGINT reaches only the docker CLI, not compose.
+    stop:
+      send-keys: ['<C-c>']
+  db:
+    cmd: ['node', '.local/follow-logs.mjs', 'db']
+  keycloak:
+    cmd: ['node', '.local/follow-logs.mjs', 'keycloak']
+  api:
+    cmd: ['node', '.local/follow-logs.mjs', 'api']
+  frontend:
+    cmd: ['node', '.local/follow-logs.mjs', 'frontend']
