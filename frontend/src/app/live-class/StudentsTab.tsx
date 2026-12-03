@@ -5,8 +5,9 @@ import { Button } from '@/app/components/button';
 import { Card } from '@/app/components/card';
 import { STEP_LABEL } from '@/hooks/useProgress';
 import type { LiveStudent } from '@/types';
-import { MoveGroupDialog } from './MoveGroupDialog';
-import { initialOf, presenceOf, studentName } from './liveStudent';
+import { MoveGroupDialog } from '@/app/components/MoveGroupDialog';
+import { displayName, initialOf } from '@/lib/displayName';
+import { presenceOf } from './liveStudent';
 
 // Student, group, step, status.
 const COLUMNS = 'grid grid-cols-[minmax(0,1fr)_80px_170px_100px] gap-3 items-center';
@@ -51,7 +52,7 @@ function StudentDetail({ student, onMove }: { student: LiveStudent; onMove: () =
       <div className="flex items-center gap-3">
         <Avatar student={student} strong large />
         <div className="min-w-0">
-          <h3 className="truncate text-xl font-bold text-black">{studentName(student)}</h3>
+          <h3 className="truncate text-xl font-bold text-black">{displayName(student)}</h3>
           <p className="text-[13px] text-gray3">
             Group {student.group_id} · {STEP_LABEL[student.step ?? 'none']} · {presenceOf(student)}
           </p>
@@ -109,7 +110,7 @@ export function StudentsTab({ classId, students, onMoved }: StudentsTabProps) {
                     >
                       <span className="flex min-w-0 items-center gap-2.5">
                         <Avatar student={student} strong={isSelected} />
-                        <span className="truncate font-bold">{studentName(student)}</span>
+                        <span className="truncate font-bold">{displayName(student)}</span>
                       </span>
                       <span>Group {student.group_id}</span>
                       <StepChip student={student} />

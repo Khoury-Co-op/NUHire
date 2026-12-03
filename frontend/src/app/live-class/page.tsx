@@ -12,7 +12,7 @@ import { useModeratorClassList } from '@/hooks/useModeratorClassList';
 import Tabs from '@/app/components/tabs';
 import type { LiveStudent, Step } from '@/types';
 import { StudentsTab } from './StudentsTab';
-import { studentName } from './liveStudent';
+import { displayName } from '@/lib/displayName';
 
 // The gates saved server-side. Offer confirmations live only in the browser.
 const GATE_FIELD: Partial<Record<Step, 'review_completed_at' | 'confirmed_at'>> = {
@@ -263,7 +263,7 @@ const LiveClass = () => {
                           {stuck && (
                             <p className="text-sm text-yellow-800 mb-4">
                               {present.length - waiting.length} of {present.length} done. Waiting
-                              on: {waiting.map(studentName).join(', ')}
+                              on: {waiting.map(displayName).join(', ')}
                             </p>
                           )}
 
@@ -274,7 +274,7 @@ const LiveClass = () => {
                                   className={`w-2.5 h-2.5 rounded-full ${member.online ? 'bg-green-500' : 'bg-gray-300'}`}
                                   title={member.online ? 'Online' : 'Offline'}
                                 />
-                                <span>{studentName(member)}</span>
+                                <span>{displayName(member)}</span>
                                 <span className="ml-auto text-gray-500">
                                   {member.present_at === null
                                     ? 'Not signed in'
@@ -317,7 +317,7 @@ const LiveClass = () => {
           headline={`Unstick Group ${unstick.groupId}?`}
           message={`Everyone in the group is marked done with ${STEP_LABEL[unstick.from]} and moved on to ${STEP_LABEL[unstick.to]}. No work is deleted.${
             waitingOn(unstick.groupId).length > 0
-              ? ` Not finished yet: ${waitingOn(unstick.groupId).map(studentName).join(', ')}.`
+              ? ` Not finished yet: ${waitingOn(unstick.groupId).map(displayName).join(', ')}.`
               : ''
           }`}
           onDismiss={() => setUnstick(null)}

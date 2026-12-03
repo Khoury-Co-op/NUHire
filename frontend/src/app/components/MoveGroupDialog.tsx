@@ -8,7 +8,7 @@ import { Card } from '@/app/components/card';
 import { Modal } from '@/app/components/modal';
 import { Spinner } from '@/app/components/spinner';
 import type { LiveStudent } from '@/types';
-import { studentName } from './liveStudent';
+import { displayName } from '@/lib/displayName';
 
 interface MoveGroupDialogProps {
   classId: string;
@@ -47,7 +47,7 @@ function useClassGroupIds(classId: string) {
 }
 
 export function MoveGroupDialog({ classId, student, onDismiss, onMoved }: MoveGroupDialogProps) {
-  const name = studentName(student);
+  const name = displayName(student);
   const from = student.group_id;
   const { groups, failed, retry } = useClassGroupIds(classId);
   const [target, setTarget] = useState<number | null>(null);
