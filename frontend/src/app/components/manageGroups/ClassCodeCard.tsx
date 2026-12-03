@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Button } from '@/app/components/button';
 import Popup from '@/app/components/popup';
 import { API_BASE_URL } from '@/lib/api';
 import type { ClassCode } from '@/types';
@@ -69,13 +70,14 @@ export function ClassCodeCard({ classId }: ClassCodeCardProps) {
       <p className="flex-1 text-sm text-gray-600">
         Students enter this code to join the class. Joining moves a student out of any other class.
       </p>
-      <button
+      <Button
+        variant="brandOutline"
+        size="sm"
         onClick={() => setConfirming(true)}
         disabled={!code || busy}
-        className="rounded-lg border-2 border-red-600 px-4 py-2 font-medium text-red-600 transition-colors hover:bg-red-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
       >
         New code
-      </button>
+      </Button>
       {confirming && (
         <Popup
           headline="Make a new class code?"
