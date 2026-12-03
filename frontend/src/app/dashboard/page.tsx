@@ -4,7 +4,6 @@ import { API_BASE_URL } from '@/lib/api';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import Popup from '@/app/components/popup';
 import { fetchProgress, useProgressManager } from '@/app/components/progress';
 import { STEP_LABEL } from '@/hooks/useProgress';
@@ -24,7 +23,6 @@ const DISABLED_BUTTON =
 const Dashboard = () => {
   const { updateProgress } = useProgressManager();
   const socket = useSocket();
-  const pathname = usePathname();
 
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
   const [progress, setProgress] = useState<Step>('none');
@@ -78,7 +76,6 @@ const Dashboard = () => {
     if (!socket || !user?.email) return;
 
     socket.emit('studentOnline', { studentId: user.email });
-    socket.emit('studentPageChanged', { studentId: user.email, currentPage: pathname });
 
     if (hasUpdatedPageRef.current) return;
 
@@ -97,7 +94,7 @@ const Dashboard = () => {
     };
 
     updateCurrentPage();
-  }, [socket, user?.email, pathname]);
+  }, [socket, user?.email]);
 
   useEffect(() => {
     if (!socket || !user) return;

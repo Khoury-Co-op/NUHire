@@ -41,6 +41,7 @@ export interface Student {
   l_name: string;
   group_id: number | null;
   class: number;
+  affiliation: Affiliation;
 }
 
 /** One team, as the admin UI assembles it: a `GroupsInfo` row plus the roster
@@ -66,6 +67,16 @@ export interface ClassBoard {
 export interface ClassInfo {
   crn: number;
   class_name: string;
+  admin_email: string;
+}
+
+/** A class on the professor dashboard. A list is null when its request failed. */
+export interface ClassOverview {
+  crn: number;
+  students: Student[] | null;
+  groups: number[] | null;
+  jobs: JobOption[] | null;
+  resumes: ResumePdf[] | null;
 }
 
 /** A row of `Moderator`: one teacher on one class. `GET /moderator/crns` and
@@ -224,6 +235,14 @@ export type LiveStudent = Pick<Student, 'id' | 'email' | 'f_name' | 'l_name'> & 
   online: boolean;
 };
 
+/** `GET /groups/barrier-status/:classId/:groupId`: has every present member finished `step`? */
+export interface BarrierStatus {
+  step: string;
+  completedCount: number;
+  totalCount: number;
+  released: boolean;
+}
+
 /** Gemini's notes on one screened resume, as `api/src/models/ScreenerReply.ts` sends them. */
 export interface ScreenerReply {
   /** What fits the posting, each quoting the resume. */
@@ -256,4 +275,26 @@ export interface ScreeningResult {
 export interface PopupMessage {
   headline: string;
   message: string;
+}
+
+/** A candidate in the debrief. `candidateId` is a `Resume_pdfs` id. */
+export interface DebriefCandidate {
+  candidateId: number;
+  name: string;
+}
+
+/** One group's path through the activity, from `GET /debrief`. */
+export interface DebriefGroup {
+  groupId: number;
+  students: number;
+  /** Most yes votes first. */
+  resumeVotes: (DebriefCandidate & { yes: number; voters: number })[];
+  /** Highest total first; a total sums all four ratings over every rater. */
+  interviews: (DebriefCandidate & { total: number; raters: number; noShow: boolean })[];
+  offer: (DebriefCandidate & { status: Offer['status'] }) | null;
+}
+
+export interface ClassDebrief {
+  classId: number;
+  groups: DebriefGroup[];
 }
