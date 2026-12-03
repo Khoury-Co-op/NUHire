@@ -4,10 +4,36 @@ import { Response } from 'express';
 import { Pool } from 'mysql2';
 import { Server as SocketIOServer } from 'socket.io';
 import { AuthRequest } from '../models/AuthRequest';
+import { User } from '../models/User';
+import { VoteKind } from '../models/Vote';
 import { dbErrorStatus } from '../config/database';
 import { castBallot, ensureRound, evaluateVote, professorDecide } from '../config/groupVote';
 import { classVotes, isVoteKind, myVotes, voteState } from '../config/groupVoteState';
 import { isVoteError } from '../config/votes';
+
+// Which vote the caller is asking about: the kind from the URL, and their own
+// group and class from the session, never the URL's. Answers 400 and returns
+// null when either is missing.
+interface CallerVote {
+  kind: VoteKind;
+  classId: number;
+  groupId: number;
+  user: User;
+}
+
+function callerVote(req: AuthRequest, res: Response): CallerVote | null {
+  const { kind } = req.params;
+  const user = req.user!;
+  if (!isVoteKind(kind)) {
+    res.status(400).json({ error: 'Unknown vote' });
+    return null;
+  }
+  if (!user.group_id || !user.class) {
+    res.status(400).json({ error: 'You are not in a group yet' });
+    return null;
+  }
+  return { kind, classId: user.class, groupId: user.group_id, user };
+}
 
 // The HTTP side of the group votes. The socket events in config/socket.ts do
 // the same through the same functions; these are the fallback for a client
@@ -23,19 +49,9 @@ export class VoteController {
   // polling also opens round 1 if nobody has, and settles a revote whose time
   // ran out, so the page recovers even when no socket event ever arrived.
   getVoteState = async (req: AuthRequest, res: Response): Promise<void> => {
-    const { kind } = req.params;
-    const user = req.user!;
-    const groupId = user.group_id;
-    const classId = user.class;
-
-    if (!isVoteKind(kind)) {
-      res.status(400).json({ error: 'Unknown vote' });
-      return;
-    }
-    if (!groupId || !classId) {
-      res.status(400).json({ error: 'You are not in a group yet' });
-      return;
-    }
+    const target = callerVote(req, res);
+    if (!target) return;
+    const { kind, classId, groupId, user } = target;
 
     try {
       if (user.affiliation === 'student') {
@@ -46,9 +62,7 @@ export class VoteController {
         }
       }
       await evaluateVote(this.io, this.db, classId, groupId, kind);
-      const state = await voteState(this.db, classId, groupId, kind);
-      const mine = await myVotes(this.db, classId, groupId, kind, user.id);
-      res.json({ ...state, myVotes: mine });
+      res.json(await this.stateFor(target));
     } catch (err) {
       console.error(`Error reading the ${kind} vote for group ${groupId} in ${classId}:`, err);
       res.status(dbErrorStatus(err)).json({ error: 'Failed to load the group vote' });
@@ -57,19 +71,9 @@ export class VoteController {
 
   // A ballot from the logged-in student. The same as the castGroupVote event.
   castVote = async (req: AuthRequest, res: Response): Promise<void> => {
-    const { kind } = req.params;
-    const user = req.user!;
-    const groupId = user.group_id;
-    const classId = user.class;
-
-    if (!isVoteKind(kind)) {
-      res.status(400).json({ error: 'Unknown vote' });
-      return;
-    }
-    if (!groupId || !classId) {
-      res.status(400).json({ error: 'You are not in a group yet' });
-      return;
-    }
+    const target = callerVote(req, res);
+    if (!target) return;
+    const { kind, classId, groupId, user } = target;
 
     try {
       const refusal = await castBallot(
@@ -83,14 +87,19 @@ export class VoteController {
         res.status(refusal.status).json({ error: refusal.error });
         return;
       }
-      const state = await voteState(this.db, classId, groupId, kind);
-      const mine = await myVotes(this.db, classId, groupId, kind, user.id);
-      res.json({ ...state, myVotes: mine });
+      res.json(await this.stateFor(target));
     } catch (err) {
       console.error(`Error recording a ${kind} ballot from ${user.email}:`, err);
       res.status(dbErrorStatus(err)).json({ error: 'Failed to record your vote' });
     }
   };
+
+  // The vote as the caller's own page shows it, with their own ballot.
+  private async stateFor({ kind, classId, groupId, user }: CallerVote) {
+    const state = await voteState(this.db, classId, groupId, kind);
+    const mine = await myVotes(this.db, classId, groupId, kind, user.id);
+    return { ...state, myVotes: mine };
+  }
 
   // The professor's tiebreak or override. requireClassModerator has already
   // checked that class_id is a class this professor teaches.
