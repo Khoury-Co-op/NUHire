@@ -58,7 +58,7 @@ function StudentDetail({ student, onMove }: { student: LiveStudent; onMove: () =
         </div>
       </div>
       <p className="truncate text-sm text-gray4">{student.email}</p>
-      <Button size="sm" variant="outline" className="w-full" onClick={onMove}>
+      <Button size="sm" variant="secondary" className="w-full" onClick={onMove}>
         Move group
       </Button>
     </div>
@@ -80,7 +80,7 @@ export function StudentsTab({ classId, students, onMoved }: StudentsTabProps) {
 
   return (
     <div className="flex items-start gap-4">
-      <Card className="min-w-0 flex-1 border border-gray1 p-5">
+      <Card className="min-w-0 flex-1 p-5">
         {students.length === 0 ? (
           <p className="py-8 text-center text-gray3">No students are in a group yet.</p>
         ) : (
@@ -127,7 +127,7 @@ export function StudentsTab({ classId, students, onMoved }: StudentsTabProps) {
         )}
       </Card>
 
-      <Card className="sticky top-6 w-[360px] shrink-0 border border-gray1 p-6">
+      <Card className="sticky top-6 w-[360px] shrink-0 p-6">
         {selected ? (
           <StudentDetail student={selected} onMove={() => setMoving(selected)} />
         ) : (

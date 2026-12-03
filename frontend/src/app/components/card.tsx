@@ -3,7 +3,7 @@ import React from 'react';
 // The surfaces the Figma screens use: the dashboard's white cards, the
 // session banner's red-bordered one, and the landing page's grey panel.
 const TONE = {
-  default: 'bg-white',
+  default: 'bg-white border border-gray1',
   highlighted: 'bg-white border-2 border-northeasternRed',
   panel: 'bg-gray0',
 };
@@ -27,7 +27,7 @@ export const Card: React.FC<CardProps> = ({
   ...rest
 }) => (
   <div
-    className={`rounded-2xl shadow-raised ${TONE[tone]} ${PADDING[padding]} ${className}`}
+    className={`rounded-2xl shadow-card ${TONE[tone]} ${PADDING[padding]} ${className}`}
     {...rest}
   >
     {title && <h2 className="text-2xl font-bold text-black mb-2">{title}</h2>}

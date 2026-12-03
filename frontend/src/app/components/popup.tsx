@@ -30,7 +30,7 @@ const Popup = ({
       <p className="text-base text-black mb-6">{message}</p>
       {onConfirm ? (
         <div className="flex gap-4">
-          <Button variant="secondary" className="flex-1" onClick={onDismiss} disabled={busy}>
+          <Button variant="brandOutline" className="flex-1" onClick={onDismiss} disabled={busy}>
             Cancel
           </Button>
           <Button className="flex-1" onClick={onConfirm} busy={busy}>

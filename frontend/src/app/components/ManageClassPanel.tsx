@@ -78,7 +78,7 @@ function StudentsAndGroups({
           {plural(students.length, 'student')} · {plural(groups.length, 'group')} ·{' '}
           {unassigned.length} unassigned
         </p>
-        <Button size="sm" variant="secondary" onClick={() => router.push('/grouping')}>
+        <Button size="sm" variant="brandOutline" onClick={() => router.push('/grouping')}>
           Edit groups
         </Button>
       </div>
@@ -116,7 +116,7 @@ function JobsAndResumes({
         <p className="text-gray4">
           {plural(jobs.length, 'job')} · {plural(resumes.length, 'résumé')} in this class
         </p>
-        <Button size="sm" variant="secondary" onClick={() => router.push('/new-pdf')}>
+        <Button size="sm" variant="brandOutline" onClick={() => router.push('/new-pdf')}>
           Manage jobs &amp; résumés
         </Button>
       </div>
@@ -163,7 +163,7 @@ export function ManageClassPanel({
   const router = useRouter();
   const [tab, setTab] = useState<'students' | 'sessions' | 'jobs' | 'settings'>('students');
   return (
-    <Card id="manage-class" className="mt-6 p-6 border border-gray1">
+    <Card id="manage-class" className="mt-6 p-6">
       <div className="flex items-start justify-between gap-4 mb-4">
         <div>
           <p className="text-sm text-gray3">Managing</p>
@@ -215,7 +215,7 @@ export function ManageClassPanel({
                   action={
                     <Button
                       size="sm"
-                      variant="secondary"
+                      variant="brandOutline"
                       onClick={() => router.push('/adminFacts')}
                     >
                       Edit facts

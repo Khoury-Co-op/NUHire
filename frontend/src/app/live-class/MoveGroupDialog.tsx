@@ -73,7 +73,7 @@ export function MoveGroupDialog({ classId, student, onDismiss, onMoved }: MoveGr
     picker = (
       <div className="flex items-center gap-3">
         <p className="text-black">The groups could not be loaded.</p>
-        <Button size="sm" variant="secondary" onClick={retry}>
+        <Button size="sm" variant="brandOutline" onClick={retry}>
           Retry
         </Button>
       </div>
@@ -122,7 +122,7 @@ export function MoveGroupDialog({ classId, student, onDismiss, onMoved }: MoveGr
           </p>
         )}
         <div className="flex gap-4">
-          <Button variant="secondary" className="flex-1" onClick={onDismiss} disabled={moving}>
+          <Button variant="brandOutline" className="flex-1" onClick={onDismiss} disabled={moving}>
             Cancel
           </Button>
           <Button className="flex-1" onClick={move} disabled={target === null} busy={moving}>

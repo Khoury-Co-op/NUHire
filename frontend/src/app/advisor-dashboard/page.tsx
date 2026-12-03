@@ -30,7 +30,7 @@ function ClassCard({
     <Card
       tone={selected ? 'highlighted' : 'default'}
       aria-current={selected ? 'true' : undefined}
-      className={`flex flex-col gap-4 p-6 ${selected ? '' : 'border border-gray1'}`}
+      className="flex flex-col gap-4 p-6"
     >
       <div className="flex items-center justify-between">
         <span className="px-2.5 py-0.5 rounded-full bg-gray0 border border-gray1 text-xs text-gray4">
@@ -54,7 +54,7 @@ function ClassCard({
         >
           Open live view
         </Button>
-        <Button size="sm" variant="outline" className="w-full" onClick={onManage}>
+        <Button size="sm" variant="secondary" className="w-full" onClick={onManage}>
           Manage class
         </Button>
       </div>
@@ -103,12 +103,12 @@ const Dashboard = () => {
 
         <section aria-label="Classes" className="mt-6">
           {loading && classes.length === 0 ? (
-            <Card className="flex flex-col items-center gap-3 py-12 border border-gray1">
+            <Card className="flex flex-col items-center gap-3 py-12">
               <Spinner label="Loading your classes" />
               <p className="text-gray3">Loading your classes…</p>
             </Card>
           ) : error ? (
-            <Card className="flex flex-col items-center gap-4 py-12 border border-gray1 text-center">
+            <Card className="flex flex-col items-center gap-4 py-12 text-center">
               <p className="text-black font-semibold">Your classes could not be loaded.</p>
               <p className="text-sm text-gray3">Check your connection and try again.</p>
               <Button size="sm" onClick={retry}>
@@ -142,11 +142,11 @@ const Dashboard = () => {
           <ManageClassPanel overview={selected} onRetry={retry} refreshing={loading} />
         )}
 
-        <Card className="mt-6 p-6 border border-gray1">
+        <Card className="mt-6 p-6">
           <h2 className="text-lg font-semibold text-black">Past sessions</h2>
           <div className="mt-3 border-t border-gray1 pt-6 pb-2 text-center">
             <p className="text-gray3">No past sessions yet.</p>
-            <p className="text-sm text-gray2">Finished sessions will be listed here.</p>
+            <p className="text-sm text-gray3">Finished sessions will be listed here.</p>
           </div>
         </Card>
       </main>

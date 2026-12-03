@@ -1,42 +1,39 @@
 import React from 'react';
 import { Spinner } from './spinner';
 
-// The variants of the Figma library's BTN components, plus the ones the
-// screens use. Rect variants have 8px corners, pill variants are fully round.
+// The kinds of the NUHire UI library's Button, plus the group-picker pills.
+// Every kind has 10px corners and 15px bold text; the outlined ones a 1px border.
 export type ButtonVariant =
   | 'primary' // red fill
-  | 'secondary' // red outline
-  | 'outline' // grey outline, e.g. "Not now"
+  | 'secondary' // white, grey border, e.g. "Manage class"
+  | 'brandOutline' // white, red border and text
   | 'neutral' // grey pill
-  | 'neutralActive' // the selected grey pill
-  | 'outlineRed'; // red outline pill, e.g. "Help"
+  | 'neutralActive'; // the selected grey pill
 
 const VARIANT: Record<ButtonVariant, { pill: boolean; colors: string }> = {
-  primary: { pill: false, colors: 'bg-northeasternRed text-white shadow-raised' },
-  secondary: { pill: false, colors: 'border-2 border-northeasternRed text-northeasternRed' },
-  outline: { pill: false, colors: 'border-2 border-gray3 bg-white text-gray3 shadow-raised' },
-  neutral: { pill: true, colors: 'border-2 border-gray4 text-gray4 shadow-pill' },
-  neutralActive: { pill: true, colors: 'border-2 border-gray3 bg-gray4 text-white' },
-  outlineRed: {
-    pill: true,
-    colors: 'border-2 border-northeasternRed bg-white text-northeasternRed shadow-raised',
+  primary: { pill: false, colors: 'bg-northeasternRed text-white hover:bg-red-700' },
+  secondary: { pill: false, colors: 'border border-gray1 bg-white text-gray-900 hover:bg-gray0' },
+  brandOutline: {
+    pill: false,
+    colors: 'border border-northeasternRed bg-white text-northeasternRed hover:bg-red-50',
   },
+  neutral: { pill: true, colors: 'border border-gray4 bg-white text-gray4 hover:bg-gray0' },
+  neutralActive: { pill: true, colors: 'border border-gray4 bg-gray4 text-white' },
 };
 
-// A disabled button of any variant is greyed out, as the screens draw "View".
-const DISABLED = 'bg-gray1 text-gray2 cursor-not-allowed';
+// Disabled looks the same for every kind, as the library draws it.
+const DISABLED = 'bg-gray-100 text-gray2 cursor-not-allowed';
 
-// md is the library's 40px button with 24px text; sm is the compact one the
-// screens use inside cards ("+ Resume").
+// md is the library's 48px button; sm is the compact one the screens use
+// inside cards and rows.
 const SIZE = {
-  md: 'h-10 px-4 text-2xl',
-  sm: 'p-2.5 text-base',
+  md: 'px-5 py-3',
+  sm: 'px-4 py-2',
 };
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: keyof typeof SIZE;
-  // Drawn 16px from the label, as in the library's BTN Main.
   icon?: React.ReactNode;
   // Disables the button and shows a spinner, for a request in flight.
   busy?: boolean;
@@ -54,17 +51,14 @@ export const Button: React.FC<ButtonProps> = ({
   ...rest
 }) => {
   const { pill, colors } = VARIANT[variant];
-  const shape = pill ? 'rounded-full' : 'rounded-lg';
-  // A busy button keeps its colours; it is working, not unavailable. The
-  // library draws hover and pressed as an inset shadow in place of the raised one.
-  const state = disabled
-    ? DISABLED
-    : `${colors} ${busy ? 'cursor-wait' : 'hover:shadow-pressed active:shadow-pressed'}`;
+  const shape = pill ? 'rounded-full' : 'rounded-[10px]';
+  // A busy button keeps its colours; it is working, not unavailable.
+  const state = disabled ? DISABLED : `${colors} ${busy ? 'cursor-wait' : ''}`;
   return (
     <button
       type={type}
       disabled={disabled || busy}
-      className={`inline-flex items-center justify-center gap-4 font-medium whitespace-nowrap transition-shadow ${shape} ${SIZE[size]} ${state} ${className}`}
+      className={`inline-flex items-center justify-center gap-2.5 text-[15px] leading-6 font-bold whitespace-nowrap transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-northeasternRed ${shape} ${SIZE[size]} ${state} ${className}`}
       {...rest}
     >
       {busy ? <Spinner size="sm" label="Working" /> : icon}

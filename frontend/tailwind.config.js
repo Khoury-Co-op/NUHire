@@ -130,7 +130,6 @@ module.exports = {
         // Figma's card elevation: a 1px contact shadow under a soft 18px one.
         card: '0 1px 2px rgba(20, 22, 27, 0.04), 0 6px 18px rgba(20, 22, 27, 0.06)',
         raised: '0 4px 2px rgba(0, 0, 0, 0.25)',
-        pill: '0 4px 4px rgba(0, 0, 0, 0.25)',
         // Hover and pressed: the library swaps the raised shadow for this.
         pressed: 'inset 0 4px 4px rgba(0, 0, 0, 0.25)',
       },
