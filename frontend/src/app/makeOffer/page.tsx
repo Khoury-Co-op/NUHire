@@ -2,7 +2,6 @@
 export const dynamic = 'force-dynamic';
 import { useState, useEffect } from 'react';
 import { useSocket } from '@/app/components/socketContext';
-import { usePathname } from 'next/navigation';
 import { useProgress } from '@/hooks/useProgress';
 import Popup from '@/app/components/popup';
 import Instructions from '@/app/components/instructions';
@@ -47,7 +46,6 @@ export default function MakeOffer() {
     headline: string;
     message: string;
   } | null>(null);
-  const pathname = usePathname();
   const [offerPending, setOfferPending] = useState(false);
   const [resumes, setResumes] = useState<ResumePdf[]>([]);
   const [interviews, setInterviews] = useState<InterviewRating[]>([]);
@@ -248,12 +246,8 @@ export default function MakeOffer() {
   useEffect(() => {
     if (user && user.email) {
       socket?.emit('studentOnline', { studentId: user.email });
-      socket?.emit('studentPageChanged', {
-        studentId: user.email,
-        currentPage: pathname,
-      });
     }
-  }, [user, pathname]);
+  }, [user]);
 
   useEffect(() => {
     if (!user?.group_id) return;
