@@ -2,6 +2,7 @@
 export const dynamic = 'force-dynamic';
 import { API_BASE_URL } from '@/lib/api';
 import Link from 'next/link';
+import { buttonClass } from '@/app/components/button';
 import React, { useEffect, useRef, useState } from 'react';
 import NavbarAdmin from '@/app/components/navbar-admin';
 import Popup from '@/app/components/popup';
@@ -202,10 +203,7 @@ const LiveClass = () => {
           </div>
           <div className="flex items-end gap-3">
             {selectedClass && (
-              <Link
-                href={`/present?class=${selectedClass}`}
-                className="px-4 py-2 rounded-full border-2 border-red-600 text-red-600 font-medium hover:bg-red-600 hover:text-white"
-              >
+              <Link href={`/present?class=${selectedClass}`} className={buttonClass('secondary')}>
                 Present mode
               </Link>
             )}

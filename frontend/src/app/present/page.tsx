@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from '@/app/components/AuthContext';
+import { buttonClass } from '@/app/components/button';
 import NuhireLogo from '@/app/components/NuhireLogo';
 import { PageLoader, Spinner } from '@/app/components/spinner';
 import { API_BASE_URL } from '@/lib/api';
@@ -104,7 +105,7 @@ export default function PresentMode() {
         <NuhireLogo />
         <span className="text-lg text-gray-600">Class debrief{crn ? ` · CRN ${crn}` : ''}</span>
         <div className="flex-1" />
-        <Link href={exitHref} className={PILL}>
+        <Link href={exitHref} className={buttonClass('secondary')}>
           Exit present mode
         </Link>
       </header>
