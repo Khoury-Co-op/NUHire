@@ -2,15 +2,19 @@
 import React, { useEffect, useState } from 'react';
 import NavbarAdmin from '@/app/components/navbar-admin'; // Importing the admin navbar component
 import { useSocket } from '@/app/components/socketContext'; // Importing custom hook to use socket context
+import { useAuth } from '@/app/components/AuthContext';
+import { useModeratorClassList } from '@/hooks/useModeratorClassList';
 import { API_BASE_URL } from '@/lib/api';
-import type { ClassInfo } from '@/types';
 
 export default function AdminFactsPage() {
-  const [classes, setClasses] = useState<ClassInfo[]>([]);
+  const { user } = useAuth();
   const [selectedClass, setSelectedClass] = useState<string>('');
   const [facts, setFacts] = useState(['', '', '']);
-  const [loading, setLoading] = useState(true);
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
+  const { classes, loading } = useModeratorClassList(
+    user?.affiliation === 'admin' ? user.email : undefined,
+    setPopup
+  );
   const [currentFacts, setCurrentFacts] = useState<{
     one: string;
     two: string;
@@ -18,29 +22,7 @@ export default function AdminFactsPage() {
   } | null>(null);
   const socket = useSocket();
 
-  useEffect(() => {
-    const fetchClasses = async () => {
-      try {
-        const userRes = await fetch(`${API_BASE_URL}/auth/user`, { credentials: 'include' });
-        const userData = await userRes.json();
-        if (userRes.ok && userData.email && userData.affiliation === 'admin') {
-          const res = await fetch(`${API_BASE_URL}/moderator/classes-full/${userData.email}`, {
-            credentials: 'include',
-          });
-          if (res.ok) {
-            const data = await res.json();
-            setClasses(data);
-          }
-        }
-      } catch (error) {
-        setPopup({ headline: 'Error', message: 'Failed to fetch classes.' });
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchClasses();
-  }, []);
-
+  // Fetch current saved facts for the selected class
   useEffect(() => {
     if (!selectedClass) {
       setCurrentFacts(null);
