@@ -92,7 +92,7 @@ function GroupRow({
     <li className="grid grid-cols-[72px_minmax(0,1fr)_minmax(0,220px)_auto] items-center gap-3 py-1.5">
       <span className="text-sm font-semibold text-black">Group {group.groupId}</span>
       <span
-        className="h-2.5 rounded-full bg-gray-200/60 overflow-hidden"
+        className="h-2.5 rounded-full bg-gray-100 overflow-hidden"
         role="progressbar"
         aria-label={`Group ${group.groupId} progress`}
         aria-valuemin={0}
@@ -100,11 +100,11 @@ function GroupRow({
         aria-valuenow={Math.round(progressOf(group.step) * 100)}
       >
         <span
-          className={`block h-full rounded-full ${flagged ? 'bg-yellow-600' : 'bg-neu-red'}`}
+          className={`block h-full rounded-full ${flagged ? 'bg-warning-700' : 'bg-neu-red'}`}
           style={{ width: `${Math.max(4, progressOf(group.step) * 100)}%` }}
         />
       </span>
-      <span className={`truncate text-xs ${flagged ? 'text-yellow-800' : 'text-gray-500'}`}>
+      <span className={`truncate text-xs ${flagged ? 'text-warning-700' : 'text-gray-500'}`}>
         {where}
       </span>
       {group.canUnstick && group.next ? (
@@ -130,10 +130,10 @@ function AttentionItem({
   onUnstick: (group: GroupSummary) => void;
 }) {
   return (
-    <li className="flex items-center justify-between gap-3 rounded-lg bg-yellow-50 px-3 py-2.5">
+    <li className="flex items-center justify-between gap-3 rounded-lg bg-warning-50 px-3 py-2.5">
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold text-black">{item.title}</p>
-        <p className="truncate text-xs text-yellow-800">{item.detail}</p>
+        <p className="truncate text-xs text-warning-700">{item.detail}</p>
       </div>
       {item.kind === 'group' && item.group.canUnstick && item.group.next && (
         <Button size="sm" variant="neutral" onClick={() => onUnstick(item.group)}>
