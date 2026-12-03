@@ -228,6 +228,14 @@ export type LiveStudent = Pick<Student, 'id' | 'email' | 'f_name' | 'l_name'> & 
   online: boolean;
 };
 
+/** `GET /groups/barrier-status/:classId/:groupId`: has every present member finished `step`? */
+export interface BarrierStatus {
+  step: string;
+  completedCount: number;
+  totalCount: number;
+  released: boolean;
+}
+
 /** Gemini's notes on one screened resume, as `api/src/models/ScreenerReply.ts` sends them. */
 export interface ScreenerReply {
   /** What fits the posting, each quoting the resume. */
