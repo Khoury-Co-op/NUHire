@@ -51,21 +51,25 @@ const STATUS_CHIP: Record<StageStatus, { label: string; kind: ChipKind }> = {
 
 function StageCard({ index, here, status }: { index: number; here: number; status: StageStatus }) {
   const chip = STATUS_CHIP[status];
+  // As the Figma frame draws them: the current step white with a red border,
+  // the others filled grey, and a step nobody has reached greyed out.
   return (
     <div
-      className={`flex flex-col gap-1 rounded-xl p-4 ${
-        status === 'active' ? 'border-2 border-neu-red' : 'border border-gray-200'
+      className={`flex flex-col items-start gap-2 rounded-xl p-4 ${
+        status === 'active' ? 'border-2 border-neu-red bg-white' : 'bg-gray-50'
       }`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-sm font-semibold text-black">
-          {index + 1} · {SESSION_STAGES[index].label}
-        </p>
-        <span className="shrink-0">
-          <Chip kind={chip.kind}>{chip.label}</Chip>
-        </span>
-      </div>
-      <p className="text-xs text-gray-500">{here === 1 ? '1 student here' : `${here} here`}</p>
+      <Chip kind={chip.kind}>{chip.label}</Chip>
+      <p
+        className={`text-[15px] font-bold leading-6 ${
+          status === 'ahead' ? 'text-gray-500' : 'text-black'
+        }`}
+      >
+        {index + 1} · {SESSION_STAGES[index].label}
+      </p>
+      <p className="text-[13px] leading-5 text-gray-500">
+        {here === 1 ? '1 student here' : `${here} here`}
+      </p>
     </div>
   );
 }
