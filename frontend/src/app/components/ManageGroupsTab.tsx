@@ -17,6 +17,7 @@ import { useOffers } from './manageGroups/useOffers';
 import { useAuth } from './AuthContext';
 import type { JobOption, Student } from '@/types';
 import { API_BASE_URL } from '@/lib/api';
+import { Spinner } from './spinner';
 
 export function ManageGroupsTab() {
   const { user, loading: userloading } = useAuth();
@@ -762,7 +763,7 @@ export function ManageGroupsTab() {
         <div className="max-w-7xl mx-auto p-4">
           <div className="bg-white rounded-lg shadow-lg p-6">
             <div className="flex items-center justify-center h-40">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+              <Spinner />
               <span className="ml-2 text-gray-600">Loading...</span>
             </div>
           </div>
@@ -814,7 +815,7 @@ export function ManageGroupsTab() {
                 >
                   {isCreatingGroup ? (
                     <div className="flex items-center">
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-500 mr-2"></div>
+                      <Spinner size="sm" className="mr-2" />
                       Creating...
                     </div>
                   ) : (
@@ -830,7 +831,7 @@ export function ManageGroupsTab() {
                     >
                       {isStartingAll ? (
                         <div className="flex items-center">
-                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-500 mr-2"></div>
+                          <Spinner size="sm" className="mr-2" />
                           Starting All...
                         </div>
                       ) : (
@@ -930,7 +931,7 @@ export function ManageGroupsTab() {
           {selectedClass && isLoadingGroups && (
             <div className="flex items-center justify-center h-64">
               <div className="text-center">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-4 border-red-600 mx-auto mb-4"></div>
+                <Spinner className="mb-4" />
                 <p className="text-gray-600">Loading group information...</p>
               </div>
             </div>

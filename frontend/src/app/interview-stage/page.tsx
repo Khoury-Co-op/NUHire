@@ -603,7 +603,7 @@ export default function Interview() {
           <div className="bg-white p-8 rounded-lg shadow-lg">
             <h1 className="text-2xl font-bold text-center mb-6">Interview Stage</h1>
             <div className="flex flex-col items-center justify-center py-12">
-              <div className="w-20 h-20 border-t-4 border-neu-red border-solid rounded-full animate-spin mb-6"></div>
+              <Spinner className="mb-6" />
               <p className="text-lg font-semibold text-black mb-2">Loading Interview Videos...</p>
               <p className="text-sm text-gray-600">
                 Please wait while we fetch the candidate interviews

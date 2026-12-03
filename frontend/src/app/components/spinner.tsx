@@ -5,11 +5,11 @@ interface SpinnerProps {
   // Extra classes for spacing at the call site, e.g. "mb-4".
   className?: string;
   label?: string;
-  // md is the design system's Spinner Circle; sm fits inside a button.
+  // md is the design system's Spinner Circle; sm is the Button's 20px ring.
   size?: 'md' | 'sm';
 }
 
-const SPINNER_PX = { md: 56, sm: 20 };
+const SPINNER_PX = { md: 56, sm: 23 };
 
 // The Figma library's "Spinner Circle": a grey track with a dark arc a tenth of
 // the way round. The paths are Figma's, drawn on a 56px box because the 48px
