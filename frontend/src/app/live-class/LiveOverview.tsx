@@ -3,9 +3,8 @@
 import React, { useRef, useState } from 'react';
 import { Button } from '@/app/components/button';
 import { Card } from '@/app/components/card';
-import { STEP_LABEL } from '@/hooks/useProgress';
+import { SESSION_STAGES } from '@/app/components/session/sessionSteps';
 import {
-  STAGES,
   classStats,
   needsAttention,
   progressOf,
@@ -59,7 +58,7 @@ function StageCard({ index, here, status }: { index: number; here: number; statu
     >
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm font-semibold text-black">
-          {index + 1} · {STAGES[index].label}
+          {index + 1} · {SESSION_STAGES[index].label}
         </p>
         <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${chip.className}`}>
           {chip.label}
@@ -81,7 +80,9 @@ function GroupRow({
 }) {
   const stage = stageOf(group.step);
   const where =
-    stage < STAGES.length ? `Step ${stage + 1} · ${STEP_LABEL[group.step]}` : 'Finished';
+    stage < SESSION_STAGES.length
+      ? `Step ${stage + 1} · ${SESSION_STAGES[stage].label}`
+      : 'Finished';
   return (
     <li className="grid grid-cols-[72px_minmax(0,1fr)_minmax(0,220px)_auto] items-center gap-3 py-1.5">
       <span className="text-sm font-semibold text-black">Group {group.groupId}</span>
@@ -210,7 +211,7 @@ export function LiveOverview({
       <Card className="p-4">
         <h2 className="mb-3 text-base font-semibold text-black">Steps</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {STAGES.map((stage, index) => (
+          {SESSION_STAGES.map((stage, index) => (
             <StageCard
               key={stage.label}
               index={index}

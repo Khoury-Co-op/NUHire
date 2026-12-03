@@ -1,22 +1,19 @@
 import { STEP_ORDER } from '@/hooks/useProgress';
 import type { LiveStudent, Step } from '@/types';
 import { displayName } from '@/lib/displayName';
+import { SESSION_STAGES } from '@/app/components/session/sessionSteps';
 
-// The four steps a student sees in the session header, and which Progress
-// steps fall under each. 'employer' is past all four: the group is finished.
-export const STAGES: { label: string; steps: Step[] }[] = [
-  { label: 'Job description', steps: ['none', 'job_description'] },
-  { label: 'Résumé screen', steps: ['res_1', 'res_2'] },
-  { label: 'Interviews', steps: ['interview'] },
-  { label: 'Final pick', steps: ['offer'] },
-];
-
-export const FINISHED = STAGES.length;
+// The four steps are the student header's own list, so both screens name them
+// the same. Two rules are the Overview's: a student who has not started counts
+// on step 1, and 'employer', which the header files under the final pick, is
+// past all four here, so the group reads as finished.
+export const FINISHED = SESSION_STAGES.length;
 
 /** 0 to 3 for the four steps, 4 once the group is through the final pick. */
 export const stageOf = (step: Step | null): number => {
-  const index = STAGES.findIndex((stage) => stage.steps.includes(step ?? 'none'));
-  return index === -1 ? FINISHED : index;
+  if (step === 'employer') return FINISHED;
+  const index = SESSION_STAGES.findIndex((stage) => stage.steps.includes(step ?? 'none'));
+  return index === -1 ? 0 : index;
 };
 
 /** How far through the activity a step is, 0 at the start and 1 when finished. */
@@ -152,8 +149,8 @@ export const classStats = (students: LiveStudent[], groups: GroupSummary[]): Cla
   const reached = students
     .filter((student) => student.present_at !== null)
     .map((student) => stageOf(student.step));
-  const perStage = STAGES.map((_, stage) => reached.filter((r) => r === stage).length);
-  const stageStatus = STAGES.map((_, stage): StageStatus => {
+  const perStage = SESSION_STAGES.map((_, stage) => reached.filter((r) => r === stage).length);
+  const stageStatus = SESSION_STAGES.map((_, stage): StageStatus => {
     if (perStage[stage] > 0) return 'active';
     if (reached.length > 0 && reached.every((r) => r > stage)) return 'done';
     return 'ahead';
