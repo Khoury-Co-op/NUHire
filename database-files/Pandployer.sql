@@ -42,6 +42,7 @@ CREATE TABLE `Candidates` (
 -- res-review-group. It used to live only in React state, so a refresh reset it
 -- to nothing and a student who had already confirmed could not confirm again.
 -- Added by migrations/004-group-confirmations.sql; keep the two in step.
+-- Nothing writes it since res-review-group was removed (migrations/016).
 --
 
 DROP TABLE IF EXISTS `GroupConfirmations`;
@@ -75,7 +76,7 @@ CREATE TABLE `Step_Completion` (
   `student_id` int NOT NULL,
   `class` int NOT NULL,
   `group_id` int NOT NULL,
-  `step` enum('none','job_description','res_1','res_2','interview','offer','employer') NOT NULL,
+  `step` enum('none','job_description','res_1','interview','offer','employer') NOT NULL,
   `completed_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`student_id`, `class`, `group_id`, `step`),
   KEY `barrier_lookup` (`class`, `group_id`, `step`),
@@ -416,7 +417,7 @@ DROP TABLE IF EXISTS `Progress`;
 CREATE TABLE `Progress` (
   `crn` int NOT NULL,
   `group_id` int NOT NULL,
-  `step` enum('none','job_description','res_1','res_2','interview','offer','employer') DEFAULT NULL,
+  `step` enum('none','job_description','res_1','interview','offer','employer') DEFAULT NULL,
   `email` varchar(45) NOT NULL,
   PRIMARY KEY (`email`),
   UNIQUE KEY `email_UNIQUE` (`email`)
@@ -437,15 +438,9 @@ CREATE TABLE `Resume` (
   `timespent` int NOT NULL,
   `resume_number` int NOT NULL,
   `vote` enum('yes','no','unanswered') NOT NULL,
-  -- GROUP-level, not per student, despite the per-student row grain. `checked`
-  -- is "this group shortlisted this resume": the `check` socket handler updates
-  -- every row for (group_id, class, resume_number) with no student_id, so one
-  -- member ticking the box ticks it for the team, which is the point. The value
-  -- is therefore duplicated across the group's rows.
-  -- Read it as MAX(checked) GROUP BY resume_number. Taking it off a single row
-  -- is how a student who votes after the group shortlisted a resume — their new
-  -- row carries the DEFAULT 0 — unticks it for everyone. migrations/003 brings
-  -- existing rows back into line.
+  -- The group shortlist tick from res-review-group. Nothing writes it since
+  -- that page was removed (migrations/016): a group's shortlist is ranked from
+  -- `vote` instead, in decidedShortlist (api/src/config/groupVoteState.ts).
   `checked` tinyint(1) NOT NULL DEFAULT '0',
   `id` int NOT NULL AUTO_INCREMENT,
   PRIMARY KEY (`id`),
@@ -499,7 +494,7 @@ CREATE TABLE `Users` (
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `group_id` int DEFAULT NULL,
   `class` int DEFAULT NULL,
-  `current_page` enum('dashboard','resumepage','resumepage2','jobdes','interviewpage','makeofferpage') DEFAULT NULL,
+  `current_page` enum('dashboard','resumepage','jobdes','interviewpage','makeofferpage') DEFAULT NULL,
   `seen` tinyint NOT NULL DEFAULT '0',
   `present_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),

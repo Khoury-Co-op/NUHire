@@ -117,7 +117,7 @@ frontend/src/app/
   page.tsx                    landing
   about/ instructions/        first-time intro
   dashboard/                  student hub, defines the step list
-  jobdes/ res-review/ res-review-group/ interview-stage/ makeOffer/
+  jobdes/ res-review/ interview-stage/ makeOffer/
   employerPanel/              stub
   waitingGroup/               "waiting for your teacher"
   advisor-dashboard/          professor hub
@@ -303,7 +303,7 @@ the previous version; see `api/.env.example`.
 This is the core group mechanic and the thing most likely to break a live class.
 
 **Every member of a group must finish their own resume review before
-`res-review-group` opens.** The step constant is
+the interviews open.** The step constant is
 `RES_REVIEW_BARRIER_STEP = 'res_1'` (`socket.ts:44`).
 
 It used to live in a plain JavaScript object in process memory. An API restart
@@ -329,8 +329,8 @@ Then:
   professor starts that group, keeping whoever is connected at that moment. A
   student on the roster who never logs in is not waited for. The first query is
   `presentMembers` (`socket.ts`), and every gate counts through it, including
-  `GET /interview/group-size`, which the res-review-group, interview and offer
-  pages compare against. That endpoint falls back to the whole roster while
+  `GET /interview/group-size`, which the interview and offer pages compare
+  against. That endpoint falls back to the whole roster while
   nobody in the group is stamped, so it never reports 0 for a real group.
 - Only completions belonging to a **current** member count. A student moved to
   another group mid-class leaves a row behind, and counting it would release a

@@ -3,15 +3,14 @@ import { Router } from 'express';
 import { Pool } from 'mysql2';
 import { ResumeController } from '../controller/resume.controller';
 import { requireAuth, requireClassModerator } from '../middleware/auth.middleware';
-import { Server as SocketIOServer } from 'socket.io';
 import { Screens } from '../config/screeningQueue';
 import { PrismaDb } from '../config/database';
 import { ResumePackController } from '../controller/resumePack.controller';
 import { createResumePackRepository } from '../repository/resumePack.repository';
 
-export default (db: Pool, prisma: PrismaDb, io: SocketIOServer, screens: Screens): Router => {
+export default (db: Pool, prisma: PrismaDb, screens: Screens): Router => {
   const router = Router();
-  const resumeController = new ResumeController(db, io, screens);
+  const resumeController = new ResumeController(db, screens);
   const packController = new ResumePackController(createResumePackRepository(prisma), screens);
 
   router.get('/', requireAuth, resumeController.getAllResumePdfs);

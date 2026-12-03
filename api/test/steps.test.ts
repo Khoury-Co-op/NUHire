@@ -7,7 +7,7 @@ import { decideStep, isStep } from '../src/config/steps';
 
 describe('decideStep', () => {
   it('allows moving exactly one step forward', () => {
-    expect(decideStep('res_1', 'res_2')).toBe('allow');
+    expect(decideStep('res_1', 'interview')).toBe('allow');
     expect(decideStep('interview', 'offer')).toBe('allow');
   });
 
@@ -18,12 +18,12 @@ describe('decideStep', () => {
   });
 
   it('rejects skipping ahead', () => {
-    expect(decideStep('job_description', 'res_2')).toBe('reject');
+    expect(decideStep('job_description', 'interview')).toBe('reject');
     expect(decideStep('res_1', 'offer')).toBe('reject');
   });
 
   it('ignores the same or an earlier step', () => {
-    expect(decideStep('res_2', 'res_2')).toBe('noop');
+    expect(decideStep('interview', 'interview')).toBe('noop');
     expect(decideStep('offer', 'res_1')).toBe('noop');
   });
 
@@ -35,7 +35,7 @@ describe('decideStep', () => {
   it('accepts any step after a group or section change', () => {
     expect(decideStep('offer', 'res_1', true)).toBe('allow');
     expect(decideStep('job_description', 'interview', true)).toBe('allow');
-    expect(decideStep('res_2', 'res_2', true)).toBe('allow');
+    expect(decideStep('interview', 'interview', true)).toBe('allow');
   });
 
   it('still rejects an unknown step after a move', () => {

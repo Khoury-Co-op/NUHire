@@ -14,8 +14,9 @@ describe('stageStates', () => {
     expect(stageStates('none')).toEqual(['upcoming', 'upcoming', 'upcoming', 'upcoming']);
   });
 
-  it('keeps the group shortlist inside resume review', () => {
-    expect(stageStates('res_2')).toEqual(['done', 'current', 'upcoming', 'upcoming']);
+  it('moves from resume review straight to interviews', () => {
+    expect(stageStates('res_1')).toEqual(['done', 'current', 'upcoming', 'upcoming']);
+    expect(stageStates('interview')).toEqual(['done', 'done', 'current', 'upcoming']);
   });
 
   it('shows the final pick as current once the offer is out', () => {

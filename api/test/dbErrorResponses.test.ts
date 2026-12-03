@@ -72,7 +72,7 @@ const req = {
 
 const io = {} as SocketIOServer;
 const db = failingDb();
-const resume = new ResumeController(db, io, fakeScreens().screens);
+const resume = new ResumeController(db, fakeScreens().screens);
 const offer = new OfferController(db);
 const job = new JobController(db, io, fakeScreens().screens);
 const moderator = new ModeratorController(db, {} as PdfTextRepository);
@@ -81,7 +81,6 @@ type Handler = (req: AuthRequest, res: Response) => unknown;
 
 const handlers: [string, Handler][] = [
   ['resume.getResumesByStudent', resume.getResumesByStudent],
-  ['resume.getResumesByGroup', resume.getResumesByGroup],
   ['resume.getAllResumePdfs', resume.getAllResumePdfs],
   ['resume.getResumePdfById', resume.getResumePdfById],
   ['offer.createOffer', offer.createOffer],

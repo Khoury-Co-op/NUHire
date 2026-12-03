@@ -2,7 +2,7 @@
 export const dynamic = 'force-dynamic';
 import { API_BASE_URL } from '@/lib/api';
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
-import { useProgress } from '@/hooks/useProgress';
+import { STEP_LABEL, STEP_TO_ROUTE, useProgress } from '@/hooks/useProgress';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
 import { Document, Page, pdfjs } from 'react-pdf';
@@ -17,7 +17,7 @@ import { useAuth } from '@/app/components/AuthContext';
 import { useCurrentPage } from '@/hooks/useCurrentPage';
 import { useJobDescription } from '@/hooks/useJobDescription';
 import { PageLoader, Spinner } from '@/app/components/spinner';
-import type { BarrierStatus } from '@/types';
+import type { BarrierStatus, Step } from '@/types';
 import { useShowInstructionsListener } from '@/hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
@@ -42,6 +42,9 @@ type SavedDecision = {
   resume_number: number;
   vote: 'yes' | 'no' | 'unanswered';
 };
+
+// Where the group goes once every member has finished their own review.
+const NEXT_STEP: Step = 'interview';
 
 // Every localStorage key is scoped by user id, because a shared lab machine
 // would otherwise hand one student's counters and queued votes to the next.
@@ -298,16 +301,16 @@ export default function ResumesPage() {
       if (
         groupId === user.group_id &&
         classId === user.class &&
-        targetPage === '/res-review-group'
+        targetPage === STEP_TO_ROUTE[NEXT_STEP]
       ) {
         // Wait for the write so the next page's POST is one step ahead, not
         // a skip. Navigate even if it failed so the student is not stranded.
         try {
-          await updateProgress(user, 'res_2');
+          await updateProgress(user, NEXT_STEP);
         } catch (err) {
           console.error('Error updating progress while moving group:', err);
         }
-        localStorage.setItem('progress', 'res_2');
+        localStorage.setItem('progress', NEXT_STEP);
         // The saved counters survive until the student leaves, so this path has
         // to clear them too or a return visit restores a finished review.
         clearSavedProgress(String(user.id));
@@ -527,15 +530,15 @@ export default function ResumesPage() {
       }
     }
 
-    await updateProgress(user, 'res_2');
-    localStorage.setItem('progress', 'res_2');
+    await updateProgress(user, NEXT_STEP);
+    localStorage.setItem('progress', NEXT_STEP);
     clearSavedProgress(String(user.id));
-    window.location.href = '/res-review-group';
+    window.location.href = STEP_TO_ROUTE[NEXT_STEP];
 
     socket.emit('moveGroup', {
       groupId: user.group_id,
       classId: user.class,
-      targetPage: '/res-review-group',
+      targetPage: STEP_TO_ROUTE[NEXT_STEP],
     });
   };
 
@@ -977,7 +980,7 @@ export default function ResumesPage() {
                 Waiting for teammates...
               </span>
             ) : (
-              'Next: Resume Review Pt. 2 →'
+              `Next: ${STEP_LABEL[NEXT_STEP]} →`
             )}
           </button>
         </div>

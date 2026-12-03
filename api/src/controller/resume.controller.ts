@@ -1,7 +1,6 @@
 import { Response } from 'express';
 import { AuthRequest } from '../models/AuthRequest';
 import { Pool } from 'mysql2';
-import { Server as SocketIOServer } from 'socket.io';
 import fs from 'fs';
 import path from 'path';
 import { extractPdfText } from '../config/pdfText';
@@ -11,7 +10,6 @@ import { dbErrorStatus } from '../config/database';
 export class ResumeController {
   constructor(
     private db: Pool,
-    private io: SocketIOServer,
     private screens: Screens
   ) {}
 
@@ -46,7 +44,7 @@ export class ResumeController {
     });
   };
 
-  submitVote = (req: AuthRequest, res: Response): void => {
+  submitVote = async (req: AuthRequest, res: Response): Promise<void> => {
     const { student_id, group_id, class: classId, timespent, resume_number, vote } = req.body;
 
     if (
@@ -64,55 +62,18 @@ export class ResumeController {
       return;
     }
 
-    // Read the old vote first, because voteUpdated carries it.
-    this.db.query(
-      'SELECT vote FROM Resume WHERE student_id = ? AND resume_number = ? AND group_id = ? AND class = ?',
-      [student_id, resume_number, group_id, classId],
-      (err, results: any[]) => {
-        const oldVote = results && results.length > 0 ? results[0].vote : 'unanswered';
-
-        // `checked` is the group's shortlist flag, kept on every vote row. A new
-        // row takes the group's current value in the same statement, because at
-        // the column default of 0 a teammate voting after the shortlist would
-        // un-tick the resume for the whole group. A re-vote leaves its flag alone.
-        const query = `INSERT INTO Resume (student_id, group_id, class, timespent, resume_number, vote, checked)
-          SELECT ?, ?, ?, ?, ?, ?, COALESCE(MAX(checked), 0)
-          FROM Resume WHERE group_id = ? AND class = ? AND resume_number = ?
-          ON DUPLICATE KEY UPDATE timespent = VALUES(timespent), vote = VALUES(vote);`;
-
-        this.db.query(
-          query,
-          [
-            student_id,
-            group_id,
-            classId,
-            timespent,
-            resume_number,
-            vote,
-            group_id,
-            classId,
-            resume_number,
-          ],
-          (err) => {
-            if (err) {
-              console.error('Error saving vote:', err);
-              res.status(500).json({ error: 'Database error' });
-              return;
-            }
-
-            const roomId = `group_${group_id}_class_${classId}`;
-            this.io.to(roomId).emit('voteUpdated', {
-              resume_number,
-              oldVote,
-              newVote: vote,
-              student_id,
-            });
-
-            res.status(200).json({ message: 'Resume review updated successfully' });
-          }
-        );
-      }
-    );
+    try {
+      await this.db.promise().query(
+        `INSERT INTO Resume (student_id, group_id, class, timespent, resume_number, vote)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE timespent = VALUES(timespent), vote = VALUES(vote)`,
+        [student_id, group_id, classId, timespent, resume_number, vote]
+      );
+      res.status(200).json({ message: 'Resume review updated successfully' });
+    } catch (err) {
+      console.error('Error saving vote:', err);
+      res.status(dbErrorStatus(err)).json({ error: 'Database error' });
+    }
   };
 
   getResumesByStudent = (req: AuthRequest, res: Response): void => {
@@ -124,37 +85,6 @@ export class ResumeController {
         return;
       }
       res.json(results);
-    });
-  };
-
-  getResumesByGroup = (req: AuthRequest, res: Response): void => {
-    const { group_id } = req.params;
-    const { class: studentClass } = req.query;
-
-    if (!studentClass) {
-      res.status(400).json({ error: 'class query parameter is required' });
-      return;
-    }
-
-    // Every member's vote row, not merged per resume.
-    const getVotesQuery = `
-      SELECT 
-        res.resume_number,
-        res.vote,
-        res.checked
-      FROM Resume res
-      JOIN Users u ON res.student_id = u.id
-      WHERE res.group_id = ? AND u.class = ?
-    `;
-
-    this.db.query(getVotesQuery, [group_id, studentClass], (err, votes: any[]) => {
-      if (err) {
-        console.error('Error fetching votes:', err);
-        res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch votes' });
-        return;
-      }
-
-      res.json(votes);
     });
   };
 

@@ -2,7 +2,7 @@
 export const dynamic = 'force-dynamic';
 import React, { useEffect, useState } from 'react';
 import Instructions from '@/app/components/instructions';
-import { useProgress } from '@/hooks/useProgress';
+import { STEP_TO_ROUTE, useProgress } from '@/hooks/useProgress';
 import { useSocket } from '@/app/components/socketContext';
 import RatingSlider from '@/app/components/ratingSlider';
 import Popup from '@/app/components/popup';
@@ -19,7 +19,6 @@ import { API_BASE_URL } from '@/lib/api';
 import { pdfSource } from '@/lib/pdfSource';
 import { PageLoader, Spinner } from '@/app/components/spinner';
 import { CURVEBALL_COLUMN, NO_SHOW_SCORE, RATING_COLUMN, RATING_LABEL } from '@/lib/ratings';
-import type { Resume } from '@/types';
 import { useShowInstructionsListener } from '@/hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
@@ -36,8 +35,6 @@ interface CandidateInterview {
   last_name: string;
   file_path?: string;
 }
-
-type ResumeChoice = Pick<Resume, 'resume_number' | 'checked'>;
 
 type ViewMode = 'video' | 'resume' | 'jobDescription';
 
@@ -189,33 +186,28 @@ export default function Interview() {
       setVideosLoading(true);
 
       try {
-        const resumeResponse = await fetch(
-          `${API_BASE_URL}/resume/group/${user.group_id}?class=${user.class}`,
-          { credentials: 'include', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }
-        );
-        if (!resumeResponse.ok) throw new Error(`Resumes failed with ${resumeResponse.status}`);
+        // The server ranks the group's resume votes, so every member gets the
+        // same candidates in the same order.
+        const shortlistResponse = await fetch(`${API_BASE_URL}/candidates/shortlist`, {
+          credentials: 'include',
+          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        });
+        if (!shortlistResponse.ok) {
+          throw new Error(`Shortlist failed with ${shortlistResponse.status}`);
+        }
 
-        const allResumes: ResumeChoice[] = await resumeResponse.json();
+        const shortlist: number[] = await shortlistResponse.json();
 
-        const checkedResumes = allResumes
-          .filter((resume: ResumeChoice) => resume.checked === 1)
-          .reduce<ResumeChoice[]>((unique, resume) => {
-            if (!unique.some((r) => r.resume_number === resume.resume_number)) {
-              unique.push(resume);
-            }
-            return unique;
-          }, []);
-
-        if (checkedResumes.length === 0) {
+        if (shortlist.length === 0) {
           setInterviews([]);
           setVideosLoading(false);
           return;
         }
 
-        const candidatePromises = checkedResumes.map(async (resume) => {
+        const candidatePromises = shortlist.map(async (resumeNumber) => {
           try {
             const response = await fetch(
-              `${API_BASE_URL}/candidates/resume-with-file/${resume.resume_number}`,
+              `${API_BASE_URL}/candidates/resume-with-file/${resumeNumber}`,
               { credentials: 'include', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }
             );
             if (!response.ok) throw new Error(`Candidate failed with ${response.status}`);
@@ -232,7 +224,7 @@ export default function Interview() {
 
             return candidateData;
           } catch (err) {
-            console.error(`Error fetching candidate for resume ${resume.resume_number}:`, err);
+            console.error(`Error fetching candidate for resume ${resumeNumber}:`, err);
             return null;
           }
         });
@@ -243,8 +235,7 @@ export default function Interview() {
           .map((result) =>
             result.status === 'fulfilled' && result.value !== null ? result.value : null
           )
-          .filter((item): item is CandidateInterview => item !== null)
-          .slice(0, 4);
+          .filter((item): item is CandidateInterview => item !== null);
 
         setInterviews(finalInterviews);
       } catch (err) {
@@ -604,14 +595,14 @@ export default function Interview() {
             <h1 className="text-2xl font-bold text-center mb-6">Interview Stage</h1>
             <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6">
               <p className="font-medium">No interviews are currently available.</p>
-              <p>You need to select candidates in the Resume Review Group stage first.</p>
+              <p>No resumes have been uploaded for your class yet. Ask your instructor.</p>
             </div>
             <div className="flex justify-between">
               <button
-                onClick={() => (window.location.href = '/res-review-group')}
+                onClick={() => (window.location.href = STEP_TO_ROUTE.res_1)}
                 className="px-4 py-2 bg-neu-red text-white rounded-lg shadow-md hover:bg-black transition duration-300"
               >
-                ← Go to Resume Review Group
+                ← Go to Resume Review
               </button>
               <button
                 onClick={() => (window.location.href = '/dashboard')}
@@ -633,7 +624,7 @@ export default function Interview() {
           instructions={interviewInstructions}
           onDismiss={() => setShowInstructions(false)}
           title="Interview Instructions"
-          progress={3}
+          progress={2}
         />
       )}
 
@@ -897,11 +888,11 @@ export default function Interview() {
       {/* Navigation footer - compact */}
       <div className="flex justify-between px-4 py-1">
         <button
-          onClick={() => (window.location.href = '/res-review-group')}
+          onClick={() => (window.location.href = STEP_TO_ROUTE.res_1)}
           className="px-3 py-1.5 bg-neu-red text-white rounded-lg shadow-md cursor-not-allowed opacity-50 transition duration-300 text-xs"
           disabled={true}
         >
-          ← Back: Resume Review Pt.2
+          ← Back: Resume Review
         </button>
         <button
           onClick={completeInterview}

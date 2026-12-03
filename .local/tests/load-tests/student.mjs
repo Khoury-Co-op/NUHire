@@ -39,7 +39,7 @@ export class Student {
     this.h = h;
     this.account = account;
     this.at = 'login';
-    // The member who makes the group's shared clicks (shortlist, Next, the offer).
+    // The member who makes the group's shared clicks (Next, the offer).
     this.drives = activeMembersOf(account.group)[0]?.email === account.email;
   }
 
@@ -148,7 +148,6 @@ export class Student {
     await this.classStarts();
     await this.jobDescription();
     await this.resumeReview();
-    await this.groupReview();
     await this.interviews();
     if (await this.makeOffer()) await this.dashboard({ reload: true });
   }
@@ -214,7 +213,7 @@ export class Student {
     await this.currentPage('dashboard');
   }
 
-  // The job description PDF, as jobdes, res-review and res-review-group load it.
+  // The job description PDF, as jobdes, res-review and interview-stage load it.
   async jobFile() {
     const { group_id, class: classId } = this.user;
     const { job } = await this.call(
@@ -265,7 +264,7 @@ export class Student {
       released = true;
     });
     socket.on('moveGroup', ({ groupId, classId: movedClass, targetPage }) => {
-      if (groupId === group_id && movedClass === classId && targetPage === '/res-review-group') {
+      if (groupId === group_id && movedClass === classId && targetPage === '/interview-stage') {
         if (!moved) metrics.since('socket: moveGroup', this.h.moveEmitted.get(group_id));
         moved = true;
       }
@@ -317,83 +316,14 @@ export class Student {
       clearInterval(poll);
     }
     await this.thinkUnless(THINK.click, () => moved);
-    await this.progress('res_2');
+    await this.progress('interview');
     if (!moved) {
       this.h.moveEmitted.set(group_id, performance.now());
-      socket.emit('moveGroup', { groupId: group_id, classId, targetPage: '/res-review-group' });
+      socket.emit('moveGroup', { groupId: group_id, classId, targetPage: '/interview-stage' });
     }
   }
 
-  // res-review-group/page.tsx: shortlist four, everyone confirms, the driver
-  // clicks Next and moveGroup takes the group on.
-  async groupReview() {
-    const { email, group_id, class: classId } = this.user;
-    const confirmations = new Set();
-    let target = null;
-    const readConfirmations = () =>
-      this.call('GET', '/progress/confirmations', '/progress/confirmations').then((r) =>
-        r.confirmations.forEach((c) => confirmations.add(c))
-      );
-    const socket = this.open((s, reconnected) => {
-      s.emit('joinGroup', this.room);
-      // The page re-reads the confirmations it missed. A failure is already
-      // counted by timedCall.
-      if (reconnected) readConfirmations().catch(() => {});
-      s.emit('studentOnline', { studentId: email });
-    });
-    socket.on('teamConfirmSelection', ({ studentId }) => confirmations.add(studentId));
-    socket.on('teamUnconfirmSelection', ({ studentId }) => confirmations.delete(studentId));
-    socket.on('moveGroup', ({ groupId, classId: movedClass, targetPage }) => {
-      if (
-        groupId == group_id &&
-        movedClass == classId &&
-        targetPage === '/interview-stage' &&
-        target === null
-      ) {
-        this.h.metrics.since('socket: moveGroup', this.h.moveEmitted.get(group_id));
-        target = targetPage;
-      }
-    });
-
-    await this.loadPage('res_2');
-    await this.jobFile();
-    const size = await this.groupSize();
-    const resumes = await this.call('GET', '/resume_pdf', `/resume_pdf?class_id=${classId}`);
-    await this.call('GET', '/resume/group/:group_id', `/resume/group/${group_id}?class=${classId}`);
-    await readConfirmations();
-    await this.currentPage('resumepage2');
-
-    if (this.drives) {
-      for (const resume of resumes.slice(0, 4)) {
-        await think(THINK.click);
-        socket.emit('check', { resume_number: resume.id, checked: 1, group_id: this.room });
-      }
-    }
-    await think(THINK.click);
-    const { confirmations: saved } = await this.call(
-      'POST',
-      '/progress/confirmations',
-      '/progress/confirmations'
-    );
-    saved.forEach((c) => confirmations.add(c));
-    if (NEEDS_TEACHER.has(group_id)) this.h.waiting(this, 'res_2');
-
-    if (this.drives) {
-      await this.until(
-        () => confirmations.size >= size || target !== null,
-        'every member to confirm the shortlist'
-      );
-      if (target === null) {
-        await this.progress('interview');
-        this.h.moveEmitted.set(group_id, performance.now());
-        socket.emit('moveGroup', { groupId: group_id, classId, targetPage: '/interview-stage' });
-      }
-    }
-    await this.until(() => target !== null, 'moveGroup to the interview stage');
-    await this.progress('interview');
-  }
-
-  // interview-stage/page.tsx: rate the four shortlisted candidates, wait for
+  // interview-stage/page.tsx: rate the four candidates the group voted for most, wait for
   // the whole group, Next. This page joins its room on mount only, not on
   // reconnect.
   async interviews() {
@@ -419,14 +349,7 @@ export class Student {
 
     await this.loadPage('interview');
     await this.jobFile();
-    const resumes = await this.call(
-      'GET',
-      '/resume/group/:group_id',
-      `/resume/group/${group_id}?class=${classId}`
-    );
-    this.candidates = [
-      ...new Set(resumes.filter((r) => r.checked === 1).map((r) => r.resume_number)),
-    ];
+    this.candidates = await this.call('GET', '/candidates/shortlist', '/candidates/shortlist');
     for (const candidate of this.candidates) {
       await this.call(
         'GET',
