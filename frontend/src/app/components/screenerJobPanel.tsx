@@ -1,14 +1,14 @@
 'use client';
 
 import { useId, useState } from 'react';
+import { Button } from '@/app/components/button';
 import Chip from '@/app/components/chip';
 import ScreenerCard from '@/app/components/screenerCard';
 import { FOCUS } from '@/app/components/screenerStates';
 import { retryFailedScreens } from '@/hooks/useClassScreening';
 import { orderForScreen } from '@/hooks/useScreeningResults';
+import { plural } from '@/lib/plural';
 import type { JobScreening } from '@/types';
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 const groupList = (groups: number[]) =>
   groups.length === 0
@@ -127,15 +127,15 @@ const ScreenerJobPanel = ({
       {(failed > 0 || status) && (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
           {failed > 0 && (
-            <button
-              type="button"
+            <Button
+              variant="brandOutline"
+              size="sm"
               onClick={retry}
-              disabled={retrying}
-              aria-busy={retrying}
-              className={`min-h-11 self-start rounded-[10px] border border-neu-red bg-white px-5 py-2.5 text-[0.9375rem] font-bold leading-6 text-neu-red enabled:hover:bg-red-50 disabled:cursor-wait disabled:opacity-60 ${FOCUS}`}
+              busy={retrying}
+              className="min-h-11 self-start"
             >
               {retrying ? 'Retrying…' : `Retry ${plural(failed, 'failed screen')}`}
-            </button>
+            </Button>
           )}
           <p role="status" className="text-[0.8125rem] leading-5 text-gray-700 empty:hidden">
             {status}
