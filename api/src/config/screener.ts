@@ -45,13 +45,11 @@ export interface ScreenerDeps {
   client: GeminiClient;
   screening: ScreeningRepository;
   allowRealResumes?: boolean;
-  /** Waits out a backoff. Tests pass one that returns at once. */
-  sleep?: (ms: number) => Promise<void>;
+  /** Waits out a backoff. The queue passes its own clock, tests one that returns at once. */
+  sleep: (ms: number) => Promise<void>;
   /** For the backoff's jitter: a number in [0, 1), as Math.random returns. */
   random?: () => number;
 }
-
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
  * - `done`: stored with its score and Gemini's reply
@@ -86,7 +84,7 @@ export async function screenResume(
     client,
     screening,
     allowRealResumes = realResumesAllowed(),
-    sleep = wait,
+    sleep,
     random = Math.random,
   }: ScreenerDeps,
   { screen, job, resume }: ScreenRequest
