@@ -186,16 +186,16 @@ export class App {
     // API routes
     this.app.use('/auth', authRoutes(this.prisma));
     this.app.use('/users', userRoutes(this.db, this.io));
-    this.app.use('/resume', resumeRoutes(this.db, this.io, this.screens));
+    this.app.use('/resume', resumeRoutes(this.db, this.prisma, this.io, this.screens));
     this.app.use('/resume_pdf', resumePdfRoutes(this.db, this.prisma, this.io, this.screens));
-    this.app.use('/interview', interviewRoutes(this.db, this.io));
-    this.app.use('/jobs', jobRoutes(this.db, this.io, this.screens));
-    this.app.use('/groups', groupRoutes(this.db, this.io));
+    this.app.use('/interview', interviewRoutes(this.db, this.prisma, this.io));
+    this.app.use('/jobs', jobRoutes(this.db, this.prisma, this.io, this.screens));
+    this.app.use('/groups', groupRoutes(this.db, this.prisma, this.io));
     this.app.use('/classes', classRoutes(this.db, this.prisma, this.io));
     this.app.use('/moderator', moderatorRoutes(this.db, this.prisma));
     this.app.use('/notes', noteRoutes(this.prisma));
-    this.app.use('/offers', offerRoutes(this.db));
-    this.app.use('/votes', voteRoutes(this.db, this.io));
+    this.app.use('/offers', offerRoutes(this.db, this.prisma));
+    this.app.use('/votes', voteRoutes(this.db, this.prisma, this.io));
     this.app.use('/progress', progressRoutes(this.db, this.io));
     this.app.use('/candidates', candidateRoutes(this.db));
     this.app.use('/upload', uploadRoutes());
@@ -204,10 +204,10 @@ export class App {
     this.app.use('/uploads', uploadedFileRoutes());
     this.app.use('/csv', csvRoutes(this.db, this.io));
     this.app.use('/facts', factsRoutes(this.prisma, this.io));
-    this.app.use('/sessions', sessionRoutes(this.db, this.prisma));
-    this.app.use('/screening', screeningRoutes(this.db, this.screens));
-    this.app.use('/step-reset', stepResetRoutes(this.db, this.prisma, this.io));
-    this.app.use('/debrief', debriefRoutes(this.db, this.prisma));
+    this.app.use('/sessions', sessionRoutes(this.prisma));
+    this.app.use('/screening', screeningRoutes(this.prisma, this.screens));
+    this.app.use('/step-reset', stepResetRoutes(this.prisma, this.io));
+    this.app.use('/debrief', debriefRoutes(this.prisma));
     this.app.use('/delete', deleteRoutes(this.db, this.io, this.screens));
 
     // Last, so a throw inside a route gets a 500 instead of a hanging request.

@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
+import type { PrismaDb } from '../src/config/database';
 import type { Server } from 'http';
 import type { AddressInfo } from 'net';
-import type { Pool } from 'mysql2';
 import screeningRoutes from '../src/routes/screening.routes';
 import type { User } from '../src/models/User';
 import type { ScreeningResult } from '../src/models/Screening';
@@ -56,13 +56,15 @@ let server: Server;
 let base: string;
 
 beforeAll(async () => {
-  const db = { promise: () => ({ query: async () => [moderatorRows] }) } as unknown as Pool;
+  const prisma = {
+    moderator: { findFirst: async () => (moderatorRows.length > 0 ? { id: 1 } : null) },
+  } as unknown as PrismaDb;
   const app = express();
   app.use((req, _res, next) => {
     Object.assign(req, { isAuthenticated: () => user !== null, user: user ?? undefined });
     next();
   });
-  app.use('/screening', screeningRoutes(db, fake.screens));
+  app.use('/screening', screeningRoutes(prisma, fake.screens));
   server = app.listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/screening`;

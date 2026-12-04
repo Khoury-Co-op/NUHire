@@ -1,6 +1,7 @@
 // src/routes/group.routes.ts
 import { Router } from 'express';
 import { Pool } from 'mysql2';
+import { PrismaDb } from '../config/database';
 import { Server as SocketIOServer } from 'socket.io';
 import { GroupController } from '../controller/group.controller';
 import { CatchUpController } from '../controller/catchUp.controller';
@@ -10,8 +11,9 @@ import {
   requireClassModerator,
   requireStudent,
 } from '../middleware/auth.middleware';
+import { createModeratorRepository } from '../repository/moderator.repository';
 
-export default (db: Pool, io: SocketIOServer): Router => {
+export default (db: Pool, prisma: PrismaDb, io: SocketIOServer): Router => {
   const router = Router();
   const groupController = new GroupController(db, io);
   const catchUpController = new CatchUpController(db, io);
@@ -32,7 +34,11 @@ export default (db: Pool, io: SocketIOServer): Router => {
   // group's progress, so a student able to call it could drag their own team
   // past a step they have not done.
   router.post('/force-advance', requireAdmin, groupController.forceAdvance);
-  router.get('/live/:classId', requireClassModerator(db, 'classId'), groupController.getLiveClass);
+  router.get(
+    '/live/:classId',
+    requireClassModerator(createModeratorRepository(prisma), 'classId'),
+    groupController.getLiveClass
+  );
 
   // Students read their own group's state from these.
   router.get('/started/:classId/:groupId', requireAuth, groupController.getGroupStarted);

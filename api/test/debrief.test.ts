@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Response } from 'express';
-import type { Pool } from 'mysql2';
 import type { DbClient, PrismaDb } from '../src/config/database';
 import { DebriefController } from '../src/controller/debrief.controller';
 import debriefRoutes from '../src/routes/debrief.routes';
@@ -244,9 +243,9 @@ describe('getClassDebriefFor', () => {
 describe('GET /debrief/class/:classId', () => {
   // Runs the real router, so the test fails if the moderator guard is dropped.
   async function get(url: string, affiliation: string, moderatorRows: unknown[]) {
-    const query = vi.fn(async () => [moderatorRows]);
-    const pool = { promise: () => ({ query }) } as unknown as Pool;
+    const query = vi.fn(async () => (moderatorRows.length > 0 ? { id: 1 } : null));
     const prisma = {
+      moderator: { findFirst: query },
       users: { findMany: vi.fn(async () => [{ group_id: 1 }]) },
       resume: { findMany: vi.fn(async () => []) },
       interviewPage: { findMany: vi.fn(async () => []) },
@@ -255,7 +254,7 @@ describe('GET /debrief/class/:classId', () => {
       candidates: { findMany: vi.fn(async () => []) },
       resume_pdfs: { findMany: vi.fn(async () => []) },
     };
-    const router = debriefRoutes(pool, prisma as unknown as PrismaDb);
+    const router = debriefRoutes(prisma as unknown as PrismaDb);
     const req = {
       method: 'GET',
       url,
