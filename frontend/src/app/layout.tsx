@@ -4,6 +4,7 @@ import './globals.css';
 import { SocketProvider } from './components/socketContext';
 import { AuthProvider } from './components/AuthContext';
 import { NotebookProvider } from './components/NotebookContext';
+import { GroupChangeNotice } from './components/GroupChangeNotice';
 
 const lato = Lato({
   variable: '--font-lato',
@@ -30,6 +31,7 @@ export default function RootLayout({
         <AuthProvider>
           <SocketProvider>
             <NotebookProvider>{children}</NotebookProvider>
+            <GroupChangeNotice />
           </SocketProvider>
         </AuthProvider>
       </body>

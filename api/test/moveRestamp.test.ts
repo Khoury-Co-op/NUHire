@@ -37,7 +37,7 @@ function fakeDb(existingClass?: number) {
   return { db, calls, params, write };
 }
 
-const io = { to: () => ({ emit: () => {} }) };
+const io = { to: () => ({ emit: () => {} }), fetchSockets: async () => [] };
 const res = { status: () => res, json: () => res } as unknown as Response;
 
 describe('moving a student re-stamps present_at', () => {

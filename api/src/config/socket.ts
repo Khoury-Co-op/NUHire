@@ -123,6 +123,43 @@ export function announceStudentAdded(
   io.to(`group_${groupId}_class_${classId}`).emit('studentAddedToGroup', { groupId, classId });
 }
 
+// Moves a reassigned student's open sockets from the old group's room to the
+// new one and tells them, with `groupChanged`, so their pages re-read who they
+// are and follow the new group without a reload.
+//
+// Their sockets would otherwise stay in the old room until a reload, hearing
+// the old group's events and none of the new one's. The identity cached on
+// each socket is updated too, because the room check (`mayJoin`) reads it and
+// would refuse the page's own join to the new room. A socket that was down
+// during the move is not here; its next handshake reads the new group from the
+// session, and the page re-reads the user when it reconnects.
+//
+// Never throws: the move is already saved, and the reassign must still answer.
+export async function moveStudentSockets(
+  io: SocketIOServer,
+  move: { email: string; classId: number | string; from?: number | string; to: number | string }
+): Promise<void> {
+  const { email, classId, from, to } = move;
+  try {
+    const sockets = await io.fetchSockets();
+    for (const socket of sockets) {
+      const user = socket.data.user as SocketUser | undefined;
+      if (user?.email !== email || Number(user.class) !== Number(classId)) continue;
+
+      user.group_id = Number(to);
+      if (from !== undefined && Number(from) !== Number(to)) {
+        // The bare group id is the other spelling `mayJoin` lets a page join.
+        socket.leave(`group_${from}_class_${classId}`);
+        socket.leave(String(from));
+      }
+      socket.join(`group_${to}_class_${classId}`);
+      socket.emit('groupChanged', { groupId: Number(to), classId: Number(classId) });
+    }
+  } catch (err) {
+    console.error(`Could not move the sockets of ${email} to group ${to} in ${classId}:`, err);
+  }
+}
+
 // Has every present member of (group_id, class) recorded `step`?
 //
 // Answered by query every time instead of from a cached count, so the answer

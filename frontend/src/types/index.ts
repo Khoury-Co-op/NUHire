@@ -189,6 +189,13 @@ export interface JobUpdatedEvent {
   reset: boolean;
 }
 
+/** The `groupChanged` socket event: the professor moved this student to
+ *  another group in the same class. */
+export interface GroupChangedEvent {
+  groupId: number;
+  classId: number;
+}
+
 /** A candidate as the teacher panel lists one: id plus display name. */
 export interface CandidateOption {
   id: number;

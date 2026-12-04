@@ -267,6 +267,8 @@ export default function Interview() {
     fetchFinished();
   }, [socket, user]);
 
+  // Keyed on the group as well as the student, so a student moved to another
+  // group joins its room and matches its moveGroup, not the old group's.
   useEffect(() => {
     if (!socket || !user?.email) return;
 
@@ -307,7 +309,7 @@ export default function Interview() {
     return () => {
       socket.off('moveGroup', handleMoveGroup);
     };
-  }, [socket, user?.email, updateProgress]);
+  }, [socket, user?.email, user?.group_id, user?.class, updateProgress]);
 
   useEffect(() => {
     if (!socket) return;
