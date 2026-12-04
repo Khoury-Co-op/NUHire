@@ -47,10 +47,9 @@ export interface ScreeningRepository {
   /**
    * Gives each default posting its keyword list in every class where the
    * posting's keywords were never set. One a professor cleared, an empty list,
-   * is left alone. Returns the classes that changed, so their screens can be
-   * queued.
+   * is left alone.
    */
-  fillDefaultKeywords(defaults: readonly DefaultJob[]): Promise<number[]>;
+  fillDefaultKeywords(defaults: readonly DefaultJob[]): Promise<void>;
   /** The pending screen to run next, in key order, or null when none is. */
   nextPending(): Promise<ScreeningRun | null>;
   /** The posting and resume a screen needs; null if either is gone. */
@@ -202,23 +201,14 @@ export function createScreeningRepository(db: PrismaDb): ScreeningRepository {
       ),
 
     fillDefaultKeywords: async (defaults) => {
-      const changed = new Set<number>();
       for (const job of defaults) {
-        // AnyNull: a SQL NULL, or a JSON null written by hand. Both mean never set.
-        const unset = { file_path: job.file_path, keywords: { equals: Prisma.AnyNull } };
-        const rows = await db.job_descriptions.findMany({
-          where: unset,
-          select: { class_id: true },
-        });
-        if (rows.length === 0) continue;
-        // The same filter again, so a list a professor saved in between is kept.
+        // AnyNull: a SQL NULL, or a JSON null written by hand. Both mean never
+        // set. One update, so a list a professor saves meanwhile is kept.
         await db.job_descriptions.updateMany({
-          where: unset,
+          where: { file_path: job.file_path, keywords: { equals: Prisma.AnyNull } },
           data: { keywords: [...job.keywords] },
         });
-        for (const row of rows) changed.add(row.class_id);
       }
-      return [...changed];
     },
 
     nextPending: async () => {

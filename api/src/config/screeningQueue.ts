@@ -74,22 +74,21 @@ export async function queueScreens(
 
 /**
  * At start, gives the default postings their keyword lists wherever a
- * posting's keywords were never set, then queues those classes' screens.
+ * posting's keywords were never set. It queues no screens: that would screen
+ * every old class at once and spend the Gemini quota a live class needs. A
+ * class is screened when a professor assigns a job or saves keywords.
  * Never throws: a failure must not stop the API, and the next start tries
  * again.
  */
 export async function fillDefaultKeywords(
-  screens: Screens,
+  { screening }: Screens,
   defaults: readonly DefaultJob[]
 ): Promise<void> {
-  let classes: number[];
   try {
-    classes = await screens.screening.fillDefaultKeywords(defaults);
+    await screening.fillDefaultKeywords(defaults);
   } catch (err) {
     console.error('Could not give the default job postings their keywords:', err);
-    return;
   }
-  for (const classId of classes) await queueScreens(screens, classId);
 }
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
