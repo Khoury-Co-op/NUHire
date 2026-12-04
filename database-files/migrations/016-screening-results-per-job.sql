@@ -1,5 +1,5 @@
 -- migrate:up
--- 013: one screening result per resume and job, shared by every group the job
+-- 016: one screening result per resume and job, shared by every group the job
 -- is assigned to (OAS-395).
 --
 -- `Screening_Results` was keyed per group, so each group assigned the same

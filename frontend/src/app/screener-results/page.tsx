@@ -10,7 +10,7 @@ import { LoadingCards, Notice } from '@/app/components/screenerStates';
 import { useAuth } from '@/app/components/AuthContext';
 import { PageLoader } from '@/app/components/spinner';
 import { useClassScreening } from '@/hooks/useClassScreening';
-import { useModeratorClasses } from '@/hooks/useModeratorClasses';
+import { useModeratorClassList } from '@/hooks/useModeratorClassList';
 
 // The professor's view of the screener: every job being screened in a class,
 // how far its screens have got, and each resume's result, the same cards the
@@ -18,7 +18,7 @@ import { useModeratorClasses } from '@/hooks/useModeratorClasses';
 const ScreenerResults = () => {
   const router = useRouter();
   const { user, loading: userLoading } = useAuth();
-  const classes = useModeratorClasses(user?.email);
+  const { classes } = useModeratorClassList(user?.email);
   const [selectedClass, setSelectedClass] = useState('');
   const { jobs, loading, error, refetch } = useClassScreening(selectedClass);
   const pickerId = useId();

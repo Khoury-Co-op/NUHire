@@ -12,6 +12,21 @@ export interface GeminiClient {
 }
 
 /**
+ * Gemini answered with an HTTP error. It carries the status, and how long
+ * Gemini asked us to wait when it sent Retry-After, but never the body: an
+ * error body can echo the request, which holds the resume.
+ */
+export class GeminiHttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly retryAfterMs: number | null = null
+  ) {
+    super(`Gemini answered HTTP ${status}`);
+    this.name = 'GeminiHttpError';
+  }
+}
+
+/**
  * Sends a resume to Gemini with the candidate's contact details stripped.
  * `names` are the candidate's own, from their Candidates row.
  */

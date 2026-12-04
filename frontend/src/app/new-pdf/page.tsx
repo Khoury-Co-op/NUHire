@@ -7,7 +7,7 @@ import Popup from '@/app/components/popup';
 import SamplePackButton from '@/app/components/samplePackButton';
 import JobKeywords from '@/app/components/jobKeywords';
 import { useAuth } from '@/app/components/AuthContext';
-import { useModeratorClasses } from '@/hooks/useModeratorClasses';
+import { useModeratorClassList } from '@/hooks/useModeratorClassList';
 import type { ResumePdfWithCandidate } from '@/types';
 
 interface Job {
@@ -24,7 +24,7 @@ const Upload = () => {
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [resumes, setResumes] = useState<ResumePdfWithCandidate[]>([]);
-  const classes = useModeratorClasses(user?.email);
+  const { classes } = useModeratorClassList(user?.email, setPopup);
   const [selectedClass, setSelectedClass] = useState('');
 
   // Separate states for Job Description
@@ -88,7 +88,7 @@ const Upload = () => {
     setTimeout(checkInitialScroll, 100);
   }, [jobs, resumes]);
 
-  // The first class is picked once the list arrives.
+  // Selects the first class each time the list loads, as before.
   useEffect(() => {
     if (classes.length > 0) setSelectedClass(classes[0].crn.toString());
   }, [classes]);

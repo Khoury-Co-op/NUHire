@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 export interface TabItem<Id extends string> {
   id: Id;
@@ -31,9 +31,30 @@ export default function Tabs<Id extends string>({
 
   const mounted = tabs.filter(({ id }) => id === selected || (keepMounted && visited.includes(id)));
 
+  // Arrow keys, Home and End move between tabs, as the ARIA tabs pattern expects;
+  // Tab itself leaves the strip, since only the selected tab is focusable.
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const last = tabs.length - 1;
+    const current = tabs.findIndex(({ id }) => id === selected);
+    const next = {
+      ArrowRight: current === last ? 0 : current + 1,
+      ArrowLeft: current === 0 ? last : current - 1,
+      Home: 0,
+      End: last,
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    onSelect(tabs[next].id);
+    document.getElementById(`${idPrefix}-tab-${tabs[next].id}`)?.focus();
+  };
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3.5">
-      <div role="tablist" className="flex shrink-0 gap-1 rounded-[10px] bg-gray-100 p-1">
+      <div
+        role="tablist"
+        onKeyDown={handleKeyDown}
+        className="flex shrink-0 gap-1 rounded-[10px] bg-gray-100 p-1"
+      >
         {tabs.map(({ id, label }) => {
           const isSelected = id === selected;
           return (
@@ -44,6 +65,7 @@ export default function Tabs<Id extends string>({
               id={`${idPrefix}-tab-${id}`}
               aria-selected={isSelected}
               aria-controls={`${idPrefix}-panel-${id}`}
+              tabIndex={isSelected ? 0 : -1}
               onClick={() => onSelect(id)}
               className={`flex-1 rounded-lg py-1.5 text-[13px] leading-5 ${
                 isSelected

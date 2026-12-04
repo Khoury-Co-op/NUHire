@@ -217,11 +217,7 @@ export type PrismaDb = ReturnType<typeof createPrismaClient>;
  */
 export type DbClient = Omit<PrismaDb, ITXClientDenyList>;
 
-/**
- * The ten resumes seeded into every class. Not screener sample data: most carry
- * realistic contact details, so the screener treats them as possibly real
- * (docs/ATS_DECISION.md). The fictional pack in resumePack.ts is.
- */
+/** The made-up sample resumes seeded into every class. */
 export const DEFAULT_RESUME_PDFS = [
   { title: 'sample1', file_path: 'uploads/resumes/sample1.pdf' },
   { title: 'sample2', file_path: 'uploads/resumes/sample2.pdf' },
