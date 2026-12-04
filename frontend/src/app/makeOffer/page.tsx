@@ -2,9 +2,7 @@
 export const dynamic = 'force-dynamic';
 import { useState, useEffect } from 'react';
 import { useSocket } from '@/app/components/socketContext';
-import { usePathname } from 'next/navigation';
-import { useProgress } from '@/hooks/useProgress';
-import Footer from '@/app/components/footer';
+import { STEP_LABEL, useProgress } from '@/hooks/useProgress';
 import Popup from '@/app/components/popup';
 import Instructions from '@/app/components/instructions';
 import { useProgressManager } from '@/app/components/progress';
@@ -48,7 +46,6 @@ export default function MakeOffer() {
     headline: string;
     message: string;
   } | null>(null);
-  const pathname = usePathname();
   const [offerPending, setOfferPending] = useState(false);
   const [resumes, setResumes] = useState<ResumePdf[]>([]);
   const [interviews, setInterviews] = useState<InterviewRating[]>([]);
@@ -249,12 +246,8 @@ export default function MakeOffer() {
   useEffect(() => {
     if (user && user.email) {
       socket?.emit('studentOnline', { studentId: user.email });
-      socket?.emit('studentPageChanged', {
-        studentId: user.email,
-        currentPage: pathname,
-      });
     }
-  }, [user, pathname]);
+  }, [user]);
 
   useEffect(() => {
     if (!user?.group_id) return;
@@ -804,7 +797,6 @@ export default function MakeOffer() {
             </div>
           </div>
         </div>
-        <Footer />
       </div>
     );
   }
@@ -1044,11 +1036,10 @@ export default function MakeOffer() {
             }`}
             disabled={!acceptedOffer && !allRejected}
           >
-            Next: Employer Panel →
+            Next: {STEP_LABEL.employer} →
           </button>
         </div>
       </div>
-      <Footer />
     </div>
   );
 }

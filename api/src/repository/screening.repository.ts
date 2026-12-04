@@ -1,5 +1,5 @@
 import path from 'path';
-import { PrismaDb } from '../config/database';
+import { DEFAULT_RESUME_PDFS, PrismaDb } from '../config/database';
 import { DefaultJob } from '../config/defaultJobs';
 import { RESUME_PACK } from '../config/resumePack';
 import { RES_REVIEW_BARRIER_STEP } from '../config/socket';
@@ -24,8 +24,8 @@ export interface ScreeningRepository {
    * Queues every resume in the class against each posting assigned to a
    * group, for postings with keywords, narrowed by `scope`. A posting assigned
    * to several groups is queued once: its results are shared. A resume is
-   * sample data when its file is one of the fictional pack's. Skips rows
-   * already there; returns how many were queued.
+   * sample data when its file is one of the seeded samples. Skips rows already
+   * there; returns how many were queued.
    */
   queueAssigned(classId: number, scope?: QueueScope): Promise<number>;
   /**
@@ -43,10 +43,9 @@ export interface ScreeningRepository {
   /**
    * Gives each default posting its keyword list in every class where the
    * posting's keywords were never set. One a professor cleared, an empty list,
-   * is left alone. Returns the classes that changed, so their screens can be
-   * queued.
+   * is left alone.
    */
-  fillDefaultKeywords(defaults: readonly DefaultJob[]): Promise<number[]>;
+  fillDefaultKeywords(defaults: readonly DefaultJob[]): Promise<void>;
   /**
    * The pending screen to run next, or null when none is. Screens go in
    * resume order across postings, so every posting's first results land early
@@ -116,14 +115,12 @@ const runKey = ({ classId, run, ...target }: ScreeningRun) => ({
 const keywords = (value: Prisma.JsonValue): string[] =>
   Array.isArray(value) ? value.filter((word): word is string => typeof word === 'string') : [];
 
-// Only the fictional pack counts as sample data. The ten default resumes are
-// seeded files too, but most carry realistic contact details and nothing shows
-// they were made up, so they are treated as possibly real: refused while
-// SCREENER_ALLOW_REAL_RESUMES is off. docs/ATS_DECISION.md has the decision.
-const SAMPLE_FILES = new Set(RESUME_PACK.map((pdf) => path.basename(pdf.file_path)));
+const SAMPLE_FILES = new Set(
+  [...DEFAULT_RESUME_PDFS, ...RESUME_PACK].map((pdf) => path.basename(pdf.file_path))
+);
 
-// Uploads are stored under a random name, so only a pack resume has a pack
-// file's name, and only its text is read for the screen.
+// Uploads are stored under a random name, so only a seeded sample or a pack
+// resume has a sample's file name, and only its text is read for the screen.
 const isSampleFile = (filePath: string): boolean => SAMPLE_FILES.has(path.basename(filePath));
 
 const CLEARED = {
@@ -214,23 +211,14 @@ export function createScreeningRepository(db: PrismaDb): ScreeningRepository {
       ),
 
     fillDefaultKeywords: async (defaults) => {
-      const changed = new Set<number>();
       for (const job of defaults) {
-        // AnyNull: a SQL NULL, or a JSON null written by hand. Both mean never set.
-        const unset = { file_path: job.file_path, keywords: { equals: Prisma.AnyNull } };
-        const rows = await db.job_descriptions.findMany({
-          where: unset,
-          select: { class_id: true },
-        });
-        if (rows.length === 0) continue;
-        // The same filter again, so a list a professor saved in between is kept.
+        // AnyNull: a SQL NULL, or a JSON null written by hand. Both mean never
+        // set. One update, so a list a professor saves meanwhile is kept.
         await db.job_descriptions.updateMany({
-          where: unset,
+          where: { file_path: job.file_path, keywords: { equals: Prisma.AnyNull } },
           data: { keywords: [...job.keywords] },
         });
-        for (const row of rows) changed.add(row.class_id);
       }
-      return [...changed];
     },
 
     nextPending: async () => {

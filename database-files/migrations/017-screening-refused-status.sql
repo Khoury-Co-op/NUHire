@@ -1,5 +1,5 @@
 -- migrate:up
--- 014: a `refused` status on `Screening_Results`, for a resume the real-resume
+-- 017: a `refused` status on `Screening_Results`, for a resume the real-resume
 -- guard would not send (OAS-398).
 --
 -- With SCREENER_ALLOW_REAL_RESUMES off, the screener refuses any resume that

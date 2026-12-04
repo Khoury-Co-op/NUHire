@@ -1,7 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
 import Slideshow from '@/app/components/slideshow';
-import Footer from '@/app/components/footer';
 import { API_BASE_URL } from '@/lib/api';
 
 export default function SignupDetails() {
@@ -230,7 +229,6 @@ export default function SignupDetails() {
           </div>
         )}
       </div>
-      <Footer />
     </div>
   );
 }

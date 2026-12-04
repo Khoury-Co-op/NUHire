@@ -42,54 +42,29 @@ describe('the default job postings', () => {
 });
 
 describe('screening repository: fillDefaultKeywords', () => {
-  function withJobs(unsetByFile: Record<string, number[]>) {
-    const findMany = vi.fn(async (args: { where: { file_path: string } }) =>
-      (unsetByFile[args.where.file_path] ?? []).map((class_id) => ({ class_id }))
-    );
+  it('sets each posting list only where it was never set, so an emptied one stays empty', async () => {
     const updateMany = vi.fn(async () => ({ count: 1 }));
-    const db = { job_descriptions: { findMany, updateMany } } as unknown as PrismaDb;
-    return { screening: createScreeningRepository(db), findMany, updateMany };
-  }
+    const db = { job_descriptions: { updateMany } } as unknown as PrismaDb;
 
-  const [carbonite, cygilant] = DEFAULT_JOB_DESCRIPTIONS;
+    await createScreeningRepository(db).fillDefaultKeywords(DEFAULT_JOB_DESCRIPTIONS);
 
-  it('sets the list only where a posting never had one, and returns those classes once each', async () => {
-    const { screening, findMany, updateMany } = withJobs({
-      [carbonite.file_path]: [1, 42],
-      [cygilant.file_path]: [42],
-    });
-
-    expect((await screening.fillDefaultKeywords(DEFAULT_JOB_DESCRIPTIONS)).sort()).toEqual([1, 42]);
-    const unset = { file_path: carbonite.file_path, keywords: { equals: Prisma.AnyNull } };
-    expect(findMany).toHaveBeenCalledWith({ where: unset, select: { class_id: true } });
-    // The update repeats the filter, so a list saved in between is not overwritten.
+    const [carbonite] = DEFAULT_JOB_DESCRIPTIONS;
     expect(updateMany).toHaveBeenCalledWith({
-      where: unset,
+      where: { file_path: carbonite.file_path, keywords: { equals: Prisma.AnyNull } },
       data: { keywords: [...carbonite.keywords] },
     });
-    expect(updateMany).toHaveBeenCalledTimes(2);
-  });
-
-  it('writes nothing when every posting already has a list, an empty one included', async () => {
-    const { screening, updateMany } = withJobs({});
-    expect(await screening.fillDefaultKeywords(DEFAULT_JOB_DESCRIPTIONS)).toEqual([]);
-    expect(updateMany).not.toHaveBeenCalled();
+    expect(updateMany).toHaveBeenCalledTimes(DEFAULT_JOB_DESCRIPTIONS.length);
   });
 });
 
 describe('fillDefaultKeywords at start', () => {
-  it('queues the screens of each class whose postings got their keywords', async () => {
+  it('fills the keywords but queues no screens, so old classes do not spend the quota', async () => {
     const fake = fakeScreens(3);
-    fake.fillDefaultKeywords.mockResolvedValue([1, 42]);
 
     await fillDefaultKeywords(fake.screens, DEFAULT_JOB_DESCRIPTIONS);
 
     expect(fake.fillDefaultKeywords).toHaveBeenCalledWith(DEFAULT_JOB_DESCRIPTIONS);
-    expect(fake.queueAssigned.mock.calls).toEqual([
-      [1, {}],
-      [42, {}],
-    ]);
-    expect(fake.wake).toHaveBeenCalled();
+    expect(fake.queueAssigned).not.toHaveBeenCalled();
   });
 
   it('logs a failure and carries on, so the API still starts', async () => {

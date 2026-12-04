@@ -1,5 +1,5 @@
 -- migrate:up
--- 015: `Screening_Results.listed_keywords`, the keywords a resume only lists
+-- 018: `Screening_Results.listed_keywords`, the keywords a resume only lists
 -- (OAS-396).
 --
 -- A resume that names every keyword in its skills section and shows none of
