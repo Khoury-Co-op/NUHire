@@ -163,7 +163,6 @@ describe('a failed query in the user controller', () => {
       user.updateUserSeen,
       {
         user: admin,
-        isAuthenticated: () => true,
         body: { email: admin.email },
       } as unknown as AuthRequest,
     ],

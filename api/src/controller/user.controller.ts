@@ -127,11 +127,6 @@ export class UserController {
   };
 
   updateUserSeen = async (req: AuthRequest, res: Response): Promise<void> => {
-    if (!req.isAuthenticated || !req.isAuthenticated()) {
-      res.status(401).json({ error: 'Unauthorized' });
-      return;
-    }
-
     const { email } = req.body;
 
     if (!email) {
