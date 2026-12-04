@@ -3,20 +3,10 @@ import { Response } from 'express';
 import { Server as SocketIOServer } from 'socket.io';
 import { AuthRequest } from '../models/AuthRequest';
 import { dbErrorStatus } from '../config/database';
+import { parseId } from '../config/parseId';
 import { User, isAdmin } from '../models/User';
 import { FactsRepository } from '../repository/facts.repository';
 import { ModeratorRepository } from '../repository/moderator.repository';
-
-// Nine digits keep it inside MySQL's INT.
-const CLASS_ID = /^\d{1,9}$/;
-
-/**
- * `class_id` comes from the URL as a string. mysql2 let MySQL convert it, but
- * Prisma rejects a string for an Int column, so it is parsed here.
- */
-function parseClassId(raw: string): number | null {
-  return CLASS_ID.test(raw) ? Number(raw) : null;
-}
 
 export class FactsController {
   constructor(
@@ -28,7 +18,7 @@ export class FactsController {
   getFacts = async (req: AuthRequest, res: Response): Promise<void> => {
     const user: User = req.user!;
     // admin's class comes from the URL (can get any of their class), and student only sees their own class
-    const classId = isAdmin(user) ? parseClassId(req.params.class_id) : (user.class ?? null);
+    const classId = isAdmin(user) ? parseId(req.params.class_id) : (user.class ?? null);
 
     if (classId === null) {
       res.json([]);
@@ -52,7 +42,7 @@ export class FactsController {
 
   newFacts = async (req: AuthRequest, res: Response): Promise<void> => {
     const user: User = req.user!;
-    const classId = parseClassId(req.params.class_id);
+    const classId = parseId(req.params.class_id);
     const { one = null, two = null, three = null } = req.body;
     if (classId === null) {
       res.status(400).json({ error: 'Invalid class id' });

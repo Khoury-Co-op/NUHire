@@ -197,7 +197,7 @@ export class App {
     this.app.use('/offers', offerRoutes(this.db));
     this.app.use('/votes', voteRoutes(this.db, this.io));
     this.app.use('/progress', progressRoutes(this.db, this.io));
-    this.app.use('/candidates', candidateRoutes(this.db));
+    this.app.use('/candidates', candidateRoutes(this.db, this.prisma));
     this.app.use('/upload', uploadRoutes());
     // Authenticated and served as bytes, so resumes are not public and an
     // uploaded .html cannot run as script on this origin (SEC-9).

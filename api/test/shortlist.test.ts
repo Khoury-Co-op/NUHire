@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Pool } from 'mysql2';
 import type { Response } from 'express';
+import type { PrismaDb } from '../src/config/database';
 import { decidedShortlist } from '../src/config/groupVoteState';
 import { CandidateController } from '../src/controller/candidate.controller';
+import type { CandidateRepository } from '../src/repository/candidate.repository';
 import type { AuthRequest } from '../src/models/AuthRequest';
 import candidateRoutes from '../src/routes/candidate.routes';
 
@@ -27,10 +29,20 @@ function fakeDb(opts: { rounds?: Round[]; ranked?: number[]; teaches?: boolean }
       ];
     }
     if (sql.includes('LEFT JOIN Resume r')) return [(opts.ranked ?? []).map((id) => ({ id }))];
-    if (sql.includes('FROM Candidates')) return [[{ id: 4 }]];
     throw new Error(`Unexpected query: ${sql}`);
   });
   return { db: { promise: () => ({ query }) } as unknown as Pool, query };
+}
+
+// The candidate lookup is the repository's; these tests are about which
+// resumes it is asked for.
+function controllerOn(db: Pool) {
+  const listed = vi.fn(async (resumeIds: number[]) => resumeIds.map((id) => ({ id })));
+  const candidates = { listed } as unknown as CandidateRepository;
+  const controller = new CandidateController(candidates, (classId, groupId) =>
+    decidedShortlist(db, classId, groupId)
+  );
+  return { controller, listed };
 }
 
 const ranking = (query: ReturnType<typeof fakeDb>['query']) =>
@@ -91,7 +103,7 @@ describe('GET /candidates/shortlist', () => {
     const { db, query } = fakeDb({ ranked: [4, 1, 2, 3] });
     const { res, out } = fakeRes();
 
-    await new CandidateController(db).getShortlist(request({ group_id: 3, class: 101 }), res);
+    await controllerOn(db).controller.getShortlist(request({ group_id: 3, class: 101 }), res);
 
     expect(out).toEqual({ status: 200, body: [4, 1, 2, 3] });
     expect(ranking(query)![1]).toEqual([3, 101, 101, 4]);
@@ -101,7 +113,7 @@ describe('GET /candidates/shortlist', () => {
     const { db, query } = fakeDb();
     const { res, out } = fakeRes();
 
-    await new CandidateController(db).getShortlist(request({ group_id: null, class: 101 }), res);
+    await controllerOn(db).controller.getShortlist(request({ group_id: null, class: 101 }), res);
 
     expect(out).toEqual({ status: 400, body: { error: 'You are not assigned to a group yet' } });
     expect(query).not.toHaveBeenCalled();
@@ -113,7 +125,7 @@ describe('GET /candidates/shortlist', () => {
     });
     const { res, out } = fakeRes();
 
-    await new CandidateController(db).getShortlist(request({ group_id: 3, class: 101 }), res);
+    await controllerOn(db).controller.getShortlist(request({ group_id: 3, class: 101 }), res);
 
     expect(out.status).toBe(409);
   });
@@ -129,7 +141,7 @@ describe('GET /candidates/shortlist', () => {
     } as unknown as Pool;
     const { res, out } = fakeRes();
 
-    await new CandidateController(db).getShortlist(request({ group_id: 3, class: 101 }), res);
+    await controllerOn(db).controller.getShortlist(request({ group_id: 3, class: 101 }), res);
 
     expect(out).toEqual({
       status: 500,
@@ -142,40 +154,34 @@ describe('GET /candidates/shortlist', () => {
 
 describe('GET /candidates/by-groups', () => {
   it("lists the candidates on each group's shortlist once", async () => {
-    const { db, query } = fakeDb({ ranked: [4, 2] });
+    const { db } = fakeDb({ ranked: [4, 2] });
+    const { controller, listed } = controllerOn(db);
     const { res, out } = fakeRes();
 
-    await new CandidateController(db).getCandidatesByGroups(
-      request({}, { classId: '101', groupIds: '1,2' }),
-      res
-    );
+    await controller.getCandidatesByGroups(request({}, { classId: '101', groupIds: '1,2' }), res);
 
-    expect(out.body).toEqual([{ id: 4 }]);
-    const candidates = query.mock.calls.find(([sql]) => sql.includes('FROM Candidates'))!;
-    expect(candidates[0]).toContain('c.resume_id IN (?)');
-    expect(candidates[1]).toEqual([[4, 2]]);
+    expect(listed).toHaveBeenCalledWith([4, 2]);
+    expect(out.body).toEqual([{ id: 4 }, { id: 2 }]);
   });
 
   it('leaves out a group still voting on resumes', async () => {
-    const { db, query } = fakeDb({
+    const { db } = fakeDb({
       rounds: [{ kind: 'resume_review', attempt: 1, round: 1, status: 'open', winners: [] }],
     });
+    const { controller, listed } = controllerOn(db);
     const { res, out } = fakeRes();
 
-    await new CandidateController(db).getCandidatesByGroups(
-      request({}, { classId: '101', groupIds: '1' }),
-      res
-    );
+    await controller.getCandidatesByGroups(request({}, { classId: '101', groupIds: '1' }), res);
 
+    expect(listed).toHaveBeenCalledWith([]);
     expect(out.body).toEqual([]);
-    expect(query.mock.calls.some(([sql]) => sql.includes('FROM Candidates'))).toBe(false);
   });
 
   it('answers 400 for a group id that is not a number', async () => {
     const { db, query } = fakeDb();
     const { res, out } = fakeRes();
 
-    await new CandidateController(db).getCandidatesByGroups(
+    await controllerOn(db).controller.getCandidatesByGroups(
       request({}, { classId: '101', groupIds: '1,abc' }),
       res
     );
@@ -187,7 +193,7 @@ describe('GET /candidates/by-groups', () => {
 
 describe('candidate routes', () => {
   async function call(db: Pool, url: string, user: object) {
-    const router = candidateRoutes(db);
+    const router = candidateRoutes(db, {} as PrismaDb);
     const req = { method: 'GET', url, headers: {}, isAuthenticated: () => true, user };
     const res = { status: vi.fn(), json: vi.fn() };
     res.status.mockReturnValue(res);

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DbClient, PrismaDb } from '../src/config/database';
 import { Prisma } from '../src/generated/prisma/client';
+import { createCandidateRepository } from '../src/repository/candidate.repository';
 import { createFactsRepository } from '../src/repository/facts.repository';
 import { createGroupsRepository } from '../src/repository/groups.repository';
 import { createModeratorRepository } from '../src/repository/moderator.repository';
@@ -574,5 +575,84 @@ describe('screening repository: the queue', () => {
     const { screening, tx } = withTransaction(undefined);
     expect(await screening.replaceJobKeywords(101, 7, ['Go'])).toBeNull();
     expect(tx.job_descriptions.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('candidate repository', () => {
+  const ROW = {
+    resume_id: 3,
+    f_name: 'Ada',
+    l_name: 'Lovelace',
+    Resume_pdfs: { title: 'Ada CV' },
+  };
+
+  function withCandidates(rows: object[], votes: { resume_number: number }[] = []) {
+    const findMany = vi.fn(async () => rows);
+    const findUnique = vi.fn(async () => rows[0] ?? null);
+    const resumeFindMany = vi.fn(async () => votes);
+    const db = {
+      candidates: { findMany, findUnique },
+      resume: { findMany: resumeFindMany },
+    } as unknown as DbClient;
+    return { candidates: createCandidateRepository(db), findMany, findUnique, resumeFindMany };
+  }
+
+  it('lists the candidates for the resumes by name, keyed by resume id', async () => {
+    const { candidates, findMany } = withCandidates([ROW]);
+
+    expect(await candidates.listed([3, 5])).toEqual([
+      { id: 3, f_name: 'Ada', l_name: 'Lovelace', resume_id: 3, title: 'Ada CV' },
+    ]);
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { resume_id: { in: [3, 5] } },
+        orderBy: [{ f_name: 'asc' }, { l_name: 'asc' }],
+      })
+    );
+  });
+
+  it("reads each resume voted on by the class's students once", async () => {
+    const { candidates, findMany, resumeFindMany } = withCandidates(
+      [ROW],
+      [{ resume_number: 3 }, { resume_number: 5 }]
+    );
+
+    await candidates.votedOnInClass(9001);
+
+    expect(resumeFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { Users: { class: 9001 } }, distinct: ['resume_number'] })
+    );
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { resume_id: { in: [3, 5] } } })
+    );
+  });
+
+  it("flattens the resume's file onto the candidate", async () => {
+    const row = {
+      id: 7,
+      resume_id: 3,
+      interview: 'ada.mp4',
+      f_name: 'Ada',
+      l_name: 'Lovelace',
+      Resume_pdfs: { file_path: 'uploads/ada.pdf', title: 'Ada CV' },
+    };
+    const { candidates, findUnique } = withCandidates([row]);
+
+    expect(await candidates.withFile(3)).toEqual({
+      id: 7,
+      resume_id: 3,
+      interview: 'ada.mp4',
+      f_name: 'Ada',
+      l_name: 'Lovelace',
+      file_path: 'uploads/ada.pdf',
+      title: 'Ada CV',
+    });
+    expect(findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { resume_id: 3 } }));
+  });
+
+  it('answers null for a resume with no candidate', async () => {
+    const { candidates } = withCandidates([]);
+    expect(await candidates.withFile(3)).toBeNull();
+    expect(await candidates.byResumeId(3)).toBeNull();
   });
 });
