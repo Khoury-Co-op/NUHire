@@ -4,8 +4,6 @@ import { API_BASE_URL } from '@/lib/api';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import Navbar from '@/app/components/navbar';
-import { usePathname } from 'next/navigation';
 import Popup from '@/app/components/popup';
 import { fetchProgress, useProgressManager } from '@/app/components/progress';
 import { STEP_LABEL } from '@/hooks/useProgress';
@@ -25,7 +23,6 @@ const DISABLED_BUTTON =
 const Dashboard = () => {
   const { updateProgress } = useProgressManager();
   const socket = useSocket();
-  const pathname = usePathname();
 
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
   const [progress, setProgress] = useState<Step>('none');
@@ -79,7 +76,6 @@ const Dashboard = () => {
     if (!socket || !user?.email) return;
 
     socket.emit('studentOnline', { studentId: user.email });
-    socket.emit('studentPageChanged', { studentId: user.email, currentPage: pathname });
 
     if (hasUpdatedPageRef.current) return;
 
@@ -98,7 +94,7 @@ const Dashboard = () => {
     };
 
     updateCurrentPage();
-  }, [socket, user?.email, pathname]);
+  }, [socket, user?.email]);
 
   useEffect(() => {
     if (!socket || !user) return;
@@ -146,8 +142,7 @@ const Dashboard = () => {
   const jobFailed = !job && (jobError === 'assignment' || jobError === 'network');
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Navbar />
+    <div className="flex-1 bg-gray-50">
       <main className="mx-auto max-w-[1168px] px-6 pb-16 pt-12">
         <h1 className="text-[40px] font-bold leading-[48px] text-gray-900">Hi, {user.f_name}</h1>
         <p className="mt-2 text-gray-500">Your class and session status.</p>

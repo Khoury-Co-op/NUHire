@@ -1,5 +1,4 @@
 'use client';
-import Navbar from '@/app/components/navbar';
 import NavbarAdmin from '@/app/components/navbar-admin';
 import { useAuth } from '@/app/components/AuthContext';
 import { PageLoader } from '@/app/components/spinner';
@@ -14,9 +13,9 @@ export default function UserProfile() {
   }
 
   return (
-    <div>
-      {authUser?.affiliation !== 'admin' ? <Navbar /> : <NavbarAdmin />}
-      <div className="bg-white flex flex-col items-center justify-center p-6 min-h-screen">
+    <div className="flex flex-1 flex-col">
+      {authUser?.affiliation === 'admin' && <NavbarAdmin />}
+      <div className="flex flex-1 flex-col items-center justify-center bg-white p-6">
         <div className="bg-white p-8 rounded-2xl shadow-lg w-full max-w-lg border-2 border-black">
           <h1 className="text-4xl font-bold mb-4 text-neu-red text-center">User Profile</h1>
 

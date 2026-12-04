@@ -131,9 +131,8 @@ async function bootstrap() {
     // Not awaited: reading every class's PDFs must not hold up the healthcheck.
     // The worker starts after it, so it never fails a resume whose text is
     // still being extracted, and takes up any screens a restart left pending.
-    // The default postings get their keywords first, and screens the
-    // real-resume guard refused are queued again if it is off now, so both are
-    // among those it takes up.
+    // Screens the real-resume guard refused are queued again first if real
+    // resumes are allowed now, so the worker takes them up.
     void backfillPdfText(createPdfTextRepository(prisma))
       .then(() => fillDefaultKeywords(screens, DEFAULT_JOB_DESCRIPTIONS))
       .then(() => requeueRefused(screens, realResumesAllowed()))

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GeminiClient } from '../src/config/gemini';
+import { GeminiClient, GeminiHttpError } from '../src/config/gemini';
+import { BASE_MS, MAX_CALLS, MAX_RETRY_AFTER_MS } from '../src/config/geminiRetry';
 import {
   parseScreenerReply,
   realResumesAllowed,
@@ -67,7 +68,9 @@ function setup(isSample: DbBool | null, ...replies: (string | Error)[]) {
     markRefused: vi.fn(async () => true),
     requeueRefused: vi.fn(async () => 0),
   } satisfies ScreeningRepository;
-  return { client: { generate }, screening, generate };
+  // A backoff returns at once, and the jitter is fixed at half the ceiling.
+  const sleep = vi.fn(async (_ms: number) => {});
+  return { client: { generate }, screening, generate, sleep, random: () => 0.5 };
 }
 
 describe('screenResume: the real-resume guard', () => {
@@ -167,11 +170,12 @@ describe('screenResume: retries', () => {
     expect(deps.generate).toHaveBeenCalledTimes(2);
   });
 
-  it('tries once more after a call that fails', async () => {
-    const deps = setup(1, new Error('Gemini answered HTTP 503'), JSON.stringify(REPLY));
+  it('tries once more straight away after a call whose reply could not be used', async () => {
+    const deps = setup(1, new Error('Gemini returned no text'), JSON.stringify(REPLY));
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(await screenResume(deps, REQUEST)).toBe('done');
     expect(deps.generate).toHaveBeenCalledTimes(2);
+    expect(deps.sleep).not.toHaveBeenCalled();
   });
 
   it('marks the row failed after two bad replies, and stops there', async () => {
@@ -202,6 +206,81 @@ describe('screenResume: retries', () => {
     expect(logged).toContain('class 101, job 7, resume 42');
     expect(logged).not.toContain('Acme Robotics');
     expect(logged).not.toContain('not json');
+  });
+});
+
+describe('screenResume: backing off after a passing failure', () => {
+  const unavailable = () => new GeminiHttpError(503);
+
+  it('waits and tries again after a 503, a timeout or a dropped connection', async () => {
+    for (const failure of [
+      unavailable(),
+      new DOMException('The operation timed out.', 'TimeoutError'),
+      new TypeError('fetch failed'),
+    ]) {
+      const deps = setup(1, failure, JSON.stringify(REPLY));
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      expect(await screenResume(deps, REQUEST)).toBe('done');
+      expect(deps.generate).toHaveBeenCalledTimes(2);
+      expect(deps.sleep).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('doubles the wait each time, and gives up after MAX_CALLS calls', async () => {
+    const deps = setup(1, ...Array.from({ length: MAX_CALLS + 1 }, unavailable));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    expect(await screenResume(deps, REQUEST)).toBe('failed');
+    expect(deps.generate).toHaveBeenCalledTimes(MAX_CALLS);
+    // Half of each ceiling, from the fixed jitter: BASE_MS, then doubled.
+    expect(deps.sleep.mock.calls.map(([ms]) => ms)).toEqual([BASE_MS / 2, BASE_MS, BASE_MS * 2]);
+    expect(deps.screening.markFailed).toHaveBeenCalledWith(SCREEN);
+  });
+
+  it('waits as long as Retry-After asks, up to MAX_RETRY_AFTER_MS', async () => {
+    const deps = setup(
+      1,
+      new GeminiHttpError(429, 7_000),
+      new GeminiHttpError(429, 3_600_000),
+      JSON.stringify(REPLY)
+    );
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    expect(await screenResume(deps, REQUEST)).toBe('done');
+    expect(deps.sleep.mock.calls.map(([ms]) => ms)).toEqual([7_000, MAX_RETRY_AFTER_MS]);
+  });
+
+  it('does not retry a 400 or a 403, which would fail the same way', async () => {
+    for (const status of [400, 403]) {
+      const deps = setup(1, new GeminiHttpError(status), JSON.stringify(REPLY));
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      expect(await screenResume(deps, REQUEST)).toBe('failed');
+      expect(deps.generate).toHaveBeenCalledTimes(1);
+      expect(deps.sleep).not.toHaveBeenCalled();
+    }
+  });
+
+  it('counts unusable replies separately, so a 503 in between does not use up their retry', async () => {
+    const deps = setup(1, 'not json', unavailable(), JSON.stringify(REPLY));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    expect(await screenResume(deps, REQUEST)).toBe('done');
+    expect(deps.generate).toHaveBeenCalledTimes(3);
+    expect(deps.sleep).toHaveBeenCalledTimes(1);
+  });
+
+  it('logs the status of each failed call, and never the resume', async () => {
+    const deps = setup(1, unavailable(), JSON.stringify(REPLY));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await screenResume(deps, REQUEST);
+
+    const logged = warn.mock.calls.flat().map(String).join('\n');
+    expect(logged).toContain('Screener call 1 for class 101, job 7, resume 42 failed');
+    expect(logged).toContain('Gemini answered HTTP 503');
+    expect(logged).not.toContain('Acme Robotics');
   });
 });
 

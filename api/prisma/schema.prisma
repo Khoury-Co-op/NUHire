@@ -103,6 +103,8 @@ model Moderator {
   id               Int                @id @default(autoincrement())
   admin_email      String             @db.VarChar(45)
   crn              Int                @unique(map: "crn_UNIQUE")
+  ClassCodes       ClassCodes?
+  Class_Sessions   Class_Sessions[]
   GroupsInfo       GroupsInfo[]
   Resume_pdfs      Resume_pdfs[]
   job_descriptions job_descriptions[]
@@ -192,6 +194,7 @@ model Users {
   seen               Int                  @default(0) @db.TinyInt
   present_at         DateTime?            @db.Timestamp(0)
   GroupConfirmations GroupConfirmations[]
+  Group_Vote_Ballot  Group_Vote_Ballot[]
   Notes              Notes[]
   Resume             Resume[]
   Step_Completion    Step_Completion[]
@@ -249,6 +252,60 @@ model Screening_Results {
   @@index([resume_id], map: "screening_results_resume_idx")
 }
 
+model Class_Sessions {
+  id                  Int                   @id @default(autoincrement())
+  class_id            Int
+  status              Class_Sessions_status @default(live)
+  mode                Class_Sessions_mode   @default(self)
+  started_at          DateTime              @default(now()) @db.Timestamp(0)
+  ended_at            DateTime?             @db.Timestamp(0)
+  results_released_at DateTime?             @db.Timestamp(0)
+  live_class_id       Int?                  @unique(map: "one_live_session_per_class")
+  Moderator           Moderator             @relation(fields: [class_id], references: [crn], onDelete: Cascade, onUpdate: NoAction, map: "class_sessions_class_fk")
+
+  @@index([class_id, started_at], map: "class_sessions_class_idx")
+}
+
+model ClassCodes {
+  crn        Int       @id
+  code       String    @unique(map: "code_UNIQUE") @db.Char(6)
+  created_at DateTime  @default(now()) @db.Timestamp(0)
+  Moderator  Moderator @relation(fields: [crn], references: [crn], onDelete: Cascade, onUpdate: NoAction, map: "ClassCodes_ibfk_1")
+}
+
+model Group_Vote_Ballot {
+  round_id         Int
+  student_id       Int
+  resume_id        Int
+  vote             Group_Vote_Ballot_vote
+  voted_at         DateTime               @db.Timestamp(0)
+  Group_Vote_Round Group_Vote_Round       @relation(fields: [round_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "Group_Vote_Ballot_round_fk")
+  Users            Users                  @relation(fields: [student_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "Group_Vote_Ballot_user_fk")
+
+  @@id([round_id, student_id, resume_id])
+  @@index([student_id], map: "student_id")
+}
+
+model Group_Vote_Round {
+  id                Int                          @id @default(autoincrement())
+  class             Int
+  group_id          Int
+  kind              Group_Vote_Round_kind
+  attempt           Int                          @default(1) @db.TinyInt
+  round             Int                          @db.TinyInt
+  options           Json
+  status            Group_Vote_Round_status      @default(open)
+  winners           Json?
+  tied              Json?
+  decided_by        Group_Vote_Round_decided_by?
+  opened_at         DateTime                     @db.Timestamp(0)
+  deadline_at       DateTime?                    @db.Timestamp(0)
+  closed_at         DateTime?                    @db.Timestamp(0)
+  Group_Vote_Ballot Group_Vote_Ballot[]
+
+  @@unique([class, group_id, kind, attempt, round], map: "uniq_group_vote_round")
+}
+
 enum Progress_step {
   none
   job_description
@@ -301,4 +358,36 @@ enum Screening_Results_status {
   done
   failed
   refused
+}
+
+enum Class_Sessions_status {
+  live
+  ended
+}
+
+enum Class_Sessions_mode {
+  instructor
+  self
+}
+
+enum Group_Vote_Ballot_vote {
+  yes
+  no
+}
+
+enum Group_Vote_Round_kind {
+  resume_review
+  final_pick
+}
+
+enum Group_Vote_Round_status {
+  open
+  tied
+  escalated
+  decided
+}
+
+enum Group_Vote_Round_decided_by {
+  majority
+  professor
 }
