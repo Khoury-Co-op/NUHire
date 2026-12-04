@@ -86,9 +86,9 @@ CREATE TABLE `Step_Completion` (
 --
 -- Table structure for table `Screening_Results`
 --
--- The screener's result for each resume a group reviews, against the posting
--- the group is hiring for. Added by migrations/010-screening-results.sql; keep
--- the two in step.
+-- The screener's result for each resume against each posting, shared by every
+-- group assigned that posting. Added by migrations/010-screening-results.sql
+-- and keyed per job by 016-screening-results-per-job.sql; keep them in step.
 --
 
 DROP TABLE IF EXISTS `Screening_Results`;
@@ -96,7 +96,6 @@ DROP TABLE IF EXISTS `Screening_Results`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `Screening_Results` (
   `class` int NOT NULL,
-  `group_id` int NOT NULL,
   `job_id` int NOT NULL,
   `resume_id` int NOT NULL,
   `status` enum('pending','done','failed') NOT NULL DEFAULT 'pending',
@@ -106,7 +105,7 @@ CREATE TABLE `Screening_Results` (
   `ai_summary` text,
   `is_sample` tinyint(1) NOT NULL DEFAULT '0',
   `run` int unsigned NOT NULL DEFAULT '0',
-  PRIMARY KEY (`class`, `group_id`, `job_id`, `resume_id`),
+  PRIMARY KEY (`class`, `job_id`, `resume_id`),
   KEY `screening_results_job_idx` (`job_id`),
   KEY `screening_results_resume_idx` (`resume_id`),
   CONSTRAINT `screening_results_job_fk` FOREIGN KEY (`job_id`) REFERENCES `job_descriptions` (`id`) ON DELETE CASCADE,

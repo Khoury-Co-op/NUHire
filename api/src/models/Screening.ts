@@ -1,13 +1,14 @@
 import { DbBool } from './DbBool';
-import { GroupKey } from './GroupKey';
 import { ScreenerReply } from './ScreenerReply';
 
 export type ScreeningStatus = 'pending' | 'done' | 'failed';
 
-/** A row of `Screening_Results`: one resume, screened for one group against one posting. */
+/**
+ * A row of `Screening_Results`: one resume screened against one posting, in
+ * one class. Every group assigned the posting reads the same row.
+ */
 export interface ScreeningResult {
   class: number;
-  group_id: number;
   job_id: number;
   resume_id: number;
   status: ScreeningStatus;
@@ -37,7 +38,7 @@ export type ScreeningOutcome = Pick<
  * saved only to the run it started on, so a re-run is never overwritten.
  */
 export interface ScreeningRun extends ScreeningTarget {
-  group: GroupKey;
+  classId: number;
   run: number;
 }
 
