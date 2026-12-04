@@ -202,7 +202,7 @@ export class App {
     // Authenticated and served as bytes, so resumes are not public and an
     // uploaded .html cannot run as script on this origin (SEC-9).
     this.app.use('/uploads', uploadedFileRoutes());
-    this.app.use('/csv', csvRoutes(this.db, this.io));
+    this.app.use('/csv', csvRoutes(this.prisma, this.io));
     this.app.use('/facts', factsRoutes(this.prisma, this.io));
     this.app.use('/sessions', sessionRoutes(this.db, this.prisma));
     this.app.use('/screening', screeningRoutes(this.db, this.screens));

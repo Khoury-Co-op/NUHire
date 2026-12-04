@@ -97,6 +97,46 @@ describe('users repository', () => {
   });
 });
 
+describe('users repository: assignToGroup', () => {
+  const GROUP = { groupId: 2, classId: 9001 };
+  const PLACED = { class: 9001, group_id: 2 };
+
+  // A Users table holding at most one row, `row`.
+  function withUser(row: { affiliation: string } | null) {
+    const findUnique = vi.fn(async () => row);
+    const create = vi.fn(async () => ({}));
+    // compareAndSet's update only matches a row whose affiliation is 'none'.
+    const updateMany = vi.fn(async () => ({ count: row?.affiliation === 'none' ? 1 : 0 }));
+    const update = vi.fn(async () => ({}));
+    const db = { users: { findUnique, create, updateMany, update } } as unknown as DbClient;
+    return { users: createUsersRepository(db), create, updateMany, update };
+  }
+
+  it('creates a student who has not logged in yet', async () => {
+    const { users, create } = withUser(null);
+    expect(await users.assignToGroup('s@x.edu', GROUP)).toBe('inserted');
+    expect(create).toHaveBeenCalledWith({
+      data: { email: 's@x.edu', ...PLACED, affiliation: 'student' },
+    });
+  });
+
+  it("makes a first login's 'none' row a student in the group", async () => {
+    const { users, updateMany, update } = withUser({ affiliation: 'none' });
+    expect(await users.assignToGroup('s@x.edu', GROUP)).toBe('updated');
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { AND: [{ email: 's@x.edu' }, { affiliation: 'none' }] },
+      data: { ...PLACED, affiliation: 'student' },
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('moves a student or an admin to the group but keeps their affiliation', async () => {
+    const { users, update } = withUser({ affiliation: 'admin' });
+    expect(await users.assignToGroup('prof@x.edu', GROUP)).toBe('updated');
+    expect(update).toHaveBeenCalledWith({ where: { email: 'prof@x.edu' }, data: PLACED });
+  });
+});
+
 describe('facts repository', () => {
   it("reads one class's facts by its id", async () => {
     const findUnique = vi.fn(async () => null);
