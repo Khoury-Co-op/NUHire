@@ -20,6 +20,7 @@ import classCodes from './cases/classCodes.mjs';
 import stepReset from './cases/stepReset.mjs';
 import offerGate from './cases/offerGate.mjs';
 import users from './cases/users.mjs';
+import interviewRatings from './cases/interviewRatings.mjs';
 
 const AREAS = [
   writes,
@@ -31,6 +32,7 @@ const AREAS = [
   stepReset,
   offerGate,
   users,
+  interviewRatings,
 ];
 
 const fromApi = createRequire(path.join(ROOT, 'api/package.json'));
