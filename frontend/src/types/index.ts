@@ -265,8 +265,10 @@ export interface ScreenerReply {
   score_explanation: string;
 }
 
-/** A `Screening_Results` row's status. */
-/** `refused`: not sent to the screener, because real resumes are off for this deployment. */
+/**
+ * A `Screening_Results` row's status. `refused`: not sent to the screener,
+ * because real resumes are off for this deployment.
+ */
 export type ScreeningStatus = 'pending' | 'done' | 'failed' | 'refused';
 
 /**
