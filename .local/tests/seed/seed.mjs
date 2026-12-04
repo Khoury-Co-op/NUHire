@@ -71,15 +71,28 @@ async function main() {
     }
 
     // The fictional resume pack, through the endpoint behind the professor's
-    // "Load sample resumes" button. It adds to the default ten rather than
-    // replacing them, and is safe to repeat: a second load adds nothing.
+    // "Use sample resumes" button. It swaps out the default ten, so the class
+    // still has ten for the review step, and is safe to repeat: a second load
+    // changes nothing. It is refused once students have worked on the defaults,
+    // which only a class seeded earlier without --sample-pack can have here.
     if (args['sample-pack']) {
       say('Sample resumes');
-      const res = await callApi(config, await advisor(), 'POST', '/resume_pdf/sample-pack', {
-        class_id: SIM.crn,
-      });
-      const { added, alreadyLoaded, blocked } = await res.json();
-      say(`  ${added} added, ${alreadyLoaded} already there`);
+      let res;
+      try {
+        res = await callApi(config, await advisor(), 'POST', '/resume_pdf/sample-pack', {
+          class_id: SIM.crn,
+        });
+      } catch (error) {
+        if (!(error instanceof SeedError) || !error.message.includes(' answered 409')) throw error;
+        throw new SeedError(
+          `${error.message}\nThis class was seeded without --sample-pack. Start it over with: ` +
+            'npm run seed:reset -- --sample-pack'
+        );
+      }
+      const { added, alreadyLoaded, blocked, replaced } = await res.json();
+      say(
+        `  ${replaced} default resumes swapped out, ${added} added, ${alreadyLoaded} already there`
+      );
       if (blocked.length > 0) say(`  not added, title already taken: ${blocked.join(', ')}`);
     }
 

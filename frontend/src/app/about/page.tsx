@@ -2,7 +2,6 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Slideshow from '@/app/components/slideshow';
-import Footer from '@/app/components/footer';
 import { PageLoader } from '@/app/components/spinner';
 import { API_BASE_URL } from '@/lib/api';
 
@@ -44,7 +43,7 @@ export default function AboutPage() {
   }
 
   return (
-    <div className="relative min-h-screen w-full overflow-hidden flex flex-col">
+    <div className="relative flex w-full flex-1 flex-col overflow-hidden">
       <div className="fixed inset-0 z-0">
         <Slideshow />
       </div>
@@ -95,8 +94,6 @@ export default function AboutPage() {
           Continue to Instructions
         </button>
       </div>
-
-      <Footer />
     </div>
   );
 }
