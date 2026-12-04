@@ -1,107 +1,41 @@
-'use client'; // Declares that this page is a client component
-import React from 'react'; // Importing React
+'use client';
 import Link from 'next/link';
-import { useState, useRef, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
+import NuhireLogo from './NuhireLogo';
+import ProfileMenu from './ProfileMenu';
+import { PROFESSOR_MENU, PROFESSOR_TABS, isActiveTab } from './professorNav';
 
 const NavbarAdmin = () => {
-  const [isOpen, setIsOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement | null>(null);
-  const router = useRouter();
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    } else {
-      document.removeEventListener('mousedown', handleClickOutside);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isOpen]);
-
-  const adminLinks = [
-    { label: 'Dashboard', path: '/advisor-dashboard' },
-    { label: 'Profile', path: '/userProfile' },
-    { label: 'Live Class', path: '/live-class' },
-    { label: 'Manage Groups', path: '/grouping' },
-    { label: 'Upload Jobs and Resumes', path: '/new-pdf' },
-    { label: 'Waiting Facts', path: '/adminFacts' },
-  ];
+  const pathname = usePathname() ?? '';
 
   return (
-    <nav className="navbar w-full relative">
-      {/* Top bar */}
-      <div className="bg-black text-white flex items-center justify-between px-6 py-4 border-b-4 border-neu-red w-full">
-        <button
-          className="flex items-center gap-2 font-bold text-xl focus:outline-none"
-          onClick={() => setIsOpen((open) => !open)}
-        >
-          <span>Menu</span>
-          <span
-            className={`transform transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`}
-          >
-            ▶
-          </span>
-        </button>
-        <Link href="/advisor-dashboard" className="text-3xl font-bold text-neu-red drop-shadow-lg">
-          NUHire
+    <header className="relative z-40 w-full h-[72px] bg-white border-b border-gray-200 flex items-center justify-between px-8">
+      <div className="flex items-center gap-8 h-full">
+        <Link href="/advisor-dashboard" aria-label="NUHire home">
+          <NuhireLogo />
         </Link>
-        <Link
-          href="/userProfile"
-          className="flex items-center justify-center w-10 h-10 rounded-full bg-neu-red cursor-pointer transition duration-300 ease-in-out hover:bg-black hover:border-2 hover:border-neu-red relative"
-        >
-          <div
-            className="w-6 h-6 bg-cover bg-center rounded-full border-2 border-white"
-            style={{
-              backgroundImage: "url('https://cdn-icons-png.flaticon.com/512/847/847969.png')",
-            }}
-          >
-            {' '}
-          </div>
-        </Link>
+        <nav aria-label="Professor" className="flex items-center gap-8 h-full">
+          {PROFESSOR_TABS.map((tab) => {
+            const active = isActiveTab(tab, pathname);
+            return (
+              <Link
+                key={tab.path}
+                href={tab.path}
+                aria-current={active ? 'page' : undefined}
+                className={`relative h-full flex items-center text-base ${
+                  active ? 'font-semibold text-black' : 'text-gray-600 hover:text-black'
+                }`}
+              >
+                {tab.label}
+                {active && <span className="absolute -bottom-px left-0 right-0 h-0.5 bg-neu-red" />}
+              </Link>
+            );
+          })}
+        </nav>
       </div>
-      <div
-        ref={dropdownRef}
-        className={`fixed top-0 left-0 z-50 bg-white shadow-lg transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full'} w-auto min-w-max border-r-4 border-neu-red`}
-        style={{
-          borderTopRightRadius: isOpen ? '1rem' : '0',
-          borderBottomRightRadius: isOpen ? '1rem' : '0',
-          height: '400px',
-          top: '0',
-        }}
-      >
-        <div className="flex flex-col gap-2 pt-6 px-4">
-          <div className="flex items-center justify-between mb-2">
-            <span className="font-bold text-xl text-neu-red">Menu</span>
-            <button
-              className="text-xl text-gray-500 hover:text-neu-red"
-              onClick={() => setIsOpen(false)}
-              aria-label="Close menu"
-            >
-              ✕
-            </button>
-          </div>
-          {adminLinks.map((link) => (
-            <button
-              key={link.path}
-              className="block px-4 py-2 text-neu-red hover:bg-neu-red hover:text-white rounded-md text-left"
-              onClick={() => {
-                setIsOpen(false);
-                router.push(link.path);
-              }}
-            >
-              {link.label}
-            </button>
-          ))}
-        </div>
-      </div>
-    </nav>
+
+      <ProfileMenu role="Instructor" links={PROFESSOR_MENU} />
+    </header>
   );
 };
 

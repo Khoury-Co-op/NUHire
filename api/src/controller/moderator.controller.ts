@@ -292,18 +292,6 @@ export class ModeratorController {
     });
   };
 
-  getModeratorCRN = (req: AuthRequest, res: Response): void => {
-    const { crn } = req.params;
-    this.db.query('SELECT * FROM Moderator WHERE crn = ?', [crn], (err, results: any[]) => {
-      if (err) {
-        console.error('Error fetching moderator class:', err);
-        res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch class' });
-        return;
-      }
-      res.json(results[0]);
-    });
-  };
-
   getModeratorClasses = (req: AuthRequest, res: Response): void => {
     const { email } = req.params;
     this.db.query(
@@ -329,34 +317,6 @@ export class ModeratorController {
         return;
       }
       res.json(results);
-    });
-  };
-
-  addStudent = (req: AuthRequest, res: Response): void => {
-    const { class_id, group_id, email, f_name, l_name } = req.body;
-    this.db.query(
-      "INSERT INTO Users (email, f_name, l_name, class, group_id, affiliation) VALUES (?, ?, ?, ?, ?, 'student') ON DUPLICATE KEY UPDATE group_id = ?, class = ?, f_name = ?, l_name = ?",
-      [email, f_name, l_name, class_id, group_id, group_id, class_id, f_name, l_name],
-      (err) => {
-        if (err) {
-          console.error('Error adding student:', err);
-          res.status(dbErrorStatus(err)).json({ error: 'Failed to add student' });
-          return;
-        }
-        res.json({ success: true });
-      }
-    );
-  };
-
-  deleteStudent = (req: AuthRequest, res: Response): void => {
-    const { email } = req.body;
-    this.db.query('DELETE FROM Users WHERE email = ?', [email], (err) => {
-      if (err) {
-        console.error('Error deleting student:', err);
-        res.status(dbErrorStatus(err)).json({ error: 'Failed to delete student' });
-        return;
-      }
-      res.json({ success: true });
     });
   };
 }

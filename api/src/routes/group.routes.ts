@@ -19,7 +19,6 @@ export default (db: Pool, io: SocketIOServer): Router => {
   // Advisor only: anything that changes the class, and the roster reads that
   // return every student's name and email.
   router.get('/', requireAdmin, groupController.getGroups);
-  router.post('/update-group', requireAdmin, groupController.updateGroup);
   router.post('/create-groups', requireAdmin, groupController.createGroups);
   router.get('/students-by-class/:classId', requireAdmin, groupController.getStudentsByClass);
   router.patch('/reassign-student', requireAdmin, groupController.reassignStudent);
@@ -37,7 +36,6 @@ export default (db: Pool, io: SocketIOServer): Router => {
 
   // Students read their own group's state from these.
   router.get('/started/:classId/:groupId', requireAuth, groupController.getGroupStarted);
-  router.get('/status/:classId/:groupId', requireAuth, groupController.getGroupStatus);
   router.get('/seen', requireAuth, groupController.getGroupsSeen);
   router.get('/getProgress/:classId/:groupId', requireAuth, groupController.getProgress);
   // The non-socket way to ask whether the group's barrier is open. A student

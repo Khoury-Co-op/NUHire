@@ -1,10 +1,10 @@
 'use client';
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Slideshow from '../components/slideshow';
-import Link from 'next/link';
-import Popup from '../components/popup';
-import { API_BASE_URL } from '../../lib/api';
+import Slideshow from '@/app/components/slideshow';
+import ModNavbarBrand from '@/app/components/mod-navbar-brand';
+import Popup from '@/app/components/popup';
+import { API_BASE_URL } from '@/lib/api';
 
 export default function ModeratorSignIn() {
   const [username, setUsername] = useState('');
@@ -33,17 +33,7 @@ export default function ModeratorSignIn() {
         <Slideshow />
       </div>
       <div className="fixed inset-0 bg-white/80 z-[5]" />
-      <nav className="navbar w-full relative">
-        {/* Top bar */}
-        <div className="bg-black text-white justify-center flex px-6 py-4 border-b-4 border-neu-red w-full">
-          <Link
-            href="/advisor-dashboard"
-            className="text-3xl text-center font-bold text-neu-red drop-shadow-lg"
-          >
-            NUHire
-          </Link>
-        </div>
-      </nav>
+      <ModNavbarBrand />
 
       <div className="flex-1 flex flex-col justify-center items-center z-10 relative">
         <form

@@ -80,7 +80,7 @@ const io = {} as SocketIOServer;
 const db = failingDb();
 const resume = new ResumeController(db, io, fakeScreens().screens);
 const offer = new OfferController(db);
-const job = new JobController(db, io, {}, fakeScreens().screens);
+const job = new JobController(db, io, fakeScreens().screens);
 const moderator = new ModeratorController(db, {} as PdfTextRepository);
 
 type Handler = (req: AuthRequest, res: Response) => unknown;
@@ -92,7 +92,6 @@ const handlers: [string, Handler][] = [
   ['resume.getResumePdfById', resume.getResumePdfById],
   ['offer.createOffer', offer.createOffer],
   ['offer.getOffersByGroupAndClass', offer.getOffersByGroupAndClass],
-  ['offer.getOffersByClass', offer.getOffersByClass],
   ['offer.updateOffer', offer.updateOffer],
   ['job.getAllJobs', job.getAllJobs],
   ['job.getJobByTitle', job.getJobByTitle],
@@ -100,11 +99,8 @@ const handlers: [string, Handler][] = [
   ['moderator.addModeratorCRN', moderator.addModeratorCRN],
   ['moderator.getAllModeratorCRNs', moderator.getAllModeratorCRNs],
   ['moderator.deleteModeratorCRN', moderator.deleteModeratorCRN],
-  ['moderator.getModeratorCRN', moderator.getModeratorCRN],
   ['moderator.getModeratorClasses', moderator.getModeratorClasses],
   ['moderator.getModeratorClassesFull', moderator.getModeratorClassesFull],
-  ['moderator.addStudent', moderator.addStudent],
-  ['moderator.deleteStudent', moderator.deleteStudent],
 ];
 
 describe('a failed query', () => {

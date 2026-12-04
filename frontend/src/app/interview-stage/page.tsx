@@ -1,28 +1,26 @@
 'use client';
 export const dynamic = 'force-dynamic';
-import React, { useEffect, useState, useRef } from 'react';
-import Instructions from '../components/instructions';
-import { useProgress } from '../../hooks/useProgress';
-import Footer from '../components/footer';
-import { usePathname } from 'next/navigation';
-import { useSocket } from '../components/socketContext';
-import RatingSlider from '../components/ratingSlider';
-import Popup from '../components/popup';
-import axios from 'axios';
-import { useAuth } from '../components/AuthContext';
-import { useJobDescription } from '../../hooks/useJobDescription';
-import { useProgressManager } from '../components/progress';
-import { useInterviewProgress } from '../../hooks/useInterviewProgress';
-import Facts from '../components/facts';
+import React, { useEffect, useState } from 'react';
+import Instructions from '@/app/components/instructions';
+import { useProgress } from '@/hooks/useProgress';
+import { useSocket } from '@/app/components/socketContext';
+import RatingSlider from '@/app/components/ratingSlider';
+import Popup from '@/app/components/popup';
+import { useAuth } from '@/app/components/AuthContext';
+import { useCurrentPage } from '@/hooks/useCurrentPage';
+import { useJobDescription } from '@/hooks/useJobDescription';
+import { useProgressManager } from '@/app/components/progress';
+import { useInterviewProgress } from '@/hooks/useInterviewProgress';
+import Facts from '@/app/components/facts';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
 import { Document, Page, pdfjs } from 'react-pdf';
-import { API_BASE_URL } from '../../lib/api';
-import { pdfSource } from '../../lib/pdfSource';
-import { PageLoader, Spinner } from '../components/spinner';
-import { CURVEBALL_COLUMN, NO_SHOW_SCORE, RATING_COLUMN, RATING_LABEL } from '../../lib/ratings';
-import type { Resume } from '../../types';
-import { useShowInstructionsListener } from '../../hooks/useShowInstructionsListener';
+import { API_BASE_URL } from '@/lib/api';
+import { pdfSource } from '@/lib/pdfSource';
+import { PageLoader, Spinner } from '@/app/components/spinner';
+import { CURVEBALL_COLUMN, NO_SHOW_SCORE, RATING_COLUMN, RATING_LABEL } from '@/lib/ratings';
+import type { Resume } from '@/types';
+import { useShowInstructionsListener } from '@/hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -43,6 +41,8 @@ type ResumeChoice = Pick<Resume, 'resume_number' | 'checked'>;
 
 type ViewMode = 'video' | 'resume' | 'jobDescription';
 
+const FETCH_TIMEOUT_MS = 8000;
+
 export default function Interview() {
   useProgress();
   const socket = useSocket();
@@ -51,7 +51,6 @@ export default function Interview() {
   const [error, setError] = useState<string | null>(null);
   const [showInstructions, setShowInstructions] = useState(true);
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
-  const pathname = usePathname();
   const [donePopup, setDonePopup] = useState(false);
 
   // View mode state
@@ -104,22 +103,29 @@ export default function Interview() {
     'Discuss with your group and submit your ratings for each candidate.',
   ];
 
-  const hasUpdatedPageRef = useRef(false);
+  useCurrentPage('interviewpage');
 
   const [groupSubmissions, setGroupSubmissions] = useState(0);
   const [groupSize, setGroupSize] = useState(0);
   const [groupFinished, setGroupFinished] = useState(false);
 
   const fetchFinished = async () => {
+    // A student with no group has nothing to count. Without this the query
+    // string would carry the text "null" and the API would count group "null".
+    if (!user?.group_id) return;
     try {
-      const response = await axios.get(`${API_BASE_URL}/interview/status/finished-count`, {
-        params: { group_id: user?.group_id, class_id: user?.class },
-        withCredentials: true,
+      const query = new URLSearchParams({
+        group_id: String(user.group_id),
+        class_id: String(user.class),
       });
+      const response = await fetch(`${API_BASE_URL}/interview/status/finished-count?${query}`, {
+        credentials: 'include',
+      });
+      if (!response.ok) throw new Error(`Finished count failed with ${response.status}`);
 
-      const newGroupSubmissions = response.data.finishedCount;
-      setGroupSubmissions(newGroupSubmissions);
-      setGroupFinished(groupSize > 0 && newGroupSubmissions >= groupSize);
+      const { finishedCount }: { finishedCount: number } = await response.json();
+      setGroupSubmissions(finishedCount);
+      setGroupFinished(groupSize > 0 && finishedCount >= groupSize);
     } catch (err) {
       console.error('Failed to fetch finished count:', err);
     }
@@ -183,12 +189,13 @@ export default function Interview() {
       setVideosLoading(true);
 
       try {
-        const resumeResponse = await axios.get(
+        const resumeResponse = await fetch(
           `${API_BASE_URL}/resume/group/${user.group_id}?class=${user.class}`,
-          { withCredentials: true, timeout: 8000 }
+          { credentials: 'include', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }
         );
+        if (!resumeResponse.ok) throw new Error(`Resumes failed with ${resumeResponse.status}`);
 
-        const allResumes: ResumeChoice[] = resumeResponse.data;
+        const allResumes: ResumeChoice[] = await resumeResponse.json();
 
         const checkedResumes = allResumes
           .filter((resume: ResumeChoice) => resume.checked === 1)
@@ -205,30 +212,30 @@ export default function Interview() {
           return;
         }
 
-        const candidatePromises = checkedResumes.map((resume) =>
-          axios
-            .get(`${API_BASE_URL}/candidates/resume-with-file/${resume.resume_number}`, {
-              timeout: 8000,
-              withCredentials: true,
-            })
-            .then((response) => {
-              const candidateData: CandidateInterview = {
-                resume_id: response.data.resume_id,
-                title: response.data.title || `Candidate ${response.data.resume_id}`,
-                interview: response.data.interview,
-                video_path: response.data.interview,
-                first_name: response.data.f_name,
-                last_name: response.data.l_name,
-                file_path: response.data.file_path,
-              };
+        const candidatePromises = checkedResumes.map(async (resume) => {
+          try {
+            const response = await fetch(
+              `${API_BASE_URL}/candidates/resume-with-file/${resume.resume_number}`,
+              { credentials: 'include', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }
+            );
+            if (!response.ok) throw new Error(`Candidate failed with ${response.status}`);
+            const data = await response.json();
+            const candidateData: CandidateInterview = {
+              resume_id: data.resume_id,
+              title: data.title || `Candidate ${data.resume_id}`,
+              interview: data.interview,
+              video_path: data.interview,
+              first_name: data.f_name,
+              last_name: data.l_name,
+              file_path: data.file_path,
+            };
 
-              return candidateData;
-            })
-            .catch((err) => {
-              console.error(`Error fetching candidate for resume ${resume.resume_number}:`, err);
-              return null;
-            })
-        );
+            return candidateData;
+          } catch (err) {
+            console.error(`Error fetching candidate for resume ${resume.resume_number}:`, err);
+            return null;
+          }
+        });
 
         const results = await Promise.allSettled(candidatePromises);
 
@@ -261,23 +268,12 @@ export default function Interview() {
   }, [socket, user]);
 
   useEffect(() => {
-    if (!socket || !user || !finished) return;
-
-    socket.emit('interviewStageFinished', {
-      group_id: user.group_id,
-      class_id: user.class,
-      student_id: user.id,
-    });
-  }, [finished, socket, user]);
-
-  useEffect(() => {
     if (!socket || !user?.email) return;
 
     const roomId = `group_${user.group_id}_class_${user.class}`;
     socket.emit('joinGroup', roomId);
 
     socket.emit('studentOnline', { studentId: user.email });
-    socket.emit('studentPageChanged', { studentId: user.email, currentPage: pathname });
 
     const handleMoveGroup = async ({
       groupId,
@@ -308,31 +304,10 @@ export default function Interview() {
 
     socket.on('moveGroup', handleMoveGroup);
 
-    // Only update the database once per page visit
-    if (!hasUpdatedPageRef.current) {
-      const updateCurrentPage = async () => {
-        try {
-          await axios.post(
-            `${API_BASE_URL}/users/update-currentpage`,
-            {
-              page: 'interviewpage',
-              user_email: user.email,
-            },
-            { withCredentials: true }
-          );
-          hasUpdatedPageRef.current = true;
-        } catch (error) {
-          console.error('Error updating current page:', error);
-        }
-      };
-
-      updateCurrentPage();
-    }
-
     return () => {
       socket.off('moveGroup', handleMoveGroup);
     };
-  }, [socket, user?.email, pathname, updateProgress]);
+  }, [socket, user?.email, updateProgress]);
 
   useEffect(() => {
     if (!socket) return;
@@ -347,11 +322,6 @@ export default function Interview() {
       // >= rather than ===: a member who leaves mid-step drops the total under
       // a count that already included them, and === then never matches.
       setGroupFinished(total > 0 && count >= total);
-    };
-
-    const handleInterviewStageFinished = () => {
-      fetchFinished();
-      fetchGroupSize();
     };
 
     const handleStudentRemoved = ({ groupId, classId }: { groupId: number; classId: number }) => {
@@ -371,14 +341,12 @@ export default function Interview() {
     socket.on('receivePopup', handleReceivePopup);
     socket.on('studentAddedToGroup', handleStudentAdded);
     socket.on('interviewStatusUpdated', handleInterviewStatusUpdated);
-    socket.on('interviewStageFinished', handleInterviewStageFinished);
     socket.on('studentRemovedFromGroup', handleStudentRemoved);
 
     return () => {
       socket.off('receivePopup', handleReceivePopup);
       socket.off('studentAddedToGroup', handleStudentAdded);
       socket.off('interviewStatusUpdated', handleInterviewStatusUpdated);
-      socket.off('interviewStageFinished', handleInterviewStageFinished);
       socket.off('studentRemovedFromGroup', handleStudentRemoved);
     };
   }, [socket, user]);
@@ -623,7 +591,6 @@ export default function Interview() {
             </div>
           </div>
         </div>
-        <Footer />
       </div>
     );
   }
@@ -655,7 +622,6 @@ export default function Interview() {
             </div>
           </div>
         </div>
-        <Footer />
       </div>
     );
   }
@@ -954,8 +920,6 @@ export default function Interview() {
               : 'Next: Make Offer →'}
         </button>
       </div>
-
-      <Footer />
 
       {/* Popup component */}
       {popup && (

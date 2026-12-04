@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { API_BASE_URL } from '../../lib/api';
-import type { ResumePdfWithCandidate } from '../../types';
+import { API_BASE_URL } from '@/lib/api';
+import type { ResumePdfWithCandidate } from '@/types';
 
 export async function loadResumes(classId: number): Promise<ResumePdfWithCandidate[]> {
   const response = await fetch(`${API_BASE_URL}/resume_pdf?class_id=${classId}`, {

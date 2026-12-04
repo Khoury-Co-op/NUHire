@@ -1,30 +1,28 @@
 'use client';
 export const dynamic = 'force-dynamic';
-import { API_BASE_URL } from '../../lib/api';
+import { API_BASE_URL } from '@/lib/api';
+import Link from 'next/link';
+import { buttonClass } from '@/app/components/button';
 import React, { useEffect, useRef, useState } from 'react';
-import NavbarAdmin from '../components/navbar-admin';
-import Popup from '../components/popup';
-import { useAuth } from '../components/AuthContext';
-import { useSocket } from '../components/socketContext';
-import { PageLoader } from '../components/spinner';
-import { STEP_LABEL, STEP_ORDER } from '../../hooks/useProgress';
-import type { ClassInfo, LiveStudent, Step } from '../../types';
-
-// The gates saved server-side. Offer confirmations live only in the browser.
-const GATE_FIELD: Partial<Record<Step, 'review_completed_at' | 'confirmed_at'>> = {
-  res_1: 'review_completed_at',
-  res_2: 'confirmed_at',
-};
-
-// Only these pages listen for moveGroup. Anywhere else force-advance writes the
-// rows but nobody's screen moves, so the button would report a fake success.
-const UNSTICK_STEPS: Step[] = ['res_1', 'res_2', 'interview'];
+import NavbarAdmin from '@/app/components/navbar-admin';
+import Popup from '@/app/components/popup';
+import { useAuth } from '@/app/components/AuthContext';
+import { useSocket } from '@/app/components/socketContext';
+import { PageLoader } from '@/app/components/spinner';
+import { STEP_LABEL } from '@/hooks/useProgress';
+import { useModeratorClassList } from '@/hooks/useModeratorClassList';
+import Tabs from '@/app/components/tabs';
+import type { LiveStudent, Step } from '@/types';
+import { StudentsTab } from './StudentsTab';
+import { LiveOverview } from './LiveOverview';
+import { displayName } from '@/lib/displayName';
+import { summarizeGroups, waitingOn, type GroupSummary } from './overviewStats';
 
 const LiveClass = () => {
   const { user, loading: userloading } = useAuth();
   const socket = useSocket();
-  const [classes, setClasses] = useState<ClassInfo[]>([]);
   const [selectedClass, setSelectedClass] = useState('');
+  const [tab, setTab] = useState<'overview' | 'students'>('overview');
   const [students, setStudents] = useState<LiveStudent[]>([]);
   const [groupSteps, setGroupSteps] = useState<Record<number, Step>>({});
   const [refreshKey, setRefreshKey] = useState(0);
@@ -42,25 +40,14 @@ const LiveClass = () => {
   const latestRequest = useRef(0);
   const [unsticking, setUnsticking] = useState(false);
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
+  const { classes } = useModeratorClassList(user?.email, setPopup);
 
+  // Opens the class named in ?class=, which is how leaving present mode keeps
+  // the same class open.
   useEffect(() => {
-    if (!user?.email) return;
-
-    const fetchClasses = async () => {
-      try {
-        const response = await fetch(`${API_BASE_URL}/moderator/classes-full/${user.email}`, {
-          credentials: 'include',
-        });
-        if (response.ok) {
-          setClasses(await response.json());
-        }
-      } catch (error) {
-        console.error('Error fetching classes:', error);
-      }
-    };
-
-    fetchClasses();
-  }, [user?.email]);
+    const crn = new URLSearchParams(window.location.search).get('class');
+    if (crn) setSelectedClass(crn);
+  }, []);
 
   // Polled as well as refreshed over the socket, so a dropped socket cannot leave the page stale.
   useEffect(() => {
@@ -134,22 +121,25 @@ const LiveClass = () => {
     };
   }, [socket, user?.email, selectedClass]);
 
-  const studentName = (student: LiveStudent) =>
-    [student.f_name, student.l_name].filter(Boolean).join(' ') || student.email;
+  // The target is fixed here, when the dialog opens, not on Confirm.
+  const openUnstick = (group: GroupSummary) => {
+    if (!group.next) return;
+    setUnstick({
+      classId: selectedClass,
+      groupId: group.groupId,
+      from: group.step,
+      to: group.next,
+    });
+  };
 
-  const nextStep = (groupId: number) =>
-    STEP_ORDER[STEP_ORDER.indexOf(groupSteps[groupId]) + 1] as Step | undefined;
-
-  const waitingOn = (groupId: number) => {
-    const gateField = GATE_FIELD[groupSteps[groupId]];
-    return gateField
-      ? students.filter(
-          (student) =>
-            student.group_id === groupId &&
-            student.present_at !== null &&
-            student[gateField] === null
-        )
-      : [];
+  // Show the new group straight away, then reload so the step and gates follow.
+  const handleMoved = (studentId: number, groupId: number) => {
+    setStudents((current) =>
+      current.map((student) =>
+        student.id === studentId ? { ...student, group_id: groupId } : student
+      )
+    );
+    setRefreshKey((key) => key + 1);
   };
 
   const handleUnstick = async () => {
@@ -195,108 +185,86 @@ const LiveClass = () => {
     return <div>This account is not authorized for this page</div>;
   }
 
-  const groupIds = [...new Set(students.map((student) => student.group_id))];
+  const groups = summarizeGroups(students, groupSteps);
+  const unstickWaiting = unstick
+    ? waitingOn(students, unstick.groupId, groupSteps[unstick.groupId])
+    : [];
 
   return (
-    <div className="flex flex-col min-h-screen bg-white">
+    <div className="flex flex-col min-h-screen bg-gray-50">
       <NavbarAdmin />
-      <div className="flex justify-center items-center py-6">
-        <h1 className="text-4xl font-bold text-black text-center drop-shadow-lg">Live Class</h1>
-      </div>
-
-      <div className="flex-1 p-6">
-        <div className="mb-6">
-          <label className="block text-sm font-medium text-gray-700 mb-2">Select Class:</label>
-          <select
-            value={selectedClass}
-            onChange={(e) => {
-              setSelectedClass(e.target.value);
-              setStudents([]);
-              setGroupSteps({});
-            }}
-            className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-          >
-            <option value="">Choose a class...</option>
-            {classes.map((cls) => (
-              <option key={cls.crn} value={cls.crn}>
-                {cls.class_name} (CRN: {cls.crn})
-              </option>
-            ))}
-          </select>
+      <main className="w-full max-w-[1248px] mx-auto px-6 pt-10 pb-16">
+        <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+          <div>
+            <p className="text-sm text-gray-500">Live view</p>
+            <h1 className="text-[40px] leading-[48px] font-bold text-black">
+              {selectedClass ? `Class ${selectedClass}` : 'Pick a class'}
+            </h1>
+          </div>
+          <div className="flex items-end gap-3">
+            {selectedClass && (
+              <Link href={`/present?class=${selectedClass}`} className={buttonClass('secondary')}>
+                Present mode
+              </Link>
+            )}
+            <label className="flex flex-col gap-1 text-sm text-gray-500">
+              Class
+              <select
+                value={selectedClass}
+                onChange={(e) => {
+                  setSelectedClass(e.target.value);
+                  setStudents([]);
+                  setGroupSteps({});
+                }}
+                className="min-w-[240px] rounded-lg border border-gray-200 bg-white p-2.5 text-black shadow-card"
+              >
+                <option value="">Choose a class...</option>
+                {classes.map((cls) => (
+                  <option key={cls.crn} value={cls.crn}>
+                    {cls.class_name} (CRN {cls.crn})
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
 
         {refreshError && (
-          <p className="mb-4 p-3 rounded-lg bg-red-100 text-red-800 text-sm">
+          <p role="alert" className="mb-4 p-3 rounded-lg bg-red-100 text-red-700 text-sm">
             Could not refresh the board. What you see may be out of date; retrying every 10 seconds.
           </p>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {groupIds.map((groupId) => {
-            const members = students.filter((student) => student.group_id === groupId);
-            const present = members.filter((member) => member.present_at !== null);
-            const waiting = waitingOn(groupId);
-            const next = nextStep(groupId);
-            const step = groupSteps[groupId];
-            const canUnstick = members[0].started === 1 && !!next && UNSTICK_STEPS.includes(step);
-            // Only flag a group that is partly done; at the start of a step everyone is waiting.
-            const stuck = waiting.length > 0 && waiting.length < present.length;
-
-            return (
-              <div
-                key={groupId}
-                className={`bg-white rounded-lg shadow-sm p-6 flex flex-col ${stuck ? 'border-4 border-yellow-500' : 'border border-gray-200'}`}
-              >
-                <h3 className="text-lg font-semibold text-gray-900">Group {groupId}</h3>
-                <p className="text-sm text-gray-600 mb-4">
-                  {STEP_LABEL[groupSteps[groupId] ?? 'none']}
-                </p>
-
-                {stuck && (
-                  <p className="text-sm text-yellow-800 mb-4">
-                    {present.length - waiting.length} of {present.length} done. Waiting on:{' '}
-                    {waiting.map(studentName).join(', ')}
-                  </p>
-                )}
-
-                <ul className="flex-1 mb-4">
-                  {members.map((member) => (
-                    <li key={member.id} className="flex items-center gap-2 py-1 text-sm">
-                      <span
-                        className={`w-2.5 h-2.5 rounded-full ${member.online ? 'bg-green-500' : 'bg-gray-300'}`}
-                        title={member.online ? 'Online' : 'Offline'}
-                      />
-                      <span>{studentName(member)}</span>
-                      <span className="ml-auto text-gray-500">
-                        {member.present_at === null
-                          ? 'Not signed in'
-                          : STEP_LABEL[member.step ?? 'none']}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-
-                <button
-                  onClick={() =>
-                    next && setUnstick({ classId: selectedClass, groupId, from: step, to: next })
-                  }
-                  disabled={!canUnstick}
-                  className="px-4 py-2 rounded-lg font-medium transition-colors bg-red-600 text-white hover:bg-white hover:text-red-600 border-2 border-red-600 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {next ? `Unstick → ${STEP_LABEL[next]}` : 'At the last step'}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+        {selectedClass && (
+          <Tabs
+            selected={tab}
+            onSelect={setTab}
+            tabs={[
+              {
+                id: 'overview',
+                label: 'Overview',
+                content: (
+                  <LiveOverview students={students} groups={groups} onUnstick={openUnstick} />
+                ),
+              },
+              {
+                id: 'students',
+                label: 'Students',
+                content: (
+                  <StudentsTab classId={selectedClass} students={students} onMoved={handleMoved} />
+                ),
+              },
+            ]}
+          />
+        )}
+      </main>
 
       {unstick && (
         <Popup
           headline={`Unstick Group ${unstick.groupId}?`}
           message={`Everyone in the group is marked done with ${STEP_LABEL[unstick.from]} and moved on to ${STEP_LABEL[unstick.to]}. No work is deleted.${
-            waitingOn(unstick.groupId).length > 0
-              ? ` Not finished yet: ${waitingOn(unstick.groupId).map(studentName).join(', ')}.`
+            unstickWaiting.length > 0
+              ? ` Not finished yet: ${unstickWaiting.map(displayName).join(', ')}.`
               : ''
           }`}
           onDismiss={() => setUnstick(null)}

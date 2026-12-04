@@ -1,19 +1,23 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import type { Step } from '../../../types';
-import { useAuth } from '../AuthContext';
-import { useNotebook } from '../NotebookContext';
-import Popup from '../popup';
-import { fetchProgress } from '../progress';
-import { furthestStep } from '../../../hooks/useProgress';
+import type { Step } from '@/types';
+import { useAuth } from '@/app/components/AuthContext';
+import { useNotebook } from '@/app/components/NotebookContext';
+import NuhireLogo from '@/app/components/NuhireLogo';
+import Popup from '@/app/components/popup';
+import { fetchProgress } from '@/app/components/progress';
+import { furthestStep } from '@/hooks/useProgress';
 import SessionStepper from './SessionStepper';
 import { stepForRoute } from './sessionSteps';
 
 const SECONDARY_BUTTON =
   'shrink-0 rounded-[10px] border border-gray-200 bg-white px-4 py-2 text-[15px] font-bold leading-6 text-gray-900 hover:bg-gray-50';
+
+// From the group review on, after each student has voted on their own
+// (docs/ATS_DECISION.md). A new tab keeps the activity page and its socket live.
+const SCREENER_PAGES = ['/res-review-group', '/interview-stage', '/makeOffer'];
 
 // The top bar of every student step, rendered by StepLayout. The step timer
 // from the design is left out until the server owns the time left (OAS-369);
@@ -45,19 +49,33 @@ export default function SessionHeader() {
 
   return (
     <header className="flex h-[72px] shrink-0 items-center gap-8 border-b border-gray-200 bg-white px-8">
-      <div className="flex shrink-0 items-end">
-        <Image src="/nuhire_husky.png" alt="" width={48} height={48} priority className="-mr-1" />
-        <span className="text-[32px] font-bold leading-none tracking-[-1.6px]">
-          <span className="text-neu-red">NU</span>
-          <span className="font-normal text-gray-900">Hire</span>
-        </span>
-      </div>
+      <NuhireLogo />
 
       <div className="min-w-0 flex-1" />
       <SessionStepper step={step} />
       <div className="min-w-0 flex-1" />
 
       <div className="flex shrink-0 items-center gap-3">
+        {SCREENER_PAGES.includes(pathname) && (
+          <a
+            href="/screener"
+            target="_blank"
+            rel="noopener"
+            aria-label="Screener results (opens in a new tab)"
+            className={`${SECONDARY_BUTTON} inline-flex items-center gap-2`}
+          >
+            <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" aria-hidden="true">
+              <path
+                d="M3 13V8M8 13V3M13 13V6"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </svg>
+            {/* The header has no room for the label below xl; the link's name carries it. */}
+            <span className="hidden xl:inline">Screener results</span>
+          </a>
+        )}
         <button
           type="button"
           onClick={() => window.dispatchEvent(new CustomEvent('showInstructions'))}
