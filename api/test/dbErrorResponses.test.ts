@@ -150,6 +150,15 @@ describe('a failed query in the user controller', () => {
         body: { First_name: 'Ada', Last_name: 'Lovelace', Affiliation: 'admin' },
       } as unknown as AuthRequest,
     ],
+    // A student skips the moderator lookup, so the update is the query that fails.
+    [
+      'createUser as a student',
+      user.createUser,
+      {
+        user: { ...admin, email: 'ada@northeastern.edu', affiliation: 'student' },
+        body: { First_name: 'Ada', Last_name: 'Lovelace', Affiliation: 'student' },
+      } as unknown as AuthRequest,
+    ],
     [
       'updateCurrentPage',
       user.updateCurrentPage,
