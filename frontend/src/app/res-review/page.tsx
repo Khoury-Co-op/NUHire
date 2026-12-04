@@ -249,6 +249,8 @@ export default function ResumesPage() {
 
   useShowInstructionsListener(setShowInstructions);
 
+  // Keyed on the group as well as the student, so a student moved to another
+  // group joins its room, and a finished review is announced to that group.
   useEffect(() => {
     if (!socket || !user || !user.email) return;
 
@@ -277,7 +279,7 @@ export default function ResumesPage() {
     return () => {
       socket.off('connect', announce);
     };
-  }, [socket, user?.email]);
+  }, [socket, user?.email, user?.group_id, user?.class]);
 
   useEffect(() => {
     if (!socket || !user) return;
