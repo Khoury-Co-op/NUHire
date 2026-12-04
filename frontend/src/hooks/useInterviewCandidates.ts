@@ -2,13 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { API_BASE_URL } from '@/lib/api';
-import type { InterviewCandidate, Resume, User } from '@/types';
+import type { InterviewCandidate, User } from '@/types';
 
 const FETCH_TIMEOUT_MS = 8000;
-// The group shortlists four; more would be a bad Resume.checked row.
+// The server's shortlist is four; the cap guards a bad reply.
 const MAX_CANDIDATES = 4;
-
-type ResumeChoice = Pick<Resume, 'resume_number' | 'checked'>;
 
 interface CandidateWithFile {
   resume_id: number;
@@ -54,15 +52,14 @@ export function useInterviewCandidates(user: User | null) {
 
     (async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/resume/group/${groupId}?class=${classId}`, {
+        // The server ranks the group's resume votes (OAS-366), so every member
+        // gets the same candidates in the same order.
+        const response = await fetch(`${API_BASE_URL}/candidates/shortlist`, {
           credentials: 'include',
           signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
         });
-        if (!response.ok) throw new Error(`Resumes failed with ${response.status}`);
-        const rows: ResumeChoice[] = await response.json();
-        const shortlisted = [
-          ...new Set(rows.filter((row) => row.checked === 1).map((row) => row.resume_number)),
-        ];
+        if (!response.ok) throw new Error(`Shortlist failed with ${response.status}`);
+        const shortlisted: number[] = await response.json();
         const loaded = await Promise.all(shortlisted.map(loadCandidate));
         const found = loaded.filter((c): c is InterviewCandidate => c !== null);
         if (current) setCandidates(found.slice(0, MAX_CANDIDATES));

@@ -1,965 +1,251 @@
 'use client';
 export const dynamic = 'force-dynamic';
-import React, { useEffect, useState } from 'react';
-import Instructions from '@/app/components/instructions';
-import { STEP_TO_ROUTE, useProgress } from '@/hooks/useProgress';
-import { useSocket } from '@/app/components/socketContext';
-import RatingSlider from '@/app/components/ratingSlider';
-import Popup from '@/app/components/popup';
-import { useAuth } from '@/app/components/AuthContext';
-import { useCurrentPage } from '@/hooks/useCurrentPage';
-import { useJobDescription } from '@/hooks/useJobDescription';
-import { useProgressManager } from '@/app/components/progress';
-import { useInterviewProgress } from '@/hooks/useInterviewProgress';
-import Facts from '@/app/components/facts';
-import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
-import 'react-pdf/dist/esm/Page/TextLayer.css';
-import { Document, Page, pdfjs } from 'react-pdf';
+
+import { useEffect, useMemo, useState } from 'react';
 import { API_BASE_URL } from '@/lib/api';
-import { pdfSource } from '@/lib/pdfSource';
-import { PageLoader, Spinner } from '@/app/components/spinner';
-import { CURVEBALL_COLUMN, NO_SHOW_SCORE, RATING_COLUMN, RATING_LABEL } from '@/lib/ratings';
+import { draftFor, firstUnratedIndex, nextUnwatched } from '@/lib/interviewRating';
+import { useProgress } from '@/hooks/useProgress';
+import { useCurrentPage } from '@/hooks/useCurrentPage';
+import { useInterviewCandidates } from '@/hooks/useInterviewCandidates';
+import { useInterviewProgress } from '@/hooks/useInterviewProgress';
+import { useInterviewGate } from '@/hooks/useInterviewGate';
+import { useCurveballVotes } from '@/hooks/useCurveballVotes';
 import { useShowInstructionsListener } from '@/hooks/useShowInstructionsListener';
+import { useAuth } from '@/app/components/AuthContext';
+import { useSocket } from '@/app/components/socketContext';
+import { SESSION_STAGES } from '@/app/components/session/sessionSteps';
+import Popup from '@/app/components/popup';
+import Instructions from '@/app/components/instructions';
+import Chip from '@/app/components/chip';
+import PanelMessage from '@/app/components/PanelMessage';
+import { PageLoader, Spinner } from '@/app/components/spinner';
+import CandidateList from '@/app/components/interview/CandidateList';
+import InterviewVideo from '@/app/components/interview/InterviewVideo';
+import VerdictCard from '@/app/components/interview/VerdictCard';
+import InterviewWait from '@/app/components/interview/InterviewWait';
 
-pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-  'pdfjs-dist/build/pdf.worker.min.mjs',
-  import.meta.url
-).toString();
+const INSTRUCTIONS = [
+  'Watch the interview of each candidate your group advanced.',
+  'Decide how each one did: Strong, Mixed or Weak.',
+  'Save & next candidate saves your call and moves on. Pick a candidate on the left to go back and change a call.',
+  'Use the notebook for notes, the job description and the resumes.',
+  'You have to wait for the rest of your group to finish before the final pick.',
+];
 
-interface CandidateInterview {
-  resume_id: number;
-  title: string;
-  interview: string;
-  video_path: string;
-  first_name: string;
-  last_name: string;
-  file_path?: string;
-}
+const STAGE_NUMBER = SESSION_STAGES.findIndex((stage) => stage.steps.includes('interview')) + 1;
 
-type ViewMode = 'video' | 'resume' | 'jobDescription';
+// The same source as the resume screen's checklist: OAS-367 adds each job's
+// qualifications, and until then the checklist stays hidden.
+const QUALIFICATIONS: string[] = [];
 
-const FETCH_TIMEOUT_MS = 8000;
+const FINISH_RETRY_MS = 5000;
 
-export default function Interview() {
+type Message = { headline: string; message: string };
+
+export default function InterviewPage() {
   useProgress();
-  const socket = useSocket();
-  const { updateProgress } = useProgressManager();
-  const { user, loading: userloading } = useAuth();
-  const [error, setError] = useState<string | null>(null);
-  const [showInstructions, setShowInstructions] = useState(true);
-  const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
-  const [donePopup, setDonePopup] = useState(false);
-
-  // View mode state
-  const [viewMode, setViewMode] = useState<ViewMode>('video');
-  const jobDescPath = useJobDescription(user).job?.filePath ?? '';
-  const [jobDescNumPages, setJobDescNumPages] = useState<number | null>(null);
-  const [jobDescPageNumber, setJobDescPageNumber] = useState(1);
-  const [resumeNumPages, setResumeNumPages] = useState<number | null>(null);
-  const [resumePageNumber, setResumePageNumber] = useState(1);
-
-  // Video states
-  const [finished, setFinished] = useState(false);
-  const [videoLoaded, setVideoLoaded] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [videosLoading, setVideosLoading] = useState(true);
-
-  const [interviews, setInterviews] = useState<
-    Array<{
-      resume_id: number;
-      title: string;
-      video_path: string;
-      interview: string;
-      first_name: string;
-      last_name: string;
-      file_path?: string;
-    }>
-  >([]);
-  const {
-    videoIndex,
-    setVideoIndex,
-    allRated,
-    noShow,
-    setNoShow,
-    overall,
-    setOverall,
-    professionalPresence,
-    setProfessionalPresence,
-    qualityOfAnswer,
-    setQualityOfAnswer,
-    personality,
-    setPersonality,
-    resetRatings,
-    clearSavedProgress,
-  } = useInterviewProgress(user?.id, interviews);
-
-  const interviewInstructions = [
-    "Watch each candidate's interview video carefully.",
-    'Rate the candidate on Overall, Professional Presence, Quality of Answer, and Personality.',
-    'You can toggle between viewing the interview video, resume, and job description.',
-    'Discuss with your group and submit your ratings for each candidate.',
-  ];
-
   useCurrentPage('interviewpage');
+  const socket = useSocket();
+  const { user, loading: userLoading } = useAuth();
+  const { candidates, failed: candidatesFailed } = useInterviewCandidates(user);
+  const { calls, loadFailed, drafts, setDraft, save, saving, clearSavedProgress } =
+    useInterviewProgress(user?.id, candidates);
 
-  const [groupSubmissions, setGroupSubmissions] = useState(0);
-  const [groupSize, setGroupSize] = useState(0);
-  const [groupFinished, setGroupFinished] = useState(false);
-
-  const fetchFinished = async () => {
-    // A student with no group has nothing to count. Without this the query
-    // string would carry the text "null" and the API would count group "null".
-    if (!user?.group_id) return;
-    try {
-      const query = new URLSearchParams({
-        group_id: String(user.group_id),
-        class_id: String(user.class),
-      });
-      const response = await fetch(`${API_BASE_URL}/interview/status/finished-count?${query}`, {
-        credentials: 'include',
-      });
-      if (!response.ok) throw new Error(`Finished count failed with ${response.status}`);
-
-      const { finishedCount }: { finishedCount: number } = await response.json();
-      // groupFinished follows from the count in the effect below. Setting it
-      // here read the groupSize of whichever render registered the caller,
-      // which in the socket handlers is 0, and turned Next off on reconnect.
-      setGroupSubmissions(finishedCount);
-    } catch (err) {
-      console.error('Failed to fetch finished count:', err);
-    }
-  };
-
-  const getYouTubeEmbedUrl = (url: string) => {
-    if (!url) return url;
-
-    // Check if it's already an embed URL
-    if (url.includes('/embed/')) {
-      // Add parameters if not already present
-      const separator = url.includes('?') ? '&' : '?';
-      return `${url}${separator}rel=0&modestbranding=1&showinfo=0&controls=1`;
-    }
-
-    return url;
-  };
-
-  const fetchGroupSize = async () => {
-    try {
-      const response = await fetch(
-        `${API_BASE_URL}/interview/group-size/${user?.group_id}/${user?.class}`,
-        { credentials: 'include' }
-      );
-      if (response.ok) {
-        const data = await response.json();
-        setGroupSize(data.count);
-      }
-    } catch (err) {
-      console.error('Failed to fetch group size:', err);
-    }
-  };
-
-  // Clear state when finished
-  useEffect(() => {
-    if (finished) {
-      clearSavedProgress();
-    }
-  }, [finished, clearSavedProgress]);
-
+  const [index, setIndex] = useState<number | null>(null);
+  const [finished, setFinished] = useState(false);
+  const [finishAttempt, setFinishAttempt] = useState(0);
+  const [popup, setPopup] = useState<Message | null>(null);
+  const [showInstructions, setShowInstructions] = useState(true);
+  const gate = useInterviewGate(user, finished);
+  useCurveballVotes(user, !!candidates?.length);
   useShowInstructionsListener(setShowInstructions);
 
-  // Reset video loaded state when video changes
+  const ids = useMemo(() => candidates?.map((c) => c.resume_id) ?? [], [candidates]);
+  const total = ids.length;
+  const watched = calls ? ids.filter((id) => calls[id]).length : 0;
+  const allWatched = total > 0 && watched === total;
+  const current = candidates && index !== null ? candidates[index] : undefined;
+
+  // Starts at the first candidate the server has no call for, so a refresh or
+  // another browser carries on where the student left off.
   useEffect(() => {
-    setVideoLoaded(false);
-    setViewMode('video'); // Reset to video view when changing candidates
-    setResumePageNumber(1); // Reset resume page
-    setJobDescPageNumber(1); // Reset job desc page
-  }, [videoIndex]);
+    if (index !== null || !candidates?.length || !calls) return;
+    const first = firstUnratedIndex(candidates, Object.keys(calls).map(Number));
+    setIndex(first === candidates.length ? 0 : first);
+  }, [index, candidates, calls]);
 
   useEffect(() => {
-    if (finished) {
-      setDonePopup(true);
+    if (loadFailed) {
+      setPopup({
+        headline: 'Earlier calls not loaded',
+        message:
+          'Your earlier calls could not be loaded, so they show as not watched. Any call you make again replaces the old one.',
+      });
     }
-  }, [finished]);
+  }, [loadFailed]);
 
+  // Every call is saved, whether just now or before a refresh, so the student
+  // is done with the step and joins the group gate. A failed write is retried,
+  // since the gate waits on it.
   useEffect(() => {
-    if (!user?.group_id) return;
-
-    const fetchCandidates = async () => {
-      setVideosLoading(true);
-
+    if (!allWatched || finished) return;
+    let cancelled = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    (async () => {
       try {
-        // The server ranks the group's resume votes, so every member gets the
-        // same candidates in the same order.
-        const shortlistResponse = await fetch(`${API_BASE_URL}/candidates/shortlist`, {
+        const res = await fetch(`${API_BASE_URL}/interview/status/finished`, {
+          method: 'POST',
           credentials: 'include',
-          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ finished: 1 }),
         });
-        if (!shortlistResponse.ok) {
-          throw new Error(`Shortlist failed with ${shortlistResponse.status}`);
-        }
-
-        const shortlist: number[] = await shortlistResponse.json();
-
-        if (shortlist.length === 0) {
-          setInterviews([]);
-          setVideosLoading(false);
-          return;
-        }
-
-        const candidatePromises = shortlist.map(async (resumeNumber) => {
-          try {
-            const response = await fetch(
-              `${API_BASE_URL}/candidates/resume-with-file/${resumeNumber}`,
-              { credentials: 'include', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }
-            );
-            if (!response.ok) throw new Error(`Candidate failed with ${response.status}`);
-            const data = await response.json();
-            const candidateData: CandidateInterview = {
-              resume_id: data.resume_id,
-              title: data.title || `Candidate ${data.resume_id}`,
-              interview: data.interview,
-              video_path: data.interview,
-              first_name: data.f_name,
-              last_name: data.l_name,
-              file_path: data.file_path,
-            };
-
-            return candidateData;
-          } catch (err) {
-            console.error(`Error fetching candidate for resume ${resumeNumber}:`, err);
-            return null;
-          }
-        });
-
-        const results = await Promise.allSettled(candidatePromises);
-
-        const finalInterviews = results
-          .map((result) =>
-            result.status === 'fulfilled' && result.value !== null ? result.value : null
-          )
-          .filter((item): item is CandidateInterview => item !== null);
-
-        setInterviews(finalInterviews);
+        if (!res.ok) throw new Error(`Marking interviews finished failed with ${res.status}`);
+        if (cancelled) return;
+        clearSavedProgress();
+        setFinished(true);
       } catch (err) {
-        console.error('Error fetching interviews:', err);
-        setError('Failed to load interview data. Please try refreshing the page.');
-      } finally {
-        setVideosLoading(false);
-      }
-    };
-
-    fetchCandidates();
-  }, [user]);
-
-  const currentVid = interviews[videoIndex];
-
-  useEffect(() => {
-    if (!socket || !user) return;
-
-    fetchGroupSize();
-    fetchFinished();
-  }, [socket, user]);
-
-  // Keyed on the group as well as the student, so a student moved to another
-  // group joins its room and matches its moveGroup, not the old group's.
-  useEffect(() => {
-    if (!socket || !user?.email) return;
-
-    // A reconnected socket has a new id and is in no rooms, so a join made
-    // once on mount leaves the student deaf to moveGroup and
-    // interviewStatusUpdated after any API restart or wifi blip. Announce
-    // again on every connect.
-    const roomId = `group_${user.group_id}_class_${user.class}`;
-    const announce = () => {
-      socket.emit('joinGroup', roomId);
-      socket.emit('studentOnline', { studentId: user.email });
-    };
-
-    if (socket.connected) announce();
-    socket.on('connect', announce);
-
-    const handleMoveGroup = async ({
-      groupId,
-      classId,
-      targetPage,
-    }: {
-      groupId: number;
-      classId: number;
-      targetPage: string;
-    }) => {
-      if (
-        user &&
-        groupId === user.group_id &&
-        classId === user.class &&
-        targetPage === '/makeOffer'
-      ) {
-        // Wait for the write so POST /offers sees the offer step. Navigate
-        // even if it failed so the student is not stranded.
-        try {
-          await updateProgress(user, 'offer');
-        } catch (err) {
-          console.error('Error updating progress while moving group:', err);
+        console.error('Error marking interviews finished:', err);
+        if (cancelled) return;
+        if (finishAttempt === 0) {
+          setPopup({
+            headline: 'Not marked finished yet',
+            message:
+              'Your calls are saved, but telling your group you finished failed. It will keep trying.',
+          });
         }
-        localStorage.setItem('progress', 'offer');
-        window.location.href = targetPage;
+        retry = setTimeout(() => setFinishAttempt((attempt) => attempt + 1), FINISH_RETRY_MS);
       }
-    };
-
-    socket.on('moveGroup', handleMoveGroup);
-
+    })();
     return () => {
-      socket.off('connect', announce);
-      socket.off('moveGroup', handleMoveGroup);
+      cancelled = true;
+      if (retry !== undefined) clearTimeout(retry);
     };
-  }, [socket, user?.email, user?.group_id, user?.class, updateProgress]);
+  }, [allWatched, finished, finishAttempt, clearSavedProgress]);
 
   useEffect(() => {
     if (!socket) return;
-
-    const handleReceivePopup = ({ headline, message }: { headline: string; message: string }) => {
-      setPopup({ headline, message });
-    };
-
-    const handleInterviewStatusUpdated = ({ count, total }: { count: number; total: number }) => {
-      setGroupSubmissions(count);
-      setGroupSize(total);
-      // >= rather than ===: a member who leaves mid-step drops the total under
-      // a count that already included them, and === then never matches.
-      setGroupFinished(total > 0 && count >= total);
-    };
-
-    const handleStudentRemoved = ({ groupId, classId }: { groupId: number; classId: number }) => {
-      if (user && groupId === user.group_id && classId == user.class) {
-        fetchGroupSize();
-        fetchFinished();
-      }
-    };
-
-    const handleStudentAdded = ({ groupId, classId }: { groupId: number; classId: number }) => {
-      if (user && groupId === user.group_id && classId == user.class) {
-        fetchGroupSize();
-        fetchFinished();
-      }
-    };
-
-    // Finishing is saved over HTTP, so a teammate who finished while this
-    // socket was down is in the count; re-read it rather than wait for an
-    // interviewStatusUpdated that was emitted to nobody.
-    const handleReconnect = () => {
-      fetchFinished();
-      fetchGroupSize();
-    };
-
-    socket.on('connect', handleReconnect);
-    socket.on('receivePopup', handleReceivePopup);
-    socket.on('studentAddedToGroup', handleStudentAdded);
-    socket.on('interviewStatusUpdated', handleInterviewStatusUpdated);
-    socket.on('studentRemovedFromGroup', handleStudentRemoved);
-
+    const onPopup = ({ headline, message }: Message) => setPopup({ headline, message });
+    socket.on('receivePopup', onPopup);
     return () => {
-      socket.off('connect', handleReconnect);
-      socket.off('receivePopup', handleReceivePopup);
-      socket.off('studentAddedToGroup', handleStudentAdded);
-      socket.off('interviewStatusUpdated', handleInterviewStatusUpdated);
-      socket.off('studentRemovedFromGroup', handleStudentRemoved);
+      socket.off('receivePopup', onPopup);
     };
-  }, [socket, user]);
+  }, [socket]);
 
-  // Reset group finished state when group size changes
-  useEffect(() => {
-    if (groupSize > 0) {
-      // If group size increased and we were finished, reset
-      if (groupFinished && groupSubmissions < groupSize) {
-        setGroupFinished(false);
-      }
-    }
-  }, [groupSize]);
+  const draft = current && calls ? draftFor(current.resume_id, drafts, calls) : null;
+  const last = !!current && !!calls && ids.every((id) => id === current.resume_id || calls[id]);
 
-  // Auto-complete if group size changes and all remaining members are done
-  useEffect(() => {
-    if (finished && groupSize > 0 && groupSubmissions >= groupSize) {
-      setGroupFinished(true);
-    }
-  }, [groupSize, groupSubmissions, finished]);
-
-  useEffect(() => {
-    if (!socket || !user || !currentVid) return;
-
-    const handleUpdateRatingsWithPreset = ({
-      classId,
-      groupId,
-      vote,
-      isNoShow,
-      candidateId,
-    }: {
-      classId: number;
-      groupId: number;
-      vote: {
-        professionalPresence?: number;
-        qualityOfAnswer?: number;
-        personality?: number;
-        overall?: number;
-      };
-      isNoShow: boolean;
-      candidateId: number;
-    }) => {
-      const voteData = {
-        student_id: user.id,
-        group_id: groupId,
-        class: classId,
-        [CURVEBALL_COLUMN.overall]: isNoShow ? NO_SHOW_SCORE : vote.overall || 0,
-        [CURVEBALL_COLUMN.professionalPresence]: isNoShow
-          ? NO_SHOW_SCORE
-          : vote.professionalPresence || 0,
-        [CURVEBALL_COLUMN.qualityOfAnswer]: isNoShow ? NO_SHOW_SCORE : vote.qualityOfAnswer || 0,
-        [CURVEBALL_COLUMN.personality]: isNoShow ? NO_SHOW_SCORE : vote.personality || 0,
-        candidate_id: candidateId,
-      };
-
-      socket.emit('sentPresetVotes', voteData);
-    };
-
-    socket.on('updateRatingsWithPresetFrontend', handleUpdateRatingsWithPreset);
-
-    return () => {
-      socket.off('updateRatingsWithPresetFrontend', handleUpdateRatingsWithPreset);
-    };
-  }, [socket, user, currentVid]);
-
-  const completeInterview = async () => {
-    if (!socket || !user) return;
-
-    // Votes are already submitted when the last interview was submitted
-    // Just update progress and navigate
-    await updateProgress(user, 'offer');
-    localStorage.setItem('progress', 'offer');
-    clearSavedProgress();
-    window.location.href = '/makeOffer';
-    socket.emit('moveGroup', {
-      groupId: user.group_id,
-      classId: user.class,
-      targetPage: '/makeOffer',
-    });
-  };
-
-  // Rating change handlers
-  const handleOverallSliderChange = (value: number) => {
-    setOverall(value);
-  };
-
-  const handleProfessionalPresenceSliderChange = (value: number) => {
-    setProfessionalPresence(value);
-  };
-
-  const handleQualityOfAnswerSliderChange = (value: number) => {
-    setQualityOfAnswer(value);
-  };
-
-  const handlePersonalitySliderChange = (value: number) => {
-    setPersonality(value);
-  };
-
-  const handleSubmit = async () => {
-    if (!currentVid) {
-      console.error('No current video selected');
-      return;
-    }
-
-    if (!videoLoaded) {
-      console.warn('Video not fully loaded yet, cannot submit');
-      return;
-    }
-
-    if (submitting) return;
-    setSubmitting(true);
-
-    const voteData = noShow
-      ? {
-          question1: 1,
-          question2: 1,
-          question3: 1,
-          question4: 1,
-          candidate_id: currentVid.resume_id,
-        }
-      : {
-          [RATING_COLUMN.overall]: overall,
-          [RATING_COLUMN.professionalPresence]: professionalPresence,
-          [RATING_COLUMN.qualityOfAnswer]: qualityOfAnswer,
-          [RATING_COLUMN.personality]: personality,
-          candidate_id: currentVid.resume_id,
-        };
-
-    try {
-      const res = await fetch(`${API_BASE_URL}/interview/batch-vote`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ votes: [voteData] }),
-      });
-      if (!res.ok) throw new Error(`Saving the rating failed with ${res.status}`);
-    } catch (err) {
-      console.error('Error saving interview vote:', err);
+  const saveAndNext = async () => {
+    if (!current || !draft?.verdict || index === null || finished) return;
+    const updated = await save(current.resume_id, draft.verdict, draft.heard);
+    if (!updated) {
       setPopup({
-        headline: 'Error Saving Ratings',
-        message: 'Failed to save your interview ratings. Please try again.',
+        headline: 'Call not saved',
+        message: `Your call on ${current.name} did not save. Check your connection and try again.`,
       });
-      setSubmitting(false);
       return;
     }
-
-    const nextVideoIndex = videoIndex + 1;
-    const isLastInterview = nextVideoIndex >= interviews.length;
-
-    if (!isLastInterview) {
-      setVideoIndex(nextVideoIndex);
-      setVideoLoaded(false);
-      resetRatings();
-      setNoShow(false);
-    } else {
-      await markFinished();
-    }
-
-    setSubmitting(false);
+    const next = nextUnwatched(ids, updated, index);
+    if (next !== null) setIndex(next);
   };
 
-  const markFinished = async () => {
-    try {
-      const res = await fetch(`${API_BASE_URL}/interview/status/finished`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ finished: 1 }),
-      });
-      if (!res.ok) throw new Error(`Marking interviews finished failed with ${res.status}`);
+  if (userLoading) return <PageLoader />;
 
-      setFinished(true);
-    } catch (err) {
-      console.error('Error marking interviews finished:', err);
-      setPopup({
-        headline: 'Error Saving Ratings',
-        message:
-          'Your ratings are saved, but marking you finished failed. Refresh the page to try again.',
-      });
+  const body = () => {
+    if (candidatesFailed) {
+      return (
+        <PanelMessage>Couldn’t load the interviews. Refresh the page to try again.</PanelMessage>
+      );
     }
+    if (candidates?.length === 0) {
+      return (
+        <PanelMessage>
+          Your group didn’t advance any candidates, so there are no interviews to watch. Ask your
+          instructor.
+        </PanelMessage>
+      );
+    }
+    if (!candidates || !calls || !current || !draft || index === null) {
+      return <Spinner label="Loading interviews" className="mt-24" />;
+    }
+    return (
+      <div className="flex min-h-0 flex-1 gap-4">
+        <CandidateList
+          candidates={candidates}
+          calls={calls}
+          currentIndex={index}
+          onSelect={setIndex}
+          disabled={saving || finished}
+        />
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          <InterviewVideo candidate={current} />
+          <VerdictCard
+            draft={draft}
+            qualifications={QUALIFICATIONS}
+            onChange={(next) => setDraft(current.resume_id, next)}
+            onSave={saveAndNext}
+            saving={saving}
+            disabled={finished}
+            last={last}
+          />
+        </div>
+      </div>
+    );
   };
-
-  // Every candidate is already rated, e.g. after a refresh once finished.
-  useEffect(() => {
-    if (allRated && !finished) markFinished();
-  }, [allRated, finished]);
-
-  // Loading state
-  if (userloading) {
-    return <PageLoader />;
-  }
-
-  // Error state
-  if (error) {
-    return (
-      <div className="flex items-center justify-center min-h-full bg-white">
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded max-w-md">
-          <h2 className="text-xl font-bold mb-2">Error</h2>
-          <p>{error}</p>
-          <p className="mt-2">Please try refreshing the page or return to the dashboard.</p>
-          <button
-            onClick={() => (window.location.href = '/dashboard')}
-            className="mt-4 bg-neu-red text-white px-4 py-2 rounded hover:bg-black transition"
-          >
-            Return to Dashboard
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // No user state
-  if (!user) {
-    return (
-      <div className="flex items-center justify-center min-h-full bg-white">
-        <div className="bg-yellow-100 border border-yellow-400 text-yellow-700 px-4 py-3 rounded max-w-md">
-          <h2 className="text-xl font-bold mb-2">Authentication Required</h2>
-          <p>Please log in to access this page.</p>
-          <button
-            onClick={() => (window.location.href = '/')}
-            className="mt-4 bg-neu-red text-white px-4 py-2 rounded hover:bg-black transition"
-          >
-            Go to Login
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (videosLoading) {
-    return (
-      <div className="bg-white min-h-full">
-        <div className="container mx-auto px-4 py-8">
-          <div className="bg-white p-8 rounded-lg shadow-lg">
-            <h1 className="text-2xl font-bold text-center mb-6">Interview Stage</h1>
-            <div className="flex flex-col items-center justify-center py-12">
-              <Spinner className="mb-6" />
-              <p className="text-lg font-semibold text-black mb-2">Loading Interview Videos...</p>
-              <p className="text-sm text-gray-600">
-                Please wait while we fetch the candidate interviews
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // No interviews state
-  if (interviews.length === 0) {
-    return (
-      <div className="bg-white min-h-full">
-        <div className="container mx-auto px-4 py-8">
-          <div className="bg-white p-8 rounded-lg shadow-lg">
-            <h1 className="text-2xl font-bold text-center mb-6">Interview Stage</h1>
-            <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6">
-              <p className="font-medium">No interviews are currently available.</p>
-              <p>No resumes have been uploaded for your class yet. Ask your instructor.</p>
-            </div>
-            <div className="flex justify-between">
-              <button
-                onClick={() => (window.location.href = STEP_TO_ROUTE.res_1)}
-                className="px-4 py-2 bg-neu-red text-white rounded-lg shadow-md hover:bg-black transition duration-300"
-              >
-                ← Go to Resume Review
-              </button>
-              <button
-                onClick={() => (window.location.href = '/dashboard')}
-                className="px-4 py-2 bg-neu-red text-white rounded-lg shadow-md hover:bg-black transition duration-300"
-              >
-                Return to Dashboard
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
-    <div className="h-full flex flex-col bg-white overflow-hidden">
+    <div className="flex h-full min-h-[640px] flex-col gap-5 px-8 py-7">
+      <header className="flex items-center gap-6">
+        <div className="flex flex-col items-start gap-2">
+          <Chip>
+            Step {STAGE_NUMBER} of {SESSION_STAGES.length}
+          </Chip>
+          <h1 className="text-[40px] font-bold leading-[48px] tracking-[-0.01em] text-gray-800">
+            Watch the interviews
+          </h1>
+        </div>
+        {total > 0 && calls && (
+          <div className="ml-auto flex w-[220px] flex-col gap-1.5">
+            <p className="text-[13px] font-bold leading-5 text-gray-800">
+              {watched} of {total} watched
+            </p>
+            <div
+              role="progressbar"
+              aria-label="Interviews watched"
+              aria-valuemin={0}
+              aria-valuemax={total}
+              aria-valuenow={watched}
+              className="h-2 overflow-hidden rounded-full bg-gray-200"
+            >
+              <div
+                className="h-full rounded-full bg-neu-red transition-[width]"
+                style={{ width: `${(watched / total) * 100}%` }}
+              />
+            </div>
+          </div>
+        )}
+      </header>
+
+      {body()}
+
       {showInstructions && (
         <Instructions
-          instructions={interviewInstructions}
+          instructions={INSTRUCTIONS}
           onDismiss={() => setShowInstructions(false)}
           title="Interview Instructions"
           progress={2}
         />
       )}
-
-      <div className="flex justify-center items-center text-neu-red text-xl font-bold py-1">
-        Interview Page
-      </div>
-
-      <div className="flex-1 flex overflow-hidden px-4 pb-2 gap-4">
-        {/* Evaluation panel - no scroll needed */}
-        <div
-          key={videoIndex}
-          className="w-1/3 bg-blue-50 shadow-lg p-3 flex flex-col rounded-lg overflow-hidden"
-        >
-          <h1 className="text-lg text-neu-red font-bold mb-1">Evaluation</h1>
-          <h3 className="text-xs text-black text-center mb-2">
-            Watch the interview and rate on a scale from 1-10. Submit to move to the next interview.
-          </h3>
-
-          {/* View toggle buttons */}
-          <div className="flex flex-col gap-1 w-full mb-2">
-            <button
-              className={`px-2 py-1 rounded-lg shadow-md transition duration-300 text-xs ${
-                viewMode === 'video'
-                  ? 'bg-neu-red text-white'
-                  : 'bg-gray-300 text-gray-700 hover:bg-gray-400'
-              }`}
-              onClick={() => {
-                setViewMode('video');
-                setResumePageNumber(1);
-              }}
-            >
-              Interview Video
-            </button>
-            <button
-              className={`px-2 py-1 rounded-lg shadow-md transition duration-300 text-xs ${
-                viewMode === 'resume'
-                  ? 'bg-neu-red text-white'
-                  : 'bg-gray-300 text-gray-700 hover:bg-gray-400'
-              }`}
-              onClick={() => {
-                setViewMode('resume');
-                setResumePageNumber(1);
-              }}
-            >
-              Resume
-            </button>
-            <button
-              className={`px-2 py-1 rounded-lg shadow-md transition duration-300 text-xs ${
-                viewMode === 'jobDescription'
-                  ? 'bg-neu-red text-white'
-                  : 'bg-gray-300 text-gray-700 hover:bg-gray-400'
-              }`}
-              onClick={() => {
-                setViewMode('jobDescription');
-                setJobDescPageNumber(1);
-              }}
-            >
-              Job Description
-            </button>
-          </div>
-
-          {/* Page navigation for resume */}
-          {viewMode === 'resume' && resumeNumPages && resumeNumPages > 1 && (
-            <div className="flex items-center justify-between bg-black p-1 rounded-lg w-full mb-2">
-              <button
-                className="px-2 py-0.5 bg-white text-black rounded disabled:opacity-50 text-xs"
-                onClick={() => setResumePageNumber((prev) => Math.max(1, prev - 1))}
-                disabled={resumePageNumber <= 1}
-              >
-                ←
-              </button>
-              <span className="text-white text-xs">
-                {resumePageNumber}/{resumeNumPages}
-              </span>
-              <button
-                className="px-2 py-0.5 bg-white text-black rounded disabled:opacity-50 text-xs"
-                onClick={() => setResumePageNumber((prev) => Math.min(resumeNumPages, prev + 1))}
-                disabled={resumePageNumber >= resumeNumPages}
-              >
-                →
-              </button>
-            </div>
-          )}
-
-          {/* Page navigation for job description */}
-          {viewMode === 'jobDescription' && jobDescNumPages && jobDescNumPages > 1 && (
-            <div className="flex items-center justify-between bg-black p-1 rounded-lg w-full mb-2">
-              <button
-                className="px-2 py-0.5 bg-white text-black rounded disabled:opacity-50 text-xs"
-                onClick={() => setJobDescPageNumber((prev) => Math.max(1, prev - 1))}
-                disabled={jobDescPageNumber <= 1}
-              >
-                ←
-              </button>
-              <span className="text-white text-xs">
-                {jobDescPageNumber}/{jobDescNumPages}
-              </span>
-              <button
-                className="px-2 py-0.5 bg-white text-black rounded disabled:opacity-50 text-xs"
-                onClick={() => setJobDescPageNumber((prev) => Math.min(jobDescNumPages, prev + 1))}
-                disabled={jobDescPageNumber >= jobDescNumPages}
-              >
-                →
-              </button>
-            </div>
-          )}
-
-          {/* Rating sliders - compact */}
-          <div className="flex-1 flex flex-col justify-around">
-            <div className="flex flex-col items-center text-center w-full">
-              <h2 className="text-xs text-neu-red font-semibold mb-0.5">{RATING_LABEL.overall}</h2>
-              <RatingSlider onChange={handleOverallSliderChange} value={overall} />
-            </div>
-
-            <div className="flex flex-col items-center text-center w-full">
-              <h2 className="text-xs text-neu-red font-semibold mb-0.5">
-                {RATING_LABEL.professionalPresence}
-              </h2>
-              <RatingSlider
-                onChange={handleProfessionalPresenceSliderChange}
-                value={professionalPresence}
-              />
-            </div>
-
-            <div className="flex flex-col items-center text-center w-full">
-              <h2 className="text-xs text-neu-red font-semibold mb-0.5">
-                {RATING_LABEL.qualityOfAnswer}
-              </h2>
-              <RatingSlider onChange={handleQualityOfAnswerSliderChange} value={qualityOfAnswer} />
-            </div>
-
-            <div className="flex flex-col items-center text-center w-full">
-              <h2 className="text-xs text-neu-red font-semibold mb-0.5">
-                {RATING_LABEL.personality}
-              </h2>
-              <RatingSlider onChange={handlePersonalitySliderChange} value={personality} />
-            </div>
-          </div>
-
-          {/* Submit button */}
-          <button
-            onClick={handleSubmit}
-            disabled={finished || !videoLoaded || submitting}
-            className={`px-3 py-2 rounded-lg shadow-md transition duration-300 text-xs mt-2 ${
-              finished || !videoLoaded || submitting
-                ? 'bg-gray-400 text-white opacity-50 cursor-not-allowed'
-                : 'bg-blue-500 text-white hover:bg-blue-900'
-            }`}
-          >
-            {!videoLoaded ? 'Loading...' : 'Submit Response'}
-          </button>
-
-          {/* Video progress indicator */}
-          <div className="mt-1 text-xs text-gray-700 text-center">
-            {interviews.length > 0
-              ? `Video ${Math.min(videoIndex + 1, interviews.length)} of ${interviews.length}`
-              : 'Loading...'}
-          </div>
-        </div>
-
-        {/* Content display - video, resume, or job description */}
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <h1 className="text-lg font-bold mb-2 text-center">
-            {noShow
-              ? 'Candidate No-Show'
-              : currentVid && currentVid.first_name && currentVid.last_name
-                ? `Evaluating ${currentVid.first_name} ${currentVid.last_name}`
-                : 'Evaluation'}
-          </h1>
-          <div className="flex-1 border-4 border-neu-red rounded-lg shadow-lg overflow-hidden bg-white">
-            {viewMode === 'video' &&
-              (noShow ? (
-                <div className="flex items-center justify-center h-full">
-                  <p className="text-xl font-bold">This candidate did not show up.</p>
-                </div>
-              ) : currentVid && currentVid.interview ? (
-                <iframe
-                  key={`video-${videoIndex}`}
-                  className="w-full h-full"
-                  src={getYouTubeEmbedUrl(currentVid.interview)}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                  allowFullScreen
-                  onLoad={() => {
-                    setTimeout(() => {
-                      setVideoLoaded(true);
-                    }, 500);
-                  }}
-                ></iframe>
-              ) : (
-                <div className="flex items-center justify-center h-full bg-gray-100">
-                  <p className="text-gray-500">Loading Interview Video...</p>
-                </div>
-              ))}
-
-            {viewMode === 'resume' && (
-              <div className="h-full w-full overflow-auto flex justify-center items-start bg-gray-100">
-                {currentVid?.file_path ? (
-                  <Document
-                    file={pdfSource(`${API_BASE_URL}/${currentVid.file_path}`)}
-                    onLoadError={(error) => {
-                      console.error('Resume PDF load error:', error);
-                    }}
-                    onLoadSuccess={({ numPages }) => {
-                      setResumeNumPages(numPages);
-                    }}
-                    loading={
-                      <div className="flex justify-center items-center h-96">
-                        <div className="text-lg text-gray-600">Loading resume...</div>
-                      </div>
-                    }
-                  >
-                    <Page
-                      pageNumber={resumePageNumber}
-                      scale={1.2}
-                      renderTextLayer={true}
-                      renderAnnotationLayer={true}
-                    />
-                  </Document>
-                ) : (
-                  <div className="flex flex-col items-center justify-center h-full">
-                    <p className="text-gray-500 mb-2">Resume not available</p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {viewMode === 'jobDescription' && (
-              <div className="h-full w-full overflow-auto flex justify-center items-start bg-gray-100">
-                {jobDescPath ? (
-                  <Document
-                    file={pdfSource(`${API_BASE_URL}/${jobDescPath}`)}
-                    onLoadError={console.error}
-                    onLoadSuccess={({ numPages }) => {
-                      setJobDescNumPages(numPages);
-                    }}
-                    loading={
-                      <div className="flex justify-center items-center h-96">
-                        <div className="text-lg text-gray-600">Loading job description...</div>
-                      </div>
-                    }
-                  >
-                    <Page
-                      pageNumber={jobDescPageNumber}
-                      scale={1.2}
-                      renderTextLayer={true}
-                      renderAnnotationLayer={true}
-                    />
-                  </Document>
-                ) : (
-                  <div className="flex items-center justify-center h-full">
-                    <p className="text-gray-500">Job description not available</p>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Navigation footer - compact */}
-      <div className="flex justify-between px-4 py-1">
-        <button
-          onClick={() => (window.location.href = STEP_TO_ROUTE.res_1)}
-          className="px-3 py-1.5 bg-neu-red text-white rounded-lg shadow-md cursor-not-allowed opacity-50 transition duration-300 text-xs"
-          disabled={true}
-        >
-          ← Back: Resume Review
-        </button>
-        <button
-          onClick={completeInterview}
-          className={`px-3 py-1.5 bg-neu-red text-white rounded-lg shadow-md transition duration-300 text-xs
-            ${
-              !finished || !groupFinished
-                ? 'cursor-not-allowed opacity-50'
-                : 'cursor-pointer hover:bg-black'
-            }`}
-          disabled={!finished || !groupFinished}
-        >
-          {!finished
-            ? 'Next: Make Offer →'
-            : !groupFinished
-              ? `Next: Make Offer (${groupSubmissions}/${groupSize})`
-              : 'Next: Make Offer →'}
-        </button>
-      </div>
-
-      {/* Popup component */}
-      {popup && (
-        <Popup headline={popup.headline} message={popup.message} onDismiss={() => setPopup(null)} />
-      )}
-      {donePopup && (
-        <Popup
-          headline="Interview Complete"
-          message="You have completed all interviews and ratings."
-          onDismiss={() => setDonePopup(false)}
+      {finished && (
+        <InterviewWait
+          released={gate.released}
+          leaving={gate.leaving}
+          count={gate.count}
+          total={gate.total}
+          onContinue={gate.continueToOffer}
         />
       )}
-
-      {finished && !groupFinished && (
-        <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-40 z-50">
-          <div className="bg-white border-4 border-black rounded-lg shadow-lg p-8 text-center max-w-md mx-auto">
-            <h2 className="text-2xl font-bold text-black mb-4">Waiting for Teammates</h2>
-            <p className="text-lg text-gray-700 mb-4">
-              You have completed your interviews and ratings.
-              <br />
-              Waiting for other group members to finish...
-            </p>
-            <Spinner className="mb-4" />
-            <Facts />
-          </div>
-        </div>
+      {popup && (
+        <Popup headline={popup.headline} message={popup.message} onDismiss={() => setPopup(null)} />
       )}
     </div>
   );
