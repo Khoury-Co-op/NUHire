@@ -89,7 +89,10 @@ const Screener = () => {
     cleared
   );
 
-  const screened = candidates?.filter((c) => c.status !== 'pending').length ?? 0;
+  // Settled is everything the screener has finished with, done or not; only
+  // done ones were actually screened.
+  const settled = candidates?.filter((c) => c.status !== 'pending').length ?? 0;
+  const screened = candidates?.filter((c) => c.status === 'done').length ?? 0;
   const total = candidates?.length ?? 0;
   const subtitle = [job?.title, user?.group_id ? `Group ${user.group_id}` : null]
     .filter(Boolean)
@@ -193,19 +196,24 @@ const Screener = () => {
           </div>
           {total > 0 && (
             <div className="sm:pb-1" aria-live="polite">
-              {screened < total ? (
+              {settled < total ? (
                 <Chip kind="info">
-                  Screening · {screened} of {total} done
+                  Screening · {settled} of {total} done
                 </Chip>
-              ) : (
+              ) : screened === total ? (
                 <Chip kind="success">All {total} screened</Chip>
+              ) : (
+                <Chip kind="neutral">
+                  {screened} of {total} screened
+                </Chip>
               )}
             </div>
           )}
         </header>
         <p className="max-w-[70ch] text-[0.8125rem] leading-5 text-gray-500">
-          Each score is the share of your job’s keywords found in that resume. AI wrote the notes
-          from the resume text, so they can be wrong. Check the resume before you rely on them.
+          Each score counts your job’s keywords in that resume: in full where it shows a skill in
+          use, half where it only lists one. AI wrote the notes from the resume text, so they can be
+          wrong. Check the resume before you rely on them.
         </p>
         {body}
       </main>

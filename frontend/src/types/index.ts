@@ -165,6 +165,18 @@ export interface SamplePackLoad {
   alreadyLoaded: number;
   /** Pack titles another resume in the class already has, so they were not added. */
   blocked: string[];
+  /** Default resumes removed to make room for the pack. */
+  replaced: number;
+}
+
+/** What `GET /resume_pdf/sample-pack/:class_id` says a load would do. */
+export interface SamplePackPreview {
+  /** Titles of the default resumes it would remove. */
+  replaces: string[];
+  /** Sample resumes the class does not have yet. */
+  adds: number;
+  /** Why students' work on the defaults stops the swap; null when nothing does. */
+  inUse: string | null;
 }
 
 /** One card on the make-offer page: a candidate with their interview video and
@@ -260,8 +272,11 @@ export interface ScreenerReply {
   score_explanation: string;
 }
 
-/** A `Screening_Results` row's status. */
-export type ScreeningStatus = 'pending' | 'done' | 'failed';
+/**
+ * A `Screening_Results` row's status. `refused`: not sent to the screener,
+ * because real resumes are off for this deployment.
+ */
+export type ScreeningStatus = 'pending' | 'done' | 'failed' | 'refused';
 
 /**
  * One resume's screening result for a group's posting, from
@@ -273,7 +288,10 @@ export interface ScreeningResult {
   resume_id: number;
   status: ScreeningStatus;
   score: number | null;
+  /** Shown in the resume's experience, projects or education. */
   matched_keywords: string[];
+  /** Only named in a skills list or summary; each counts half. */
+  listed_keywords: string[];
   missed_keywords: string[];
   summary: ScreenerReply | null;
 }
@@ -304,4 +322,11 @@ export interface DebriefGroup {
 export interface ClassDebrief {
   classId: number;
   groups: DebriefGroup[];
+}
+
+/** What `PUT /jobs/:id/keywords` did to the job's screens. */
+export interface KeywordChange {
+  changed: boolean;
+  requeued: number;
+  cleared: number;
 }

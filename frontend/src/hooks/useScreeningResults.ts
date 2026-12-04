@@ -41,15 +41,21 @@ export function joinCandidates(
     const name = [resume?.first_name, resume?.last_name].filter(Boolean).join(' ').trim();
     return {
       ...result,
+      // An API from before OAS-396 sends no listed keywords; a page left open
+      // across that deploy must still render.
+      listed_keywords: result.listed_keywords ?? [],
       name: name || `Resume ${result.resume_id}`,
       filePath: resume?.file_path ?? null,
     };
   });
 }
 
-const STATUS_ORDER = { done: 0, pending: 1, failed: 2 } as const;
+const STATUS_ORDER = { done: 0, pending: 1, failed: 2, refused: 3 } as const;
 
-/** Screened resumes first, highest score first, then those still screening, then failures. */
+/**
+ * Screened resumes first, highest score first, then those still screening,
+ * then failures, then resumes that were never sent.
+ */
 export function orderForScreen(candidates: readonly ScreenedCandidate[]): ScreenedCandidate[] {
   return [...candidates].sort(
     (a, b) =>

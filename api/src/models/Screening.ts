@@ -1,20 +1,31 @@
 import { DbBool } from './DbBool';
-import { GroupKey } from './GroupKey';
 import { ScreenerReply } from './ScreenerReply';
 
-export type ScreeningStatus = 'pending' | 'done' | 'failed';
+/**
+ * `refused`: never sent, because the resume is not sample data and
+ * SCREENER_ALLOW_REAL_RESUMES is off. Unlike `failed`, trying again cannot
+ * change it while the setting stays off.
+ */
+export type ScreeningStatus = 'pending' | 'done' | 'failed' | 'refused';
 
-/** A row of `Screening_Results`: one resume, screened for one group against one posting. */
+/**
+ * A row of `Screening_Results`: one resume screened against one posting, in
+ * one class. Every group assigned the posting reads the same row.
+ */
 export interface ScreeningResult {
   class: number;
-  group_id: number;
   job_id: number;
   resume_id: number;
   status: ScreeningStatus;
   /** 0 to 100; null until the screen is done. */
   score: number | null;
-  /** Empty until the screen is done. */
+  /**
+   * Empty until the screen is done. `matched` are the keywords the resume
+   * shows in its experience, projects or education; `listed` the ones it only
+   * names in a skills list or summary, which count half.
+   */
   matched_keywords: string[];
+  listed_keywords: string[];
   missed_keywords: string[];
   ai_summary: string | null;
   is_sample: DbBool;
@@ -29,7 +40,7 @@ export interface ScreeningTarget {
 /** What a finished screen stores. */
 export type ScreeningOutcome = Pick<
   ScreeningResult,
-  'matched_keywords' | 'missed_keywords' | 'ai_summary'
+  'matched_keywords' | 'listed_keywords' | 'missed_keywords' | 'ai_summary'
 > & { score: number };
 
 /**
@@ -37,7 +48,7 @@ export type ScreeningOutcome = Pick<
  * saved only to the run it started on, so a re-run is never overwritten.
  */
 export interface ScreeningRun extends ScreeningTarget {
-  group: GroupKey;
+  classId: number;
   run: number;
 }
 
@@ -75,6 +86,7 @@ export interface ScreeningView {
   status: ScreeningStatus;
   score: number | null;
   matched_keywords: string[];
+  listed_keywords: string[];
   missed_keywords: string[];
   summary: ScreenerReply | null;
 }

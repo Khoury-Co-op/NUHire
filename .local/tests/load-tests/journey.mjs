@@ -3,13 +3,15 @@
 import { STUDENTS } from '../lib/roster.mjs';
 import { STEP_ORDER } from '../seed/scenarios.mjs';
 
-// Groups holding a student who never logs in. Every group gate counts the whole
-// roster, so these can only move when the teacher force-advances them.
-export const NEEDS_TEACHER = new Set(STUDENTS.filter((s) => s.dormant).map((s) => s.group));
+// Gates skip a student who never logs in but wait for one who is present, so
+// the straggler's group needs the teacher to force it past the barrier once.
+export const STRAGGLER = STUDENTS.find((s) => s.straggler);
 
 export function expectedStep(student) {
   if (student.group === null) return null;
-  return NEEDS_TEACHER.has(student.group) ? 'offer' : 'employer';
+  // Force-advance writes the step for the whole roster, absent students included.
+  if (student.dormant) return student.group === STRAGGLER.group ? 'res_2' : null;
+  return 'employer';
 }
 
 export const nextStep = (step) => STEP_ORDER[STEP_ORDER.indexOf(step) + 1];
