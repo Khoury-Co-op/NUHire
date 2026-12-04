@@ -28,8 +28,6 @@ const student = (id: number, f_name: string, group_id: number | null): Student =
   f_name,
   l_name: 'Test',
   group_id,
-  class: 9001,
-  affiliation: 'student',
 });
 
 const realFetch = globalThis.fetch;
