@@ -24,7 +24,7 @@ import {
   activeMembersOf,
 } from '../lib/roster.mjs';
 
-const RESUME_COUNT = 10;
+export const RESUME_COUNT = 10;
 const SHORTLIST_OFFSETS = [0, 2, 4, 6]; // four resumes, spread through the ten
 
 // Users.current_page for each Progress.step (see frontend useProgress.tsx and the
