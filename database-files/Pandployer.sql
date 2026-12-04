@@ -115,6 +115,83 @@ CREATE TABLE `Screening_Results` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `Class_Sessions`
+--
+-- One row per run of the activity in a class. A class has at most one live
+-- session and any number of ended ones: `live_class_id` is the class id while
+-- live and NULL after, and its unique key allows many NULLs. VIRTUAL because
+-- MySQL rejects a cascading foreign key on a column a STORED generated column
+-- is built from. `results_released_at` is when the professor let students see
+-- the session's results. Added by migrations/012-class-sessions.sql and
+-- 013-session-results-released.sql; keep them in step.
+--
+
+DROP TABLE IF EXISTS `Class_Sessions`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `Class_Sessions` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `class_id` int NOT NULL,
+  `status` enum('live','ended') NOT NULL DEFAULT 'live',
+  `mode` enum('instructor','self') NOT NULL DEFAULT 'self',
+  `started_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `ended_at` timestamp NULL DEFAULT NULL,
+  `results_released_at` timestamp NULL DEFAULT NULL,
+  `live_class_id` int GENERATED ALWAYS AS (IF(`status` = 'live', `class_id`, NULL)) VIRTUAL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `one_live_session_per_class` (`live_class_id`),
+  KEY `class_sessions_class_idx` (`class_id`, `started_at`),
+  CONSTRAINT `class_sessions_class_fk` FOREIGN KEY (`class_id`) REFERENCES `Moderator` (`crn`) ON DELETE CASCADE,
+  CONSTRAINT `class_sessions_ended_has_end_time` CHECK ((`status` = 'ended') = (`ended_at` IS NOT NULL))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `Group_Vote_Round` and `Group_Vote_Ballot`
+--
+-- Group votes decided by majority of present students, with one revote and a
+-- professor tiebreak. The rounds and the revote deadline live here, not in the
+-- API process, so a vote in progress survives a restart. Added by
+-- migrations/015-group-votes.sql; keep the two in step.
+--
+
+DROP TABLE IF EXISTS `Group_Vote_Ballot`;
+DROP TABLE IF EXISTS `Group_Vote_Round`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `Group_Vote_Round` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `class` int NOT NULL,
+  `group_id` int NOT NULL,
+  `kind` enum('resume_review','final_pick') NOT NULL,
+  `attempt` tinyint NOT NULL DEFAULT 1,
+  `round` tinyint NOT NULL,
+  `options` json NOT NULL,
+  `status` enum('open','tied','escalated','decided') NOT NULL DEFAULT 'open',
+  `winners` json DEFAULT NULL,
+  `tied` json DEFAULT NULL,
+  `decided_by` enum('majority','professor') DEFAULT NULL,
+  `opened_at` timestamp NOT NULL,
+  `deadline_at` timestamp NULL DEFAULT NULL,
+  `closed_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_group_vote_round` (`class`, `group_id`, `kind`, `attempt`, `round`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `Group_Vote_Ballot` (
+  `round_id` int NOT NULL,
+  `student_id` int NOT NULL,
+  `resume_id` int NOT NULL,
+  `vote` enum('yes','no') NOT NULL,
+  `voted_at` timestamp NOT NULL,
+  PRIMARY KEY (`round_id`, `student_id`, `resume_id`),
+  KEY `student_id` (`student_id`),
+  CONSTRAINT `Group_Vote_Ballot_round_fk` FOREIGN KEY (`round_id`) REFERENCES `Group_Vote_Round` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `Group_Vote_Ballot_user_fk` FOREIGN KEY (`student_id`) REFERENCES `Users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `GroupsInfo`
 --
 
@@ -265,6 +342,27 @@ CREATE TABLE `Moderator` (
   `crn` int NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `crn_UNIQUE` (`crn`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `ClassCodes`
+--
+-- The code a student types to join a class, one per CRN. Written the first
+-- time the professor asks for it and replaced on regenerate. Added by
+-- migrations/014-class-codes.sql; keep the two in step.
+--
+
+DROP TABLE IF EXISTS `ClassCodes`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `ClassCodes` (
+  `crn` int NOT NULL,
+  `code` char(6) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`crn`),
+  UNIQUE KEY `code_UNIQUE` (`code`),
+  CONSTRAINT `ClassCodes_ibfk_1` FOREIGN KEY (`crn`) REFERENCES `Moderator` (`crn`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 

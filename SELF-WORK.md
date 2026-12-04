@@ -43,6 +43,30 @@ start.** Those break in ways you won't see until a full class is on it.
 
 ## In progress
 
+### An API restart no longer strands the resume review
+
+- **Who:** Audrey
+- **What:** `res-review` re-sends its completion on every reconnect and unlocks Next only on the barrier (event or poll); `res-review-group` ignores a `moveGroup` for its own page. Part 1 of OAS-231.
+- **Why it matters:** a 5s API crash stranded 4 to 21 of 29 students in load tests
+- **Files:** `frontend/src/app/res-review/page.tsx`, `frontend/src/app/res-review-group/page.tsx`, `frontend/src/types/index.ts`, `.local/tests/load-tests/student.mjs`, docs
+- **Touches auth / sockets / schema / deploy?** sockets: re-emits the existing `userCompletedResReview`
+- **Size:** hours
+- **Status:** in review
+- **Branch:** see [#106](https://github.com/Oasis-NEU/NUHire/pull/106)
+- **Linear:** OAS-236
+
+### Merge PRs through a merge queue
+
+- **Who:** Audrey Ng
+- **What:** Run CI on `merge_group` and record the merge queue in `.github/rulesets/main.json`, so PRs no longer need **Update branch** each time another one merges.
+- **Why it matters:** "Require branches to be up to date" makes every open PR update and rerun CI after each merge.
+- **Files:** `.github/workflows/ci.yml`, `.github/rulesets/main.json`, `cspell.json`
+- **Touches auth / sockets / schema / deploy?** No. CI and merge rules only; `deploy.yml` is unchanged.
+- **Size:** hours
+- **Status:** in review
+- **Branch:** `audreyng/merge-queue`
+- **Linear:** (Aarav fills in)
+
 ### Import frontend modules through the @/ alias
 
 - **Who:** Audrey Ng
@@ -80,6 +104,17 @@ start.** Those break in ways you won't see until a full class is on it.
 ## Done
 
 _Move entries here when they merge or get dropped._
+
+### Readable hover on the navbar's Notes and Instructions buttons
+
+- **Who:** Shlok Patel
+- **What:** Give the red Notes and Instructions buttons red text on their white hover background.
+- **Why it matters:** Both turn white on hover but keep their white text, so the label disappears. On a phone the hover sticks after a tap, so the Notes button stays blank while its panel is open.
+- **Files:** `frontend/src/app/components/note.tsx`, `frontend/src/app/components/navbar.tsx`
+- **Touches auth / sockets / schema / deploy?** No
+- **Size:** hours
+- **Status:** dropped 2026-12-01. #150 merged into #148's branch, then the notebook side panel (OAS-361) removed `note.tsx` and the navbar's Notes and Instructions buttons on `main`, so the fix had nothing left to apply to.
+- **Branch:** [#150](https://github.com/Oasis-NEU/NUHire/pull/150)
 
 ### Absent students no longer block their group
 
