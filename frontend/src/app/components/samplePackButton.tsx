@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { API_BASE_URL } from '@/lib/api';
 import Popup from '@/app/components/popup';
+import { plural } from '@/lib/plural';
 import type { SamplePackLoad, SamplePackPreview } from '@/types';
 
 interface SamplePackButtonProps {
@@ -12,8 +13,6 @@ interface SamplePackButtonProps {
 }
 
 type Message = { headline: string; message: string };
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 const listOf = (titles: string[]) =>
   titles.length <= 3 ? titles.join(', ') : `${titles.slice(0, 3).join(', ')} and others`;
