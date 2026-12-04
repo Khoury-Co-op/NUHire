@@ -1,5 +1,5 @@
 // The teacher: starts the class, polls the live view like /live-class, accepts
-// every offer, and force-advances only a group with a dormant member.
+// every offer, and force-advances only the straggler's group.
 
 import { login } from '../lib/login.mjs';
 import { ADVISOR, GROUP_IDS, SIM } from '../lib/roster.mjs';
