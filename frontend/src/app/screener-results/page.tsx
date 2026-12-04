@@ -18,7 +18,12 @@ import { useModeratorClassList } from '@/hooks/useModeratorClassList';
 const ScreenerResults = () => {
   const router = useRouter();
   const { user, loading: userLoading } = useAuth();
-  const { classes } = useModeratorClassList(user?.email);
+  const {
+    classes,
+    loading: classesLoading,
+    error: classesError,
+    retry: retryClasses,
+  } = useModeratorClassList(user?.email);
   const [selectedClass, setSelectedClass] = useState('');
   const { jobs, loading, error, refetch } = useClassScreening(selectedClass);
   const pickerId = useId();
@@ -35,7 +40,18 @@ const ScreenerResults = () => {
   if (userLoading || !isAdmin) return <PageLoader />;
 
   let body: ReactNode;
-  if (!selectedClass) {
+  if (classesError && classes.length === 0) {
+    body = (
+      <Notice
+        title="Couldn’t load your classes"
+        action={{ label: 'Try again', onClick: retryClasses }}
+      >
+        Check your connection and try again.
+      </Notice>
+    );
+  } else if (classesLoading && classes.length === 0) {
+    body = <LoadingCards />;
+  } else if (!selectedClass) {
     body = (
       <Notice title="No class yet">
         Screener results belong to a class. Create one, and its jobs show up here.
