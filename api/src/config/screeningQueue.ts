@@ -17,6 +17,7 @@
 // in trouble: the worker stops and tries again on the next wake, or within
 // POLL_MS.
 
+import { DefaultJob } from './defaultJobs';
 import { GeminiClient } from './gemini';
 import { ScreenResult, screenResume } from './screener';
 import { QueueScope, ScreeningRun } from '../models/Screening';
@@ -68,6 +69,25 @@ export async function queueScreens(
     if ((await screening.queueAssigned(classId, scope)) > 0) queue.wake();
   } catch (err) {
     console.error(`Could not queue screens for class ${classId}:`, err);
+  }
+}
+
+/**
+ * At start, gives the default postings their keyword lists wherever a
+ * posting's keywords were never set. It queues no screens: that would screen
+ * every old class at once and spend the Gemini quota a live class needs. A
+ * class is screened when a professor assigns a job or saves keywords.
+ * Never throws: a failure must not stop the API, and the next start tries
+ * again.
+ */
+export async function fillDefaultKeywords(
+  { screening }: Screens,
+  defaults: readonly DefaultJob[]
+): Promise<void> {
+  try {
+    await screening.fillDefaultKeywords(defaults);
+  } catch (err) {
+    console.error('Could not give the default job postings their keywords:', err);
   }
 }
 

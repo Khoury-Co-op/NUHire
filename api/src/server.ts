@@ -7,7 +7,13 @@ import { initializeSocketHandlers } from './config/socket';
 import { backfillPdfText } from './config/pdfText';
 import { createPdfTextRepository } from './repository/pdfText.repository';
 import { createGeminiClient } from './config/geminiClient';
-import { IDLE_QUEUE, ScreeningWorker, startScreeningWorker } from './config/screeningQueue';
+import { DEFAULT_JOB_DESCRIPTIONS } from './config/defaultJobs';
+import {
+  fillDefaultKeywords,
+  IDLE_QUEUE,
+  ScreeningWorker,
+  startScreeningWorker,
+} from './config/screeningQueue';
 import { createScreeningRepository, ScreeningRepository } from './repository/screening.repository';
 import { createUsersRepository } from './repository/users.repository';
 
@@ -85,10 +91,8 @@ async function bootstrap() {
     configurePassport(createUsersRepository(prisma));
     const screening = createScreeningRepository(prisma);
     const worker = startScreening(screening);
-    const app = new App(db, prisma, {
-      screening,
-      queue: worker ?? IDLE_QUEUE,
-    });
+    const screens = { screening, queue: worker ?? IDLE_QUEUE };
+    const app = new App(db, prisma, screens);
 
     // Mounted here, not in app.ts, because the pool and its limits belong to
     // databaseService. Express only dispatches the four-argument error handler
@@ -125,7 +129,9 @@ async function bootstrap() {
     // Not awaited: reading every class's PDFs must not hold up the healthcheck.
     // The worker starts after it, so it never fails a resume whose text is
     // still being extracted, and takes up any screens a restart left pending.
-    void backfillPdfText(createPdfTextRepository(prisma)).then(() => worker?.wake());
+    void backfillPdfText(createPdfTextRepository(prisma))
+      .then(() => fillDefaultKeywords(screens, DEFAULT_JOB_DESCRIPTIONS))
+      .then(() => worker?.wake());
   } catch (error) {
     console.error('Failed to start server:', error);
     process.exit(1);
