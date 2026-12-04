@@ -9,7 +9,8 @@
 // One at a time, with PAUSE_MS after each screen that called Gemini, holds the
 // worker to about 10 screens a minute, so a class's uploads trickle in rather
 // than burst at a free-tier requests-per-minute limit. Google does not publish
-// that limit for this model; a 429 is a failed call, retried once.
+// that limit for this model; a 429 is retried after a backoff, as
+// geminiRetry.ts describes.
 //
 // A screen that fails is marked failed and the worker moves on, so one bad
 // resume never holds up the rest. If even that write fails, the database is
@@ -73,22 +74,21 @@ export async function queueScreens(
 
 /**
  * At start, gives the default postings their keyword lists wherever a
- * posting's keywords were never set, then queues those classes' screens.
+ * posting's keywords were never set. It queues no screens: that would screen
+ * every old class at once and spend the Gemini quota a live class needs. A
+ * class is screened when a professor assigns a job or saves keywords.
  * Never throws: a failure must not stop the API, and the next start tries
  * again.
  */
 export async function fillDefaultKeywords(
-  screens: Screens,
+  { screening }: Screens,
   defaults: readonly DefaultJob[]
 ): Promise<void> {
-  let classes: number[];
   try {
-    classes = await screens.screening.fillDefaultKeywords(defaults);
+    await screening.fillDefaultKeywords(defaults);
   } catch (err) {
     console.error('Could not give the default job postings their keywords:', err);
-    return;
   }
-  for (const classId of classes) await queueScreens(screens, classId);
 }
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -122,7 +122,7 @@ export function startScreeningWorker({
         return 'skipped';
       }
       return await screenResume(
-        { client, screening, allowRealResumes },
+        { client, screening, allowRealResumes, sleep },
         {
           screen,
           job: { ...inputs.job, text: inputs.job.text },

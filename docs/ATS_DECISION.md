@@ -94,41 +94,10 @@ past classes. That only holds while students vote before seeing a score.
 
 - **Keyword matching:** nothing.
 - **AI model:** the resume and job description text, to whichever provider sits
-  behind the Khoury key. A professor can upload real people's resumes, and the
-  ten default resumes may be real too (below).
+  behind the Khoury key. Our samples are fictional, but a professor can upload
+  real people's resumes.
 - **`hiring-agent`:** the same text to its LLM (unless run on a local model),
   and the candidate's GitHub username to GitHub.
-
-## Which resumes count as sample data (OAS-401)
-
-Gemini's free tier can use what it is sent to train its models, so while
-`SCREENER_ALLOW_REAL_RESUMES` is off the screener sends only resumes that are
-sample data, and refuses the rest.
-
-**Only the fictional pack counts.** Its ten resumes (OAS-278) say on every page
-that the person, contact details and employers are made up, with emails on
-`example.com` and phone numbers in the 555-0100 to 0199 range.
-
-**The ten default resumes do not**, although every class is seeded with them.
-Seven of them carry realistic contact details, such as `northeastern.edu` and
-`husky.neu.edu` emails, phone numbers outside the 555 range, street addresses
-and personal-looking GitHub handles. Only `sample8` and `sample9` use
-`example.com`. Nothing in the repo shows the rest were made up, and a stripped
-resume can still identify a student by its school, jobs and dates. So they are
-treated as possibly real.
-
-What this means in a class:
-
-- With the flag off, a default resume is refused and never sent. To use the
-  screener, a professor loads the sample pack into the class on `/new-pdf`.
-- Migration `012` clears the sample flag on rows already queued for a default
-  resume, so a pending one is refused, not sent. A finished screen keeps its
-  result, since it has already been sent.
-
-**To reverse it**, once someone confirms the defaults are made up: add
-`DEFAULT_RESUME_PDFS` back to `SAMPLE_FILES` in
-`api/src/repository/screening.repository.ts`, and requeue their screens.
-Rewriting the seven PDFs with made-up contact details would also settle it.
 
 ## Next
 

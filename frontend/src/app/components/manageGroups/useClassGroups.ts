@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { Socket } from 'socket.io-client';
-import type { ClassBoard, ClassInfo, Group, User } from '@/types';
-import { API_BASE_URL } from '@/lib/api';
+import type { ClassBoard, Group, User } from '@/types';
+import { useModeratorClassList } from '@/hooks/useModeratorClassList';
 import { trailingThrottle } from '@/lib/throttle';
 import { fetchGroupJob, loadBoard } from './loadBoard';
 
@@ -24,7 +24,7 @@ export function useClassGroups(
   setPopup: (popup: { headline: string; message: string } | null) => void
 ) {
   const [selectedClass, setSelectedClass] = useState<string>('');
-  const [classes, setClasses] = useState<ClassInfo[]>([]);
+  const { classes } = useModeratorClassList(user?.email, setPopup);
   const [board, setBoard] = useState<ClassBoard>(EMPTY_BOARD);
   // Only a class's first load shows the spinner; later reloads keep the cards up.
   const [isLoadingGroups, setIsLoadingGroups] = useState(false);
@@ -115,27 +115,6 @@ export function useClassGroups(
       socket.off('progressUpdated', handleProgressUpdated);
     };
   }, [socket, selectedClass, setGroups]);
-
-  useEffect(() => {
-    const fetchClasses = async () => {
-      if (!user?.email) return;
-
-      try {
-        const response = await fetch(`${API_BASE_URL}/moderator/classes-full/${user.email}`, {
-          credentials: 'include',
-        });
-
-        if (response.ok) {
-          const classData = await response.json();
-          setClasses(classData);
-        }
-      } catch (error) {
-        console.error('Error fetching classes:', error);
-      }
-    };
-
-    fetchClasses();
-  }, [user]);
 
   const handleClassChange = (classId: string) => {
     const hasAccess = classes.some((cls) => cls.crn.toString() === classId);

@@ -6,7 +6,7 @@ import { ScreeningRepository } from '../src/repository/screening.repository';
 export function fakeScreens(queued = 1) {
   const queueAssigned = vi.fn<ScreeningRepository['queueAssigned']>(async () => queued);
   const replaceJobKeywords = vi.fn<ScreeningRepository['replaceJobKeywords']>();
-  const fillDefaultKeywords = vi.fn<ScreeningRepository['fillDefaultKeywords']>(async () => []);
+  const fillDefaultKeywords = vi.fn<ScreeningRepository['fillDefaultKeywords']>(async () => {});
   const listForJob = vi.fn<ScreeningRepository['listForJob']>();
   const assignedJobId = vi.fn<ScreeningRepository['assignedJobId']>();
   const findOne = vi.fn<ScreeningRepository['findOne']>();

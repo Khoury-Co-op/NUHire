@@ -1,8 +1,16 @@
-// resumePack.repository.ts: a professor's "Load sample resumes" clicked from
-// several tabs, or twice, at once. Each resume must go in once, with its
+// resumePack.repository.ts: a professor's "Use sample resumes" clicked from
+// several tabs, or twice, at once. The class's default resumes must go, each
+// removal counted by one load, and each pack resume must go in once, with its
 // candidate, however many loads race.
 
 import { expectCounts, inRaceRange } from '../harness.mjs';
+
+// Two of the default resumes every class starts with, by their real files, so
+// the loads also race to remove them.
+const DEFAULTS = [1, 2].map((n) => ({
+  title: `sample${n}`,
+  file_path: `uploads/resumes/sample${n}.pdf`,
+}));
 
 const PACK = [1, 2, 3].map((n) => ({
   title: `race pack ${n}`,
@@ -22,22 +30,39 @@ export default {
   cases: [
     {
       name: 'resumePack.load',
-      setup: ({ db }, classId) =>
-        db.moderator.create({ data: { crn: classId, admin_email: 'race@example.edu' } }),
+      setup: async ({ db }, classId) => {
+        await db.moderator.create({ data: { crn: classId, admin_email: 'race@example.edu' } });
+        await db.resume_pdfs.createMany({
+          data: DEFAULTS.map((resume) => ({ ...resume, class_id: classId })),
+        });
+      },
       write: async ({ db, repository }, classId) => {
-        const loaded = await repository('resumePack')
+        const result = await repository('resumePack')
           .createResumePackRepository(db)
           .load(classId, PACK);
-        return `added ${loaded.added}`;
+        if (!result.loaded) throw new Error('refused: no student work was seeded');
+        return `added ${result.loaded.added} replaced ${result.loaded.replaced}`;
       },
       check: async ({ db }, classId, labels) => {
         const resumes = await db.resume_pdfs.findMany({
           where: { class_id: classId },
           include: { Candidates: true },
         });
-        const added = labels.reduce((sum, label) => sum + Number(label.split(' ')[1] || 0), 0);
+        const total = (word) =>
+          labels.reduce((sum, label) => {
+            const words = label.split(' ');
+            return sum + Number(words[words.indexOf(word) + 1] || 0);
+          }, 0);
+        const added = total('added');
+        const replaced = total('replaced');
         return [
           ...expectCounts(labels, {}),
+          ...(resumes.some((resume) => DEFAULTS.some((d) => d.file_path === resume.file_path))
+            ? ['a default resume is still in the class']
+            : []),
+          ...(replaced === DEFAULTS.length
+            ? []
+            : [`writers reported ${replaced} replaced, not ${DEFAULTS.length}`]),
           ...(resumes.length === PACK.length
             ? []
             : [`expected ${PACK.length} resumes, found ${resumes.length}`]),

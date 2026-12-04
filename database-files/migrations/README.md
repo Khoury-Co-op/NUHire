@@ -100,5 +100,8 @@ the way the API does at start, and then all of them twice more.
 | `009-drop-unused-tables.sql`        | Drops five unused tables (irreversible)                                     |
 | `010-screening-results.sql`         | `Screening_Results` table; the screener's result per resume, group and job  |
 | `011-job-keywords-and-screen-runs.sql` | `job_descriptions.keywords`, and `Screening_Results.run` so a re-run is not overwritten |
-| `012-default-resumes-not-samples.sql` | Default resumes are no longer screener sample data; clears the flag on queued rows |
-| `013-screening-results-per-job.sql` | One screening result per resume and job, shared by its groups; deletes per-group duplicates |
+| `012-class-sessions.sql`            | `Class_Sessions` table; one live session per class, past ones kept          |
+| `013-session-results-released.sql` | `Class_Sessions.results_released_at`; students see results once released    |
+| `014-class-codes.sql`               | `ClassCodes` table; the code a student types to join a class                |
+| `015-group-votes.sql`               | `Group_Vote_Round` and `Group_Vote_Ballot`; group votes by majority, revote, professor tiebreak |
+| `016-screening-results-per-job.sql` | One screening result per resume and job, shared by its groups; deletes per-group duplicates |

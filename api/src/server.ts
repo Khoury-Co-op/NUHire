@@ -129,8 +129,6 @@ async function bootstrap() {
     // Not awaited: reading every class's PDFs must not hold up the healthcheck.
     // The worker starts after it, so it never fails a resume whose text is
     // still being extracted, and takes up any screens a restart left pending.
-    // The default postings get their keywords first, so their screens are
-    // among those it takes up.
     void backfillPdfText(createPdfTextRepository(prisma))
       .then(() => fillDefaultKeywords(screens, DEFAULT_JOB_DESCRIPTIONS))
       .then(() => worker?.wake());
