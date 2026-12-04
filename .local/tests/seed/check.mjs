@@ -11,7 +11,7 @@ import { createKeycloakAdmin } from '../lib/keycloak-admin.mjs';
 import { login } from '../lib/login.mjs';
 import { ACCOUNTS, ADVISOR, GROUP_IDS, SIM, SIM_EMAILS, STUDENTS } from '../lib/roster.mjs';
 import { SeedError, mapLimit, parseArgs, run, say } from '../lib/util.mjs';
-import { SCENARIO_NAMES, getScenario } from './scenarios.mjs';
+import { RESUME_COUNT, SCENARIO_NAMES, getScenario } from './scenarios.mjs';
 
 // Where the login callback sends someone, from auth.controller.ts: advisors to
 // their dashboard; students to /waitingGroup until their group has started
@@ -84,7 +84,25 @@ async function main() {
     if (jobs[0].n !== GROUP_IDS.length) {
       problems.push(`${jobs[0].n} of ${GROUP_IDS.length} groups have the job assigned`);
     }
-    say(`  ${users.length} users, ${groups.length} groups, ${jobs[0].n} job assignments`);
+    // The review step counts ten, so a class with more, as when the sample
+    // pack was added on top of the defaults, cannot be finished.
+    const [resumes] = await conn.query(
+      `SELECT COUNT(*) AS n, SUM(c.id IS NULL) AS withoutCandidate
+       FROM Resume_pdfs r LEFT JOIN Candidates c ON c.resume_id = r.id
+       WHERE r.class_id = ?`,
+      [SIM.crn]
+    );
+    const resumeCount = Number(resumes[0].n);
+    if (resumeCount !== RESUME_COUNT) {
+      problems.push(`The class has ${resumeCount} resumes, expected ${RESUME_COUNT}`);
+    }
+    if (Number(resumes[0].withoutCandidate) > 0) {
+      problems.push(`${resumes[0].withoutCandidate} resumes have no candidate`);
+    }
+    say(
+      `  ${users.length} users, ${groups.length} groups, ${jobs[0].n} job assignments, ` +
+        `${resumeCount} resumes`
+    );
 
     // The dormant student is only checked for existence unless asked: that
     // account exists to never be used.

@@ -107,9 +107,10 @@ describe('loadScreening', () => {
 });
 
 describe('orderForScreen', () => {
-  it('puts screened resumes first by score, then pending, then failed', () => {
+  it('puts screened resumes first by score, then pending, then failed, then not screened', () => {
     const candidates = joinCandidates(
       [
+        result(5, { status: 'refused' }),
         result(1, { status: 'failed' }),
         result(2, { status: 'done', score: 40 }),
         result(3),
@@ -117,6 +118,6 @@ describe('orderForScreen', () => {
       ],
       []
     );
-    expect(orderForScreen(candidates).map((c) => c.resume_id)).toEqual([4, 2, 3, 1]);
+    expect(orderForScreen(candidates).map((c) => c.resume_id)).toEqual([4, 2, 3, 1, 5]);
   });
 });

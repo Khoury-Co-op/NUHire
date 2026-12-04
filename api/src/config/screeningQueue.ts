@@ -9,13 +9,15 @@
 // One at a time, with PAUSE_MS after each screen that called Gemini, holds the
 // worker to about 10 screens a minute, so a class's uploads trickle in rather
 // than burst at a free-tier requests-per-minute limit. Google does not publish
-// that limit for this model; a 429 is a failed call, retried once.
+// that limit for this model; a 429 is retried after a backoff, as
+// geminiRetry.ts describes.
 //
 // A screen that fails is marked failed and the worker moves on, so one bad
 // resume never holds up the rest. If even that write fails, the database is
 // in trouble: the worker stops and tries again on the next wake, or within
 // POLL_MS.
 
+import { DefaultJob } from './defaultJobs';
 import { GeminiClient } from './gemini';
 import { ScreenResult, screenResume } from './screener';
 import { QueueScope, ScreeningRun } from '../models/Screening';
@@ -70,6 +72,39 @@ export async function queueScreens(
   }
 }
 
+/**
+ * At start, gives the default postings their keyword lists wherever a
+ * posting's keywords were never set. It queues no screens: that would screen
+ * every old class at once and spend the Gemini quota a live class needs. A
+ * class is screened when a professor assigns a job or saves keywords.
+ * Never throws: a failure must not stop the API, and the next start tries
+ * again.
+ */
+export async function fillDefaultKeywords(
+  { screening }: Screens,
+  defaults: readonly DefaultJob[]
+): Promise<void> {
+  try {
+    await screening.fillDefaultKeywords(defaults);
+  } catch (err) {
+    console.error('Could not give the default job postings their keywords:', err);
+  }
+}
+
+/**
+ * At a start with real resumes allowed, queues every refused screen again:
+ * the setting that refused them is off now. Never throws, for the same reason
+ * as fillDefaultKeywords.
+ */
+export async function requeueRefused(screens: Screens, allowRealResumes: boolean): Promise<void> {
+  if (!allowRealResumes) return;
+  try {
+    if ((await screens.screening.requeueRefused()) > 0) screens.queue.wake();
+  } catch (err) {
+    console.error('Could not queue the refused screens again:', err);
+  }
+}
+
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export function startScreeningWorker({
@@ -86,8 +121,8 @@ export function startScreeningWorker({
   let wokenAgain = false;
   let stopped = false;
 
-  const where = ({ group, jobId, resumeId }: ScreeningRun) =>
-    `group ${group.groupId}, class ${group.classId}, job ${jobId}, resume ${resumeId}`;
+  const where = ({ classId, jobId, resumeId }: ScreeningRun) =>
+    `class ${classId}, job ${jobId}, resume ${resumeId}`;
 
   // 'skipped' is a row failed without a Gemini call, so it needs no pause.
   // Throws only when the row could not even be marked failed.
@@ -101,7 +136,7 @@ export function startScreeningWorker({
         return 'skipped';
       }
       return await screenResume(
-        { client, screening, allowRealResumes },
+        { client, screening, allowRealResumes, sleep },
         {
           screen,
           job: { ...inputs.job, text: inputs.job.text },

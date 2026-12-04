@@ -3,7 +3,6 @@ export const dynamic = 'force-dynamic';
 import React, { useEffect, useState } from 'react';
 import Instructions from '@/app/components/instructions';
 import { useProgress } from '@/hooks/useProgress';
-import { usePathname } from 'next/navigation';
 import { useSocket } from '@/app/components/socketContext';
 import RatingSlider from '@/app/components/ratingSlider';
 import Popup from '@/app/components/popup';
@@ -52,7 +51,6 @@ export default function Interview() {
   const [error, setError] = useState<string | null>(null);
   const [showInstructions, setShowInstructions] = useState(true);
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
-  const pathname = usePathname();
   const [donePopup, setDonePopup] = useState(false);
 
   // View mode state
@@ -270,23 +268,12 @@ export default function Interview() {
   }, [socket, user]);
 
   useEffect(() => {
-    if (!socket || !user || !finished) return;
-
-    socket.emit('interviewStageFinished', {
-      group_id: user.group_id,
-      class_id: user.class,
-      student_id: user.id,
-    });
-  }, [finished, socket, user]);
-
-  useEffect(() => {
     if (!socket || !user?.email) return;
 
     const roomId = `group_${user.group_id}_class_${user.class}`;
     socket.emit('joinGroup', roomId);
 
     socket.emit('studentOnline', { studentId: user.email });
-    socket.emit('studentPageChanged', { studentId: user.email, currentPage: pathname });
 
     const handleMoveGroup = async ({
       groupId,
@@ -320,7 +307,7 @@ export default function Interview() {
     return () => {
       socket.off('moveGroup', handleMoveGroup);
     };
-  }, [socket, user?.email, pathname, updateProgress]);
+  }, [socket, user?.email, updateProgress]);
 
   useEffect(() => {
     if (!socket) return;
@@ -335,11 +322,6 @@ export default function Interview() {
       // >= rather than ===: a member who leaves mid-step drops the total under
       // a count that already included them, and === then never matches.
       setGroupFinished(total > 0 && count >= total);
-    };
-
-    const handleInterviewStageFinished = () => {
-      fetchFinished();
-      fetchGroupSize();
     };
 
     const handleStudentRemoved = ({ groupId, classId }: { groupId: number; classId: number }) => {
@@ -359,14 +341,12 @@ export default function Interview() {
     socket.on('receivePopup', handleReceivePopup);
     socket.on('studentAddedToGroup', handleStudentAdded);
     socket.on('interviewStatusUpdated', handleInterviewStatusUpdated);
-    socket.on('interviewStageFinished', handleInterviewStageFinished);
     socket.on('studentRemovedFromGroup', handleStudentRemoved);
 
     return () => {
       socket.off('receivePopup', handleReceivePopup);
       socket.off('studentAddedToGroup', handleStudentAdded);
       socket.off('interviewStatusUpdated', handleInterviewStatusUpdated);
-      socket.off('interviewStageFinished', handleInterviewStageFinished);
       socket.off('studentRemovedFromGroup', handleStudentRemoved);
     };
   }, [socket, user]);
