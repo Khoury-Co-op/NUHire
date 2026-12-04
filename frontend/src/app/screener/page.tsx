@@ -211,8 +211,9 @@ const Screener = () => {
           )}
         </header>
         <p className="max-w-[70ch] text-[0.8125rem] leading-5 text-gray-500">
-          Each score is the share of your job’s keywords found in that resume. AI wrote the notes
-          from the resume text, so they can be wrong. Check the resume before you rely on them.
+          Each score counts your job’s keywords in that resume: in full where it shows a skill in
+          use, half where it only lists one. AI wrote the notes from the resume text, so they can be
+          wrong. Check the resume before you rely on them.
         </p>
         {body}
       </main>

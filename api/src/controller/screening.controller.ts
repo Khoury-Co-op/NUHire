@@ -36,6 +36,7 @@ const toView = (result: ScreeningResult): ScreeningView => ({
   status: result.status,
   score: result.score,
   matched_keywords: result.matched_keywords,
+  listed_keywords: result.listed_keywords,
   missed_keywords: result.missed_keywords,
   summary:
     result.status === 'done' && result.ai_summary ? parseScreenerReply(result.ai_summary) : null,

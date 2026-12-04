@@ -38,6 +38,7 @@ const result = (resumeId: number, fields: Partial<ScreeningResult> = {}): Screen
   status: 'pending',
   score: null,
   matched_keywords: [],
+  listed_keywords: [],
   missed_keywords: [],
   summary: null,
   ...fields,
@@ -103,6 +104,14 @@ describe('loadScreening', () => {
       })
     );
     expect(await loadScreening(101, 3, 7)).toEqual({ candidates: null, error: 'network' });
+  });
+});
+
+describe('joinCandidates: listed keywords', () => {
+  it('reads a result from an older API, with no listed keywords, as none', () => {
+    const { listed_keywords: _omitted, ...older } = result(42, { status: 'done', score: 50 });
+    const [candidate] = joinCandidates([older as ScreeningResult], []);
+    expect(candidate.listed_keywords).toEqual([]);
   });
 });
 

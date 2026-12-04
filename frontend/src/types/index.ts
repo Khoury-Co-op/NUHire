@@ -281,7 +281,10 @@ export interface ScreeningResult {
   resume_id: number;
   status: ScreeningStatus;
   score: number | null;
+  /** Shown in the resume's experience, projects or education. */
   matched_keywords: string[];
+  /** Only named in a skills list or summary; each counts half. */
+  listed_keywords: string[];
   missed_keywords: string[];
   summary: ScreenerReply | null;
 }

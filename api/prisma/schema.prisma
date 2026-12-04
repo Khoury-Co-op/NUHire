@@ -240,6 +240,7 @@ model Screening_Results {
   status           Screening_Results_status @default(pending)
   score            Int?                     @db.UnsignedTinyInt
   matched_keywords Json?
+  listed_keywords  Json?
   missed_keywords  Json?
   ai_summary       String?                  @db.Text
   is_sample        Boolean                  @default(false)

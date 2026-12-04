@@ -43,7 +43,7 @@ const KeywordGroup = ({
 }: {
   label: string;
   words: string[];
-  kind: 'success' | 'neutral';
+  kind: 'success' | 'warning' | 'neutral';
 }) => (
   <div className="flex flex-col gap-1.5">
     <h4 className="text-xs font-medium leading-4 tracking-[0.02em] text-gray-500">{label}</h4>
@@ -168,12 +168,23 @@ function RefusedCard({ candidate }: { candidate: ScreenedCandidate }) {
   );
 }
 
+/**
+ * The line under the score bar. A keyword is shown when the resume uses it in
+ * experience, projects or education, and only listed when it just names it in
+ * a skills list or summary.
+ */
+export function describeKeywordCount(shown: number, listed: number, total: number): string {
+  const found = `${shown} of ${total} keywords shown in use`;
+  return listed > 0 ? `${found}, ${listed} more only listed` : found;
+}
+
 function DoneCard({ candidate }: { candidate: ScreenedCandidate }) {
   const [open, setOpen] = useState(false);
   const notesId = useId();
   const score = Math.max(0, Math.min(100, Math.round(candidate.score ?? 0)));
-  const found = candidate.matched_keywords.length;
-  const total = found + candidate.missed_keywords.length;
+  const shown = candidate.matched_keywords.length;
+  const listed = candidate.listed_keywords.length;
+  const total = shown + listed + candidate.missed_keywords.length;
   const summary = candidate.summary;
 
   return (
@@ -195,7 +206,7 @@ function DoneCard({ candidate }: { candidate: ScreenedCandidate }) {
           <div className="h-full rounded-full bg-neu-red" style={{ width: `${score}%` }} />
         </div>
         <p className="text-[0.8125rem] leading-5 text-gray-500">
-          {total === 0 ? 'No keywords set' : `${found} of ${total} keywords found`}
+          {total === 0 ? 'No keywords set' : describeKeywordCount(shown, listed, total)}
         </p>
       </div>
 
@@ -204,7 +215,14 @@ function DoneCard({ candidate }: { candidate: ScreenedCandidate }) {
       </p>
 
       <div className="flex flex-col gap-3">
-        <KeywordGroup label="Found" words={candidate.matched_keywords} kind="success" />
+        <KeywordGroup label="Shown in use" words={candidate.matched_keywords} kind="success" />
+        {listed > 0 && (
+          <KeywordGroup
+            label="Only listed, counted as half"
+            words={candidate.listed_keywords}
+            kind="warning"
+          />
+        )}
         <KeywordGroup label="Missing" words={candidate.missed_keywords} kind="neutral" />
       </div>
 

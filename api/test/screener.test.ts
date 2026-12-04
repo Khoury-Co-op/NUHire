@@ -134,8 +134,11 @@ describe('screenResume: the call', () => {
     expect(instructions).toContain('# Resume screener');
     expect(instructions).toContain('Title: Backend Co-op');
     expect(instructions).toContain('Build REST APIs in Python.');
-    expect(instructions).toContain('Score: 67 out of 100 (2 of 3 keywords found).');
-    expect(instructions).toContain('Matched keywords: Python, SQL');
+    expect(instructions).toContain(
+      'Score: 67 out of 100 (2 of 3 keywords shown in experience, projects or education; ' +
+        '0 only listed, counted as half).'
+    );
+    expect(instructions).toContain('Shown keywords: Python, SQL');
     expect(instructions).toContain('Missing keywords: Docker');
     expect(instructions).not.toContain('jordan.rivera@example.com');
   });
@@ -146,6 +149,7 @@ describe('screenResume: the call', () => {
     expect(deps.screening.saveDone).toHaveBeenCalledWith(SCREEN, {
       score: 67,
       matched_keywords: ['Python', 'SQL'],
+      listed_keywords: [],
       missed_keywords: ['Docker'],
       ai_summary: JSON.stringify(REPLY),
     });

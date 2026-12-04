@@ -212,7 +212,13 @@ describe('screening repository', () => {
     };
     const { screening, findMany } = withResults(1, [row]);
     expect(await screening.listForJob(101, 7)).toEqual([
-      { ...row, matched_keywords: ['java', 'sql'], missed_keywords: [], is_sample: 0 },
+      {
+        ...row,
+        matched_keywords: ['java', 'sql'],
+        listed_keywords: [],
+        missed_keywords: [],
+        is_sample: 0,
+      },
     ]);
     // No group in the filter: every group assigned the posting reads these rows.
     expect(findMany).toHaveBeenCalledWith(
@@ -231,7 +237,11 @@ describe('screening repository', () => {
       is_sample: true,
     };
     const { screening, findUnique } = withResults(1, [stored]);
-    expect(await screening.findOne(101, TARGET)).toEqual({ ...stored, is_sample: 1 });
+    expect(await screening.findOne(101, TARGET)).toEqual({
+      ...stored,
+      listed_keywords: [],
+      is_sample: 1,
+    });
     expect(findUnique).toHaveBeenCalledWith({ where: { class_job_id_resume_id: KEY } });
     expect(await withResults(1, []).screening.findOne(101, TARGET)).toBeNull();
   });
@@ -275,6 +285,7 @@ describe('screening repository', () => {
         status: 'failed',
         score: null,
         matched_keywords: Prisma.DbNull,
+        listed_keywords: Prisma.DbNull,
         missed_keywords: Prisma.DbNull,
         ai_summary: null,
       },
@@ -290,6 +301,7 @@ describe('screening repository', () => {
         status: 'refused',
         score: null,
         matched_keywords: Prisma.DbNull,
+        listed_keywords: Prisma.DbNull,
         missed_keywords: Prisma.DbNull,
         ai_summary: null,
       },
@@ -569,6 +581,7 @@ describe('screening repository: the queue', () => {
         status: 'pending',
         score: null,
         matched_keywords: Prisma.DbNull,
+        listed_keywords: Prisma.DbNull,
         missed_keywords: Prisma.DbNull,
         ai_summary: null,
         run: { increment: 1 },
