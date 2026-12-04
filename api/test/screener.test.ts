@@ -275,7 +275,7 @@ describe('screenResume: backing off after a passing failure', () => {
     await screenResume(deps, REQUEST);
 
     const logged = warn.mock.calls.flat().map(String).join('\n');
-    expect(logged).toContain('Screener call 1 for group 3, class 101, job 7, resume 42 failed');
+    expect(logged).toContain('Screener call 1 for class 101, job 7, resume 42 failed');
     expect(logged).toContain('Gemini answered HTTP 503');
     expect(logged).not.toContain('Acme Robotics');
   });
