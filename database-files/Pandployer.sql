@@ -265,6 +265,8 @@ CREATE TABLE `InterviewPage` (
   `question4` int NOT NULL,
   `candidate_id` int NOT NULL,
   `checked` tinyint(1) DEFAULT '0',
+  `verdict` enum('strong','mixed','weak') DEFAULT NULL,
+  `heard` json DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `unique_student_candidate` (`student_id`,`candidate_id`),
   KEY `student_id` (`student_id`),
