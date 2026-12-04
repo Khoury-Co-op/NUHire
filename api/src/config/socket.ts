@@ -140,6 +140,9 @@ export async function moveStudentSockets(
   move: { email: string; classId: number | string; from?: number | string; to: number | string }
 ): Promise<void> {
   const { email, classId, from, to } = move;
+  // A "move" into the group they are in changes nothing, and telling them they
+  // are in a new group would be wrong.
+  if (from !== undefined && Number(from) === Number(to)) return;
   try {
     const sockets = await io.fetchSockets();
     for (const socket of sockets) {
@@ -147,7 +150,7 @@ export async function moveStudentSockets(
       if (user?.email !== email || Number(user.class) !== Number(classId)) continue;
 
       user.group_id = Number(to);
-      if (from !== undefined && Number(from) !== Number(to)) {
+      if (from !== undefined) {
         // The bare group id is the other spelling `mayJoin` lets a page join.
         socket.leave(`group_${from}_class_${classId}`);
         socket.leave(String(from));

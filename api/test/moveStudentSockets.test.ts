@@ -150,7 +150,7 @@ describe('reassignStudent', () => {
     );
   });
 
-  it('tells no group the student left when they are "moved" to the group they are in', async () => {
+  it('tells nobody anything when the student is "moved" to the group they are in', async () => {
     const log: Log = [];
     const tab = fakeSocket(log, 'tab', ada());
 
@@ -161,5 +161,6 @@ describe('reassignStudent', () => {
 
     expect(log).not.toContain('room group_2_class_9001 emit studentRemovedFromGroup');
     expect(log).not.toContain('tab leave group_2_class_9001');
+    expect(log.filter((line) => line.includes('groupChanged'))).toEqual([]);
   });
 });
