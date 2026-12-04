@@ -187,6 +187,13 @@ describe('POST /resume_pdf/sample-pack', () => {
     expect(preview).toHaveBeenCalledTimes(1);
   });
 
+  it('previews student work on the defaults as the same message the load refuses with', async () => {
+    const work = { votes: 12, ratings: 0, offers: 1 };
+    preview.mockResolvedValue({ replaces: ['sample1'], adds: RESUME_PACK.length, inUse: work });
+    const res = await fetch(`${url}/101`);
+    expect((await res.json()).inUse).toBe(inUseMessage(work));
+  });
+
   it('refuses a professor who does not teach the class, and a student', async () => {
     teaches = false;
     expect((await post({ class_id: 101 })).status).toBe(403);

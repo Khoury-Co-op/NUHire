@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { API_BASE_URL } from '@/lib/api';
 import Popup from '@/app/components/popup';
-import type { SamplePackInUse, SamplePackLoad, SamplePackPreview } from '@/types';
+import type { SamplePackLoad, SamplePackPreview } from '@/types';
 
 interface SamplePackButtonProps {
   classId: string;
@@ -47,22 +47,6 @@ const describeLoad = (
           ? 'Sample resumes not added'
           : 'Already loaded',
     message: [swapped, done, already, skipped].filter(Boolean).join(' '),
-  };
-};
-
-/** Why the swap is refused, naming the student work in the way. */
-const describeInUse = ({ votes, ratings, offers }: SamplePackInUse, classId: string): Message => {
-  const work = [
-    votes > 0 && plural(votes, 'vote'),
-    ratings > 0 && plural(ratings, 'interview rating'),
-    offers > 0 && plural(offers, 'offer'),
-  ].filter(Boolean);
-  return {
-    headline: 'Sample resumes not loaded',
-    message:
-      `Students in class ${classId} have already worked on its default resumes ` +
-      `(${work.join(', ')}). Swapping them out would leave that work pointing at resumes ` +
-      'that are gone, so nothing was changed.',
   };
 };
 
@@ -127,7 +111,7 @@ const SamplePackButton = ({ classId, onResult }: SamplePackButtonProps) => {
     }
 
     if (plan.inUse) {
-      onResult(describeInUse(plan.inUse, classId), false);
+      onResult({ headline: 'Sample resumes not loaded', message: plan.inUse }, false);
       setLoading(false);
       return;
     }

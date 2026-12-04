@@ -169,20 +169,14 @@ export interface SamplePackLoad {
   replaced: number;
 }
 
-/** Students' work on a class's default resumes, which stops them being swapped out. */
-export interface SamplePackInUse {
-  votes: number;
-  ratings: number;
-  offers: number;
-}
-
 /** What `GET /resume_pdf/sample-pack/:class_id` says a load would do. */
 export interface SamplePackPreview {
   /** Titles of the default resumes it would remove. */
   replaces: string[];
   /** Sample resumes the class does not have yet. */
   adds: number;
-  inUse: SamplePackInUse | null;
+  /** Why students' work on the defaults stops the swap; null when nothing does. */
+  inUse: string | null;
 }
 
 /** One card on the make-offer page: a candidate with their interview video and

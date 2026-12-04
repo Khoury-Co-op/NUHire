@@ -32,11 +32,13 @@ export class ResumePackController {
   ) {}
 
   // GET /resume_pdf/sample-pack/:class_id. What a load would do, so the
-  // professor can confirm the swap knowing which resumes it removes.
+  // professor can confirm the swap knowing which resumes it removes. Student
+  // work comes back as the 409's message, so both refusals read the same.
   preview = async (req: AuthRequest, res: Response): Promise<void> => {
     const classId = Number(req.params.class_id);
     try {
-      res.json(await this.packs.preview(classId, RESUME_PACK));
+      const plan = await this.packs.preview(classId, RESUME_PACK);
+      res.json({ ...plan, inUse: plan.inUse && inUseMessage(plan.inUse) });
     } catch (err) {
       console.error(`Could not preview the sample resumes for class ${classId}:`, err);
       res.status(dbErrorStatus(err)).json({ error: 'Could not check the sample resumes' });
