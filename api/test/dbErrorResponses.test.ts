@@ -8,6 +8,7 @@ import { JobController } from '../src/controller/job.controller';
 import { ModeratorController } from '../src/controller/moderator.controller';
 import { OfferController } from '../src/controller/offer.controller';
 import { ResumeController } from '../src/controller/resume.controller';
+import { UserController } from '../src/controller/user.controller';
 import { fakeScreens } from './fakeScreens';
 
 // MySQL's error text names tables and columns. It belongs in the server log,
@@ -30,7 +31,12 @@ function failingDb(): Pool {
       const callback = typeof paramsOrCb === 'function' ? paramsOrCb : cb;
       (callback as (err: Error) => void)(fail());
     },
-    promise: () => ({ getConnection: async () => conn }),
+    promise: () => ({
+      getConnection: async () => conn,
+      query: async () => {
+        throw fail();
+      },
+    }),
   } as unknown as Pool;
 }
 
@@ -109,6 +115,76 @@ describe('a failed query', () => {
   it.each(handlers)('%s answers with a fixed message and logs the real one', async (_, handler) => {
     const res = fakeRes();
     await handler(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    const body = res.json.mock.calls[0][0] as { error: string };
+    expect(body.error).toMatch(/^Failed to /);
+    expect(body.error).not.toContain('nuhire');
+    expect(logged).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ message: MYSQL_TEXT })
+    );
+  });
+});
+
+// The user handlers moved from callback queries to awaited ones. A failed query
+// must still answer 500 with a fixed message. Each request here gets as far as
+// its query.
+describe('a failed query in the user controller', () => {
+  let logged: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    logged.mockRestore();
+  });
+
+  const user = new UserController(failingDb(), {} as SocketIOServer);
+  const admin = { id: 1, email: 'prof@northeastern.edu', affiliation: 'admin', class: 1 };
+  const cases: [string, Handler, AuthRequest][] = [
+    [
+      'createUser',
+      user.createUser,
+      {
+        user: admin,
+        body: { First_name: 'Ada', Last_name: 'Lovelace', Affiliation: 'admin' },
+      } as unknown as AuthRequest,
+    ],
+    // A student skips the moderator lookup, so the update is the query that fails.
+    [
+      'createUser as a student',
+      user.createUser,
+      {
+        user: { ...admin, email: 'ada@northeastern.edu', affiliation: 'student' },
+        body: { First_name: 'Ada', Last_name: 'Lovelace', Affiliation: 'student' },
+      } as unknown as AuthRequest,
+    ],
+    [
+      'updateCurrentPage',
+      user.updateCurrentPage,
+      {
+        user: admin,
+        body: { page: 'dashboard', user_email: admin.email },
+      } as unknown as AuthRequest,
+    ],
+    [
+      'updateUserSeen',
+      user.updateUserSeen,
+      {
+        user: admin,
+        body: { email: admin.email },
+      } as unknown as AuthRequest,
+    ],
+    [
+      'check',
+      user.check,
+      { user: admin, params: { email: admin.email } } as unknown as AuthRequest,
+    ],
+  ];
+
+  it.each(cases)('user.%s answers 500 with a fixed message', async (_, handler, request) => {
+    const res = fakeRes();
+    await handler(request, res);
 
     expect(res.status).toHaveBeenCalledWith(500);
     const body = res.json.mock.calls[0][0] as { error: string };
