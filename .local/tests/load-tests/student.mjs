@@ -322,10 +322,7 @@ export class Student {
     socket.emit('userCompletedResReview', { groupId: group_id });
     announced = true;
     this.h.completedResReview();
-    // The page also unlocks Next when this count reaches the group size.
-    if ((await finishedCount()) >= size) released = true;
     if (group_id === STRAGGLER.group) this.h.waiting(this, 'res_1');
-    if (NEEDS_TEACHER.has(group_id)) this.h.waiting(this, 'res_1');
 
     // The page also polls the barrier every 5s while it waits. A failure is
     // already counted by timedCall.
@@ -480,8 +477,6 @@ export class Student {
     await this.call('POST', '/interview/status/finished', '/interview/status/finished', {
       finished: 1,
     });
-    socket.emit('interviewStageFinished', { group_id, class_id: classId, student_id: id });
-    if (NEEDS_TEACHER.has(group_id)) this.h.waiting(this, 'interview');
 
     await this.until(() => finished || moved, 'the rest of the group to finish interviews');
     await this.thinkUnless(THINK.click, () => moved);
