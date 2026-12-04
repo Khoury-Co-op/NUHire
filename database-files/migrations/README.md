@@ -105,3 +105,4 @@ the way the API does at start, and then all of them twice more.
 | `014-class-codes.sql`               | `ClassCodes` table; the code a student types to join a class                |
 | `015-group-votes.sql`               | `Group_Vote_Round` and `Group_Vote_Ballot`; group votes by majority, revote, professor tiebreak |
 | `016-screening-results-per-job.sql` | One screening result per resume and job, shared by its groups; deletes per-group duplicates |
+| `017-screening-refused-status.sql` | `refused` status for resumes the real-resume guard would not send; requeues ambiguous failures |

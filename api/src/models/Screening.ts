@@ -1,7 +1,12 @@
 import { DbBool } from './DbBool';
 import { ScreenerReply } from './ScreenerReply';
 
-export type ScreeningStatus = 'pending' | 'done' | 'failed';
+/**
+ * `refused`: never sent, because the resume is not sample data and
+ * SCREENER_ALLOW_REAL_RESUMES is off. Unlike `failed`, trying again cannot
+ * change it while the setting stays off.
+ */
+export type ScreeningStatus = 'pending' | 'done' | 'failed' | 'refused';
 
 /**
  * A row of `Screening_Results`: one resume screened against one posting, in

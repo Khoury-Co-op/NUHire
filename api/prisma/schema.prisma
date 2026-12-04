@@ -357,6 +357,7 @@ enum Screening_Results_status {
   pending
   done
   failed
+  refused
 }
 
 enum Class_Sessions_status {

@@ -65,6 +65,8 @@ function setup(isSample: DbBool | null, ...replies: (string | Error)[]) {
     isSample: vi.fn(async () => isSample),
     saveDone: vi.fn(async () => true),
     markFailed: vi.fn(async () => true),
+    markRefused: vi.fn(async () => true),
+    requeueRefused: vi.fn(async () => 0),
   } satisfies ScreeningRepository;
   // A backoff returns at once, and the jitter is fixed at half the ceiling.
   const sleep = vi.fn(async (_ms: number) => {});
@@ -78,7 +80,8 @@ describe('screenResume: the real-resume guard', () => {
 
     expect(await screenResume({ ...deps, allowRealResumes: false }, REQUEST)).toBe('refused');
     expect(deps.generate).not.toHaveBeenCalled();
-    expect(deps.screening.markFailed).toHaveBeenCalledWith(SCREEN);
+    expect(deps.screening.markRefused).toHaveBeenCalledWith(SCREEN);
+    expect(deps.screening.markFailed).not.toHaveBeenCalled();
     expect(deps.screening.saveDone).not.toHaveBeenCalled();
   });
 

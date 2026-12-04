@@ -17,7 +17,7 @@ const JOB = 7;
 
 interface Row {
   resumeId: number;
-  status: 'pending' | 'done' | 'failed';
+  status: 'pending' | 'done' | 'failed' | 'refused';
   run: number;
   isSample: boolean;
   outcome?: ScreeningOutcome;
@@ -86,6 +86,14 @@ function database(resumeIds: number[], { keywords = ['Python', 'SQL'], isSample 
       row.outcome = undefined;
       return true;
     }),
+    markRefused: vi.fn(async (screen: ScreeningRun) => {
+      const row = runOf(screen);
+      if (!row) return false;
+      row.status = 'refused';
+      row.outcome = undefined;
+      return true;
+    }),
+    requeueRefused: vi.fn(async () => 0),
   };
   const statuses = () => [...rows.values()].map((row) => `${row.resumeId}:${row.status}`);
   return { rows, job, texts, screening, statuses };
@@ -207,7 +215,8 @@ describe('startScreeningWorker', () => {
     const sleep = vi.fn(async () => {});
 
     await worker(db.screening, generate, { allowRealResumes: false, sleep }).idle();
-    expect(db.statuses()).toEqual(['1:failed', '2:failed']);
+    // Refused, not failed: the screen says they were not screened, not that it broke.
+    expect(db.statuses()).toEqual(['1:refused', '2:refused']);
     expect(generate).not.toHaveBeenCalled();
     expect(sleep).not.toHaveBeenCalled();
   });
