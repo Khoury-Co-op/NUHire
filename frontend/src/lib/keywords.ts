@@ -1,17 +1,12 @@
 // The rules behind the screener keyword editor on /new-pdf, kept apart from
 // the component so they can be tested without a browser.
 
+import type { KeywordChange } from '@/types';
+
 // The keywords endpoint's limits, so a list it would refuse is caught before
 // the request. The endpoint still checks: these only save a round trip.
 export const MAX_KEYWORDS = 50;
 export const MAX_KEYWORD_LENGTH = 100;
-
-/** What `PUT /jobs/:id/keywords` did to the job's screens. */
-export interface KeywordChange {
-  changed: boolean;
-  requeued: number;
-  cleared: number;
-}
 
 /**
  * Adds each comma- or line-separated keyword in `text` to `list`, skipping

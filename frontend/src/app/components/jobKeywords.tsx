@@ -5,13 +5,8 @@ import type { ClipboardEvent, KeyboardEvent } from 'react';
 import { API_BASE_URL } from '@/lib/api';
 import { Button } from '@/app/components/button';
 import Chip from '@/app/components/chip';
-import {
-  addKeywords,
-  describeKeywordSave,
-  KeywordChange,
-  MAX_KEYWORD_LENGTH,
-  sameKeywords,
-} from '@/lib/keywords';
+import { addKeywords, describeKeywordSave, MAX_KEYWORD_LENGTH, sameKeywords } from '@/lib/keywords';
+import type { KeywordChange } from '@/types';
 
 interface JobKeywordsProps {
   jobId: number;

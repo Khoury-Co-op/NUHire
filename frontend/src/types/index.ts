@@ -310,3 +310,10 @@ export interface ClassDebrief {
   classId: number;
   groups: DebriefGroup[];
 }
+
+/** What `PUT /jobs/:id/keywords` did to the job's screens. */
+export interface KeywordChange {
+  changed: boolean;
+  requeued: number;
+  cleared: number;
+}
