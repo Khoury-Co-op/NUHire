@@ -137,6 +137,27 @@ export interface InterviewRating {
   question3: number;
   question4: number;
   checked: DbBool | null;
+  /** The interview screen's call. Null on a rating saved before calls existed. */
+  verdict: Verdict | null;
+  /** JSON array of the qualifications the student heard; null on those older rows. */
+  heard: string[] | null;
+}
+
+/** The interview screen's call on a candidate. */
+export type Verdict = 'strong' | 'mixed' | 'weak';
+
+/** What `GET /interview/my-votes` returns: one of the student's own saved calls. */
+export type InterviewCall = Pick<InterviewRating, 'candidate_id' | 'verdict'> & {
+  heard: string[];
+};
+
+/** A shortlisted candidate on the interview screen. `resume_id` is the
+ *  `Resume_pdfs` id, which is what `InterviewPage.candidate_id` stores. */
+export interface InterviewCandidate {
+  resume_id: number;
+  name: string;
+  /** The interview video's URL, empty when the candidate has none. */
+  video_path: string;
 }
 
 /** A row of `Candidates`. */
