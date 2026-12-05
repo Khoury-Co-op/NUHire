@@ -42,6 +42,7 @@ function groupOf(n) {
 }
 
 const DORMANT_NUMBER = 4; // in group 1: on the roster, never logs in
+const STRAGGLER_NUMBER = 3; // in group 1: logs in, then stops partway through resume review
 
 // A student whose Progress row still names their old group: student 12 is in
 // group 3 but Progress.group_id says 2. Group 2's progress list (and its
@@ -59,6 +60,7 @@ export const STUDENTS = Array.from({ length: 30 }, (_, i) => {
     lastName: pad2(n),
     group: groupOf(n),
     dormant: n === DORMANT_NUMBER,
+    straggler: n === STRAGGLER_NUMBER,
   };
 });
 

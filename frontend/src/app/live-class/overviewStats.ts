@@ -28,7 +28,7 @@ const GATE_FIELD: Partial<Record<Step, 'review_completed_at' | 'confirmed_at'>> 
 
 // Only these pages listen for moveGroup. Anywhere else force-advance writes the
 // rows but nobody's screen moves, so unsticking would report a fake success.
-export const UNSTICK_STEPS: Step[] = ['res_1', 'res_2', 'interview'];
+export const UNSTICK_STEPS: Step[] = ['res_1', 'res_2', 'interview', 'offer'];
 
 export const nextStepOf = (step: Step | undefined): Step | undefined =>
   step ? (STEP_ORDER[STEP_ORDER.indexOf(step) + 1] as Step | undefined) : undefined;

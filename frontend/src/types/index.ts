@@ -79,6 +79,18 @@ export interface ClassOverview {
   resumes: ResumePdf[] | null;
 }
 
+/** One run of the activity in a class, as `GET /sessions/:classId` lists it.
+ *  A class has at most one live session. Dates are ISO strings. */
+export interface ClassSession {
+  id: number;
+  classId: number;
+  status: 'live' | 'ended';
+  mode: 'instructor' | 'self';
+  startedAt: string;
+  endedAt: string | null;
+  resultsReleasedAt: string | null;
+}
+
 /** A row of `Moderator`: one teacher on one class. `GET /moderator/crns` and
  *  `GET /moderator/classes-full/:email` return these. */
 export interface ClassModerator {
@@ -165,6 +177,18 @@ export interface SamplePackLoad {
   alreadyLoaded: number;
   /** Pack titles another resume in the class already has, so they were not added. */
   blocked: string[];
+  /** Default resumes removed to make room for the pack. */
+  replaced: number;
+}
+
+/** What `GET /resume_pdf/sample-pack/:class_id` says a load would do. */
+export interface SamplePackPreview {
+  /** Titles of the default resumes it would remove. */
+  replaces: string[];
+  /** Sample resumes the class does not have yet. */
+  adds: number;
+  /** Why students' work on the defaults stops the swap; null when nothing does. */
+  inUse: string | null;
 }
 
 /** One card on the make-offer page: a candidate with their interview video and
@@ -187,6 +211,13 @@ export interface JobOption {
 export interface JobUpdatedEvent {
   job: string;
   reset: boolean;
+}
+
+/** The `groupChanged` socket event: the professor moved this student to
+ *  another group in the same class. */
+export interface GroupChangedEvent {
+  groupId: number;
+  classId: number;
 }
 
 /** A candidate as the teacher panel lists one: id plus display name. */
@@ -253,8 +284,11 @@ export interface ScreenerReply {
   score_explanation: string;
 }
 
-/** A `Screening_Results` row's status. */
-export type ScreeningStatus = 'pending' | 'done' | 'failed';
+/**
+ * A `Screening_Results` row's status. `refused`: not sent to the screener,
+ * because real resumes are off for this deployment.
+ */
+export type ScreeningStatus = 'pending' | 'done' | 'failed' | 'refused';
 
 /**
  * One resume's screening result for a group's posting, from
@@ -266,9 +300,23 @@ export interface ScreeningResult {
   resume_id: number;
   status: ScreeningStatus;
   score: number | null;
+  /** Shown in the resume's experience, projects or education. */
   matched_keywords: string[];
+  /** Only named in a skills list or summary; each counts half. */
+  listed_keywords: string[];
   missed_keywords: string[];
   summary: ScreenerReply | null;
+}
+
+/** One posting's screening in a class, as `GET /screening/class/:classId` sends it. */
+export interface JobScreening {
+  job_id: number;
+  title: string;
+  keywords: string[];
+  /** The groups assigned the posting, in order. */
+  groups: number[];
+  counts: Record<ScreeningStatus, number> & { total: number };
+  results: (ScreeningResult & { name: string; file_path: string | null })[];
 }
 
 /** What a `Popup` shows. */
@@ -297,4 +345,11 @@ export interface DebriefGroup {
 export interface ClassDebrief {
   classId: number;
   groups: DebriefGroup[];
+}
+
+/** What `PUT /jobs/:id/keywords` did to the job's screens. */
+export interface KeywordChange {
+  changed: boolean;
+  requeued: number;
+  cleared: number;
 }

@@ -9,7 +9,8 @@
 // The key is read from GEMINI_API_KEY and nowhere else. Without it no client
 // is made, and the error says which variable is missing.
 
-import { GeminiClient } from './gemini';
+import { GeminiClient, GeminiHttpError } from './gemini';
+import { parseRetryAfter } from './geminiRetry';
 import { StrippedText } from './contactInfo';
 import { SCREENER_REPLY_SCHEMA } from './screenerPrompt';
 
@@ -49,7 +50,8 @@ function outputText(body: Interaction): string {
 
 export function createGeminiClient(
   env: NodeJS.ProcessEnv = process.env,
-  send: typeof fetch = fetch
+  send: typeof fetch = fetch,
+  now: () => number = Date.now
 ): GeminiClient {
   const key = env.GEMINI_API_KEY;
   if (!key) throw new Error('GEMINI_API_KEY is not set, so no resume can be screened');
@@ -77,7 +79,12 @@ export function createGeminiClient(
         signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
       });
       // The status only: an error body can echo the request, which holds the resume.
-      if (!response.ok) throw new Error(`Gemini answered HTTP ${response.status}`);
+      if (!response.ok) {
+        throw new GeminiHttpError(
+          response.status,
+          parseRetryAfter(response.headers.get('retry-after'), now())
+        );
+      }
       return outputText(((await response.json()) ?? {}) as Interaction);
     },
   };

@@ -10,6 +10,7 @@
 // server.ts warns at boot when INSTANCE_COUNT is above 1. Keep the Coolify
 // service at 1 replica until that state lives in MySQL (rule 2).
 
+import { DEFAULT_JOB_DESCRIPTIONS } from './defaultJobs';
 import mysql, { Pool, PoolOptions } from 'mysql2';
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import type { ITXClientDenyList } from '@prisma/client/runtime/client';
@@ -121,6 +122,22 @@ export function dbErrorStatus(err: unknown): number {
     return 503;
   }
   return 500;
+}
+
+// Two students voting on the same resume at once can deadlock: the vote upsert
+// reads the group's rows to copy the shortlist flag, and both statements then
+// wait on each other's gap lock. MySQL rolls one back with ER_LOCK_DEADLOCK,
+// and running it again is MySQL's documented remedy. Only for a statement that
+// is safe to repeat.
+export async function retryOnDeadlock<T>(run: () => Promise<T>, attempts = 3): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await run();
+    } catch (err) {
+      const deadlocked = (err as { code?: string } | null)?.code === 'ER_LOCK_DEADLOCK';
+      if (!deadlocked || attempt >= attempts) throw err;
+    }
+  }
 }
 
 const POOL_DEFAULTS = {
@@ -472,29 +489,11 @@ export class DatabaseService {
       }
     }
 
-    const jobDescriptions = [
-      { title: 'Carbonite', file_path: 'uploads/jobdescription/carbonite-jobdes.pdf' },
-      {
-        title: 'Cygilant',
-        file_path: 'uploads/jobdescription/Cygilant Security Research Job Description.pdf',
-      },
-      {
-        title: 'Motionlogic',
-        file_path: 'uploads/jobdescription/QA Coop Motionlogic (Berlin, Germany).pdf',
-      },
-      { title: 'Source One', file_path: 'uploads/jobdescription/SourceOneJobDescription.pdf' },
-      {
-        title: 'Two Six Labs',
-        file_path:
-          'uploads/jobdescription/Two Six Labs Data Visualization Co-op Job Description.pdf',
-      },
-    ];
-
-    for (const job of jobDescriptions) {
+    for (const job of DEFAULT_JOB_DESCRIPTIONS) {
       try {
         await this.executeQuery(
-          'INSERT IGNORE INTO job_descriptions (title, file_path, class_id) VALUES (?, ?, ?)',
-          [job.title, job.file_path, crn]
+          'INSERT IGNORE INTO job_descriptions (title, file_path, class_id, keywords) VALUES (?, ?, ?, ?)',
+          [job.title, job.file_path, crn, JSON.stringify(job.keywords)]
         );
       } catch (error) {
         console.error(`Error seeding job description ${job.title}:`, error);

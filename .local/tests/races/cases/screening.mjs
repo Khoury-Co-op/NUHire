@@ -8,7 +8,8 @@ const GROUPS = [1, 2];
 const RESUMES = 3;
 
 // A class with one posting assigned to two groups and three resumes, all
-// needed for Screening_Results' foreign keys. Returns the posting's id.
+// needed for Screening_Results' foreign keys. The two groups share the
+// posting's results, so it has one row per resume. Returns the posting's id.
 async function classWithAPosting(db, classId, keywords = ['Python']) {
   await db.moderator.create({ data: { crn: classId, admin_email: 'race@example.edu' } });
   const job = await db.job_descriptions.create({
@@ -47,7 +48,8 @@ export default {
       check: async ({ db }, classId, labels) => {
         const rows = await db.screening_Results.count({ where: { class: classId } });
         const queued = labels.reduce((sum, label) => sum + Number(label.split(' ')[1] || 0), 0);
-        const want = GROUPS.length * RESUMES;
+        // One row per resume, however many groups share the posting.
+        const want = RESUMES;
         return [
           ...expectCounts(labels, {}),
           ...(rows === want ? [] : [`expected ${want} rows, found ${rows}`]),
