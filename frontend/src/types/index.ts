@@ -213,6 +213,13 @@ export interface JobUpdatedEvent {
   reset: boolean;
 }
 
+/** The `groupChanged` socket event: the professor moved this student to
+ *  another group in the same class. */
+export interface GroupChangedEvent {
+  groupId: number;
+  classId: number;
+}
+
 /** A candidate as the teacher panel lists one: id plus display name. */
 export interface CandidateOption {
   id: number;
@@ -277,8 +284,11 @@ export interface ScreenerReply {
   score_explanation: string;
 }
 
-/** A `Screening_Results` row's status. */
-export type ScreeningStatus = 'pending' | 'done' | 'failed';
+/**
+ * A `Screening_Results` row's status. `refused`: not sent to the screener,
+ * because real resumes are off for this deployment.
+ */
+export type ScreeningStatus = 'pending' | 'done' | 'failed' | 'refused';
 
 /**
  * One resume's screening result for a group's posting, from
@@ -290,9 +300,23 @@ export interface ScreeningResult {
   resume_id: number;
   status: ScreeningStatus;
   score: number | null;
+  /** Shown in the resume's experience, projects or education. */
   matched_keywords: string[];
+  /** Only named in a skills list or summary; each counts half. */
+  listed_keywords: string[];
   missed_keywords: string[];
   summary: ScreenerReply | null;
+}
+
+/** One posting's screening in a class, as `GET /screening/class/:classId` sends it. */
+export interface JobScreening {
+  job_id: number;
+  title: string;
+  keywords: string[];
+  /** The groups assigned the posting, in order. */
+  groups: number[];
+  counts: Record<ScreeningStatus, number> & { total: number };
+  results: (ScreeningResult & { name: string; file_path: string | null })[];
 }
 
 /** What a `Popup` shows. */
@@ -321,4 +345,11 @@ export interface DebriefGroup {
 export interface ClassDebrief {
   classId: number;
   groups: DebriefGroup[];
+}
+
+/** What `PUT /jobs/:id/keywords` did to the job's screens. */
+export interface KeywordChange {
+  changed: boolean;
+  requeued: number;
+  cleared: number;
 }

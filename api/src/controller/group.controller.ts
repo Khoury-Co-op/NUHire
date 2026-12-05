@@ -9,6 +9,7 @@ import {
   announceStudentAdded,
   broadcastGroupBarrier,
   connectedEmails,
+  moveStudentSockets,
   recountGroupGates,
   evaluateGroupBarrier,
 } from '../config/socket';
@@ -213,13 +214,30 @@ export class GroupController {
       return;
     }
 
+    // The student's own sockets move first, so the old room's notice below
+    // goes only to the teammates left behind, and the new room's reaches the
+    // student as well.
+    const moved = Boolean(studentGroupId) && Number(studentGroupId) !== Number(new_group_id);
+    await moveStudentSockets(this.io, {
+      email,
+      classId: class_id,
+      from: studentGroupId,
+      to: new_group_id,
+    });
+    if (moved) {
+      this.io.to(`group_${studentGroupId}_class_${class_id}`).emit('studentRemovedFromGroup', {
+        email,
+        groupId: studentGroupId,
+        classId: class_id,
+      });
+    }
     announceStudentAdded(this.io, new_group_id, class_id);
     await this.clearStaleMemberRows(email, class_id, 'reassign');
 
     // The roster is what the barrier counts against, so a change to it can
     // open or close the gate, in the group joined and the group left.
     recountGroupGates(this.io, this.db, class_id, new_group_id);
-    if (studentGroupId && Number(studentGroupId) !== Number(new_group_id)) {
+    if (moved && studentGroupId) {
       recountGroupGates(this.io, this.db, class_id, studentGroupId);
     }
 

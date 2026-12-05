@@ -99,7 +99,7 @@ run(async () => {
       completions += 1;
       if (args.restart && !restart && completions >= resumeReviewers / 2) restart = crashApi(h);
     },
-    // The teacher force-advances a group once all its active members wait at one gate.
+    // The teacher force-advances a group once everyone but its straggler waits at one gate.
     waiting(student, step) {
       const group = student.account.group;
       const key = `${group}:${step}`;
@@ -107,7 +107,7 @@ run(async () => {
       // A page reload reports the same student twice; only the last arrival counts.
       if (waiting.has(student.account.email)) return;
       waitingAt.set(key, waiting.add(student.account.email));
-      if (waiting.size !== activeMembersOf(group).length) return;
+      if (waiting.size !== activeMembersOf(group).filter((s) => !s.straggler).length) return;
       setTimeout(() => {
         advisor
           .forceAdvance(group, step)
