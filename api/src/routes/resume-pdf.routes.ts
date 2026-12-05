@@ -17,7 +17,9 @@ export default (db: Pool, prisma: PrismaDb, screens: Screens): Router => {
   // Queues the new resume's screens; professors of this class only.
   router.post('/', requireClassModerator(db), resumeController.createResumePdf);
   router.get('/id/:id', requireAuth, resumeController.getResumePdfById);
-  // Adds the fictional sample resumes to a class; professors of this class only.
+  // Swaps a class's default resumes for the fictional sample resumes, and
+  // previews that swap; professors of this class only.
+  router.get('/sample-pack/:class_id', requireClassModerator(db), packController.preview);
   router.post('/sample-pack', requireClassModerator(db), packController.load);
 
   // Deleting a resume file is DELETE /delete/resume/:fileName; reading one is

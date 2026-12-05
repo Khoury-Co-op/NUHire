@@ -4,7 +4,7 @@
 import { io } from 'socket.io-client';
 import { callApi, login } from '../lib/login.mjs';
 import { SIM, activeMembersOf } from '../lib/roster.mjs';
-import { LOGIN_SPREAD_MS, NEEDS_TEACHER, STUCK_MS, THINK, pick, sleep, think } from './journey.mjs';
+import { LOGIN_SPREAD_MS, STRAGGLER, STUCK_MS, THINK, pick, sleep, think } from './journey.mjs';
 
 // socketContext.tsx's options that differ from the defaults. In Node the
 // cookie goes in extraHeaders; withCredentials only works in a browser.
@@ -282,6 +282,26 @@ export class Student {
     await this.call('GET', '/resume/student/:student_id', `/resume/student/${id}`);
     await this.currentPage('resumepage');
 
+    // The straggler walks away after a few votes and only moves on when the
+    // teacher force-advances the group.
+    if (this.account.straggler) {
+      for (const resume of resumes.slice(0, 3)) {
+        await this.pdf(resume.file_path);
+        await think(THINK.resume);
+        await this.call('POST', '/resume/vote', '/resume/vote', {
+          student_id: String(id),
+          group_id,
+          class: classId,
+          timespent: 1,
+          resume_number: resume.id,
+          vote: 'yes',
+        });
+      }
+      await this.until(() => released || moved, 'the teacher to force-advance the group');
+      await this.progress('interview');
+      return;
+    }
+
     for (const resume of resumes) {
       await this.pdf(resume.file_path);
       const shownAt = Date.now();
@@ -301,7 +321,7 @@ export class Student {
     socket.emit('userCompletedResReview', { groupId: group_id });
     announced = true;
     this.h.completedResReview();
-    if (NEEDS_TEACHER.has(group_id)) this.h.waiting(this, 'res_1');
+    if (group_id === STRAGGLER.group) this.h.waiting(this, 'res_1');
 
     // The page also polls the barrier every 5s while it waits. A failure is
     // already counted by timedCall.
@@ -324,19 +344,26 @@ export class Student {
   }
 
   // interview-stage/page.tsx: rate the four candidates the group voted for most, wait for
-  // the whole group, Next. This page joins its room on mount only, not on
-  // reconnect.
+  // the whole group, Next. Like the page, it re-joins on every connect and
+  // re-reads the finished count, since a finish while it was down went to nobody.
   async interviews() {
     const { email, group_id, class: classId } = this.user;
     let finished = false;
     let moved = false;
-    const socket = this.open(
-      (s) => {
-        s.emit('joinGroup', this.room);
-        s.emit('studentOnline', { studentId: email });
-      },
-      { rejoin: false }
-    );
+    const readFinished = async () => {
+      const size = await this.groupSize();
+      const { finishedCount } = await this.call(
+        'GET',
+        '/interview/status/finished-count',
+        `/interview/status/finished-count?group_id=${group_id}&class_id=${classId}`
+      );
+      finished = finishedCount >= size;
+    };
+    const socket = this.open((s, reconnected) => {
+      s.emit('joinGroup', this.room);
+      s.emit('studentOnline', { studentId: email });
+      if (reconnected) readFinished();
+    });
     socket.on('interviewStatusUpdated', ({ count, total }) => {
       finished = count === total;
     });
@@ -357,13 +384,7 @@ export class Student {
         `/candidates/resume-with-file/${candidate}`
       );
     }
-    const size = await this.groupSize();
-    const { finishedCount } = await this.call(
-      'GET',
-      '/interview/status/finished-count',
-      `/interview/status/finished-count?group_id=${group_id}&class_id=${classId}`
-    );
-    finished = finishedCount >= size;
+    await readFinished();
     await this.currentPage('interviewpage');
 
     const rating = () => 1 + Math.floor(Math.random() * 10);
@@ -381,7 +402,6 @@ export class Student {
     await this.call('POST', '/interview/status/finished', '/interview/status/finished', {
       finished: 1,
     });
-    if (NEEDS_TEACHER.has(group_id)) this.h.waiting(this, 'interview');
 
     await this.until(() => finished || moved, 'the rest of the group to finish interviews');
     await this.thinkUnless(THINK.click, () => moved);
@@ -395,7 +415,7 @@ export class Student {
   // makeOffer/page.tsx: everyone confirms one candidate, the driver makes the
   // offer, the advisor answers. Returns whether the group got an answer.
   async makeOffer() {
-    const { id, email, group_id, class: classId } = this.user;
+    const { email, group_id, class: classId } = this.user;
     const tally = new Set();
     let answer = null;
     const socket = this.open((s) => s.emit('joinGroup', this.room));
@@ -437,16 +457,7 @@ export class Student {
 
     await think(THINK.click);
     socket.emit('checkint', { group_id: this.room, interview_number: candidateId, checked: true });
-    socket.emit('confirmOffer', {
-      groupId: group_id,
-      classId,
-      candidateId,
-      studentId: id,
-      roomId: this.room,
-    });
-    // The tally counts the dormant member, so this group stops here (journey.mjs).
-    if (NEEDS_TEACHER.has(group_id)) return false;
-
+    socket.emit('confirmOffer', { candidateId });
     if (this.drives) {
       await this.until(() => tally.size >= size, 'every member to confirm the offer');
       await this.call('POST', '/offers', '/offers', {

@@ -23,14 +23,14 @@ override that.
 Run from the repo root with the stack up (`npm run all`, or just the database,
 Keycloak and API: `docker compose -f compose.dev.yaml up -d --wait db keycloak api`).
 
-| Command                                   | What it does                                                                                                                                                                                                      |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run seed`                            | Builds the class in Keycloak and MySQL. Safe to run again.                                                                                                                                                        |
-| `npm run seed -- --scenario=NAME`         | The same, left in a later state. See [Scenarios](#scenarios).                                                                                                                                                     |
-| `npm run seed -- --sample-pack`           | The same, plus the fictional sample resumes a professor's "Load sample resumes" button adds, loaded through that endpoint. Works with `--scenario` and `seed:reset`.                                              |
-| `npm run seed:check [-- --scenario=NAME]` | Logs in every account except the dormant student through Keycloak, checks the database, and asks the real API about the scenario (`fresh` unless you name the one you seeded). Exits non-zero if anything is off. |
-| `npm run seed:wipe`                       | Deletes the class and its accounts. Lists what it will remove and asks you to type the class number.                                                                                                              |
-| `npm run seed:reset [-- --scenario=NAME]` | Wipe the database side, keep the Keycloak accounts, seed again. A reset takes a couple of seconds.                                                                                                                |
+| Command                                   | What it does                                                                                                                                                                                                                                                      |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run seed`                            | Builds the class in Keycloak and MySQL. Safe to run again.                                                                                                                                                                                                        |
+| `npm run seed -- --scenario=NAME`         | The same, left in a later state. See [Scenarios](#scenarios).                                                                                                                                                                                                     |
+| `npm run seed -- --sample-pack`           | The same, with the ten fictional sample resumes in place of the default ten, swapped in through the endpoint behind the professor's "Use sample resumes" button. Works with `--scenario`; to switch a class seeded without it, use `seed:reset -- --sample-pack`. |
+| `npm run seed:check [-- --scenario=NAME]` | Logs in every account except the dormant student through Keycloak, checks the database, and asks the real API about the scenario (`fresh` unless you name the one you seeded). Exits non-zero if anything is off.                                                 |
+| `npm run seed:wipe`                       | Deletes the class and its accounts. Lists what it will remove and asks you to type the class number.                                                                                                                                                              |
+| `npm run seed:reset [-- --scenario=NAME]` | Wipe the database side, keep the Keycloak accounts, seed again. A reset takes a couple of seconds.                                                                                                                                                                |
 
 The scripts read `api/.env.example`, the same file the dev stack uses, so there is
 nothing to configure. Three optional overrides (commented out there):
@@ -60,6 +60,11 @@ can be mistaken for a real person.
 Class 9001 shares group numbers 1 and 2 with the class `.local/seed.sql` makes.
 That is useful: anything scoped by group alone and not by `(group_id, class)`
 will show up as two classes' students mixed together.
+
+The seed also saves three waiting-room facts for class 9001 through the API, as
+the advisor. `seed:check` uses them to check that a class comes from the session
+and not the URL: a student asking for class 1's facts gets class 9001's, and the
+advisor gets a 403 reading or saving class 1's, which they do not teach.
 
 The roster lives in one file, `lib/roster.mjs`. The seed, the wipe and the check
 all read it.

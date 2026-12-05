@@ -1,5 +1,5 @@
 -- migrate:up
--- 016: removes the group shortlist step. A group now goes from its resume
+-- 019: removes the group shortlist step. A group now goes from its resume
 -- review straight to interviews, and its interview candidates are ranked from
 -- its resume votes, so `res_2` (`Progress`, `Step_Completion`) and
 -- `resumepage2` (`Users.current_page`) no longer name anything.

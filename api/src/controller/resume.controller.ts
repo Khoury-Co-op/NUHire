@@ -5,7 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import { extractPdfText } from '../config/pdfText';
 import { queueScreens, Screens } from '../config/screeningQueue';
-import { dbErrorStatus } from '../config/database';
+import { dbErrorStatus, retryOnDeadlock } from '../config/database';
 
 export class ResumeController {
   constructor(
@@ -63,11 +63,15 @@ export class ResumeController {
     }
 
     try {
-      await this.db.promise().query(
-        `INSERT INTO Resume (student_id, group_id, class, timespent, resume_number, vote)
-         VALUES (?, ?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE timespent = VALUES(timespent), vote = VALUES(vote)`,
-        [student_id, group_id, classId, timespent, resume_number, vote]
+      // Two members voting at once can still be picked as a deadlock victim;
+      // the upsert is safe to run again.
+      await retryOnDeadlock(() =>
+        this.db.promise().query(
+          `INSERT INTO Resume (student_id, group_id, class, timespent, resume_number, vote)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE timespent = VALUES(timespent), vote = VALUES(vote)`,
+          [student_id, group_id, classId, timespent, resume_number, vote]
+        )
       );
       res.status(200).json({ message: 'Resume review updated successfully' });
     } catch (err) {

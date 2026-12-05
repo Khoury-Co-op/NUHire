@@ -130,9 +130,10 @@ export async function login(config, { email, password }) {
   };
 }
 
-// An authenticated JSON call to the API using a session from login().
-export async function callApi(config, session, method, path, body) {
-  const res = await http(`${config.apiUrl}${path}`, {
+// An authenticated JSON call to the API using a session from login(). Answers
+// whatever the API does, for a check that expects a refusal.
+export function requestApi(config, session, method, path, body) {
+  return http(`${config.apiUrl}${path}`, {
     method,
     headers: {
       cookie: session.cookie,
@@ -140,6 +141,11 @@ export async function callApi(config, session, method, path, body) {
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+}
+
+// requestApi for a call that must succeed.
+export async function callApi(config, session, method, path, body) {
+  const res = await requestApi(config, session, method, path, body);
   if (!res.ok) {
     throw new SeedError(`${method} ${path} answered ${res.status}: ${await res.text()}`);
   }

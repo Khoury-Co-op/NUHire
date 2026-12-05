@@ -78,10 +78,12 @@ function GroupRow({
   group,
   flagged,
   onUnstick,
+  onRelease,
 }: {
   group: GroupSummary;
   flagged: boolean;
   onUnstick: (group: GroupSummary) => void;
+  onRelease: (group: GroupSummary) => void;
 }) {
   const stage = stageOf(group.step);
   const where =
@@ -91,7 +93,7 @@ function GroupRow({
   // Every row splits the same way, as in the frame, so the bars line up whether
   // or not a row has an Unstick link.
   return (
-    <li className="grid grid-cols-[70px_minmax(0,1fr)_minmax(0,170px)_4rem] items-center gap-3.5 py-1">
+    <li className="grid grid-cols-[70px_minmax(0,1fr)_minmax(0,170px)_8rem] items-center gap-3.5 py-1">
       <span className="text-[13px] font-bold leading-5 text-black">Group {group.groupId}</span>
       <span
         className="h-2 rounded-full bg-gray-100 overflow-hidden"
@@ -112,13 +114,20 @@ function GroupRow({
         {where}
       </span>
       {group.canUnstick && group.next ? (
-        <button
-          type="button"
-          onClick={() => onUnstick(group)}
-          className="justify-self-end text-xs font-medium text-neu-red hover:underline"
-        >
-          Unstick
-        </button>
+        <span className="justify-self-end text-xs font-medium text-neu-red">
+          <button type="button" onClick={() => onUnstick(group)} className="hover:underline">
+            Unstick
+          </button>
+          {/* At make offer the group can also be let through to send its own offer. */}
+          {group.step === 'offer' && (
+            <>
+              {' · '}
+              <button type="button" onClick={() => onRelease(group)} className="hover:underline">
+                Release
+              </button>
+            </>
+          )}
+        </span>
       ) : (
         <span />
       )}
@@ -157,10 +166,12 @@ export function LiveOverview({
   students,
   groups,
   onUnstick,
+  onRelease,
 }: {
   students: LiveStudent[];
   groups: GroupSummary[];
   onUnstick: (group: GroupSummary) => void;
+  onRelease: (group: GroupSummary) => void;
 }) {
   const attentionRef = useRef<HTMLDivElement>(null);
   const [showAll, setShowAll] = useState(false);
@@ -241,6 +252,7 @@ export function LiveOverview({
                 group={group}
                 flagged={group.stuck}
                 onUnstick={onUnstick}
+                onRelease={onRelease}
               />
             ))}
           </ul>

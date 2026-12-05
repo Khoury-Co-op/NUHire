@@ -7,6 +7,8 @@ import { Card } from './card';
 import { plural } from '@/lib/plural';
 import { displayName } from '@/lib/displayName';
 import { byFirstName } from './manageGroups/loadBoard';
+import { SessionList } from './SessionList';
+import type { SessionsState } from '@/lib/sessions';
 import type { ClassOverview, Student } from '@/types';
 
 interface RetryProps {
@@ -156,9 +158,10 @@ function SettingRow({
 
 export function ManageClassPanel({
   overview,
+  sessions,
   onRetry,
   refreshing,
-}: RetryProps & { overview: ClassOverview }) {
+}: RetryProps & { overview: ClassOverview; sessions: SessionsState }) {
   const router = useRouter();
   const [tab, setTab] = useState<'students' | 'sessions' | 'jobs' | 'settings'>('students');
   return (
@@ -187,12 +190,10 @@ export function ManageClassPanel({
             id: 'sessions',
             label: 'Sessions',
             content: (
-              <div>
-                <p className="text-gray-600">
-                  Set up sessions ahead of time, then start one during class.
-                </p>
-                <p className="py-6 text-center text-gray-500">No sessions yet.</p>
-              </div>
+              <SessionList
+                sessions={sessions}
+                empty={<p className="py-6 text-center text-gray-500">No sessions yet.</p>}
+              />
             ),
           },
           {

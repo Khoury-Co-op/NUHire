@@ -14,6 +14,7 @@ describe('isActiveTab', () => {
   it('matches the routes it lists in alsoActiveOn', () => {
     expect(isActiveTab(tab('Classes'), '/grouping')).toBe(true);
     expect(isActiveTab(tab('Settings'), '/adminFacts')).toBe(true);
+    expect(isActiveTab(tab('Jobs & resumes'), '/screener-results')).toBe(true);
   });
 
   it('does not match another route that only shares its prefix', () => {

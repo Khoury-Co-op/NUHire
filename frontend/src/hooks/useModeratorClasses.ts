@@ -20,7 +20,7 @@ const overviewOf = async ({ crn }: ClassInfo): Promise<ClassOverview> => {
   ]);
   return {
     crn: Number(crn),
-    students: students?.filter((s) => s.affiliation !== 'admin') ?? null,
+    students,
     groups: groups?.map(Number) ?? null,
     jobs,
     resumes,
