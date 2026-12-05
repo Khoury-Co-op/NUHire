@@ -38,6 +38,7 @@ const result = (resumeId: number, fields: Partial<ScreeningResult> = {}): Screen
   status: 'pending',
   score: null,
   matched_keywords: [],
+  listed_keywords: [],
   missed_keywords: [],
   summary: null,
   ...fields,
@@ -106,10 +107,19 @@ describe('loadScreening', () => {
   });
 });
 
+describe('joinCandidates: listed keywords', () => {
+  it('reads a result from an older API, with no listed keywords, as none', () => {
+    const { listed_keywords: _omitted, ...older } = result(42, { status: 'done', score: 50 });
+    const [candidate] = joinCandidates([older as ScreeningResult], []);
+    expect(candidate.listed_keywords).toEqual([]);
+  });
+});
+
 describe('orderForScreen', () => {
-  it('puts screened resumes first by score, then pending, then failed', () => {
+  it('puts screened resumes first by score, then pending, then failed, then not screened', () => {
     const candidates = joinCandidates(
       [
+        result(5, { status: 'refused' }),
         result(1, { status: 'failed' }),
         result(2, { status: 'done', score: 40 }),
         result(3),
@@ -117,6 +127,6 @@ describe('orderForScreen', () => {
       ],
       []
     );
-    expect(orderForScreen(candidates).map((c) => c.resume_id)).toEqual([4, 2, 3, 1]);
+    expect(orderForScreen(candidates).map((c) => c.resume_id)).toEqual([4, 2, 3, 1, 5]);
   });
 });

@@ -51,7 +51,7 @@ function fakeDb(currentGroup: number | null) {
 function fakeIo() {
   const emits: { room: string; event: string }[] = [];
   const to = (room: string) => ({ emit: (event: string) => emits.push({ room, event }) });
-  return { io: { to } as unknown as SocketIOServer, emits };
+  return { io: { to, fetchSockets: async () => [] } as unknown as SocketIOServer, emits };
 }
 
 const res = { status: () => res, json: () => res } as unknown as Response;

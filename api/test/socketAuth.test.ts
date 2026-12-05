@@ -158,26 +158,22 @@ describe('socket identity', () => {
     ]);
   });
 
-  it("ticks the sender's own group's resume, not the one the payload names", async () => {
+  it("records the sender's own group's curveball rating, not the one the payload names", async () => {
     const { db, writes } = fakeDb([student]);
-    const { emitted, connect } = fakeServer(db);
+    const { connect } = fakeServer(db);
 
-    connect(student).send('check', {
-      group_id: 'group_1_class_1',
-      resume_number: 4,
-      checked: true,
+    connect(student).send('sentPresetVotes', {
+      group_id: 1,
+      candidate_id: 4,
+      question1: 1,
+      question2: 0,
+      question3: 0,
+      question4: 0,
     });
     await settle();
 
     expect(writes).toHaveLength(1);
-    expect(writes[0].params).toEqual([true, 2, 1, 4]);
-    expect(emitted).toEqual([
-      {
-        room: 'group_2_class_1',
-        event: 'checkboxUpdated',
-        payload: { resume_number: 4, checked: true },
-      },
-    ]);
+    expect(writes[0].params).toEqual([4, 2, 1, 1, 0, 0, 0]);
   });
 
   it("moves only the sender's own group", async () => {
@@ -223,7 +219,13 @@ describe('socket identity', () => {
     const { db, writes } = fakeDb([ungrouped]);
     const { emitted, connect } = fakeServer(db);
 
-    connect(ungrouped).send('check', { resume_number: 4, checked: true });
+    connect(ungrouped).send('sentPresetVotes', {
+      candidate_id: 4,
+      question1: 1,
+      question2: 0,
+      question3: 0,
+      question4: 0,
+    });
     await settle();
 
     expect(writes).toEqual([]);
@@ -231,17 +233,24 @@ describe('socket identity', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('not a student in a group'));
   });
 
-  it('applies quick checkbox toggles in the order they were sent', async () => {
+  it('applies quick ratings in the order they were sent', async () => {
     // The first write is slower; without the per-socket queue the second
-    // would land first and the resume would end up ticked.
-    const { db, writes } = fakeDb([student], true);
+    // would land first.
+    const { db, writes } = fakeDb([student], 7);
     const { connect } = fakeServer(db);
     const socket = connect(student);
+    const rating = (question1: number) => ({
+      candidate_id: 4,
+      question1,
+      question2: 0,
+      question3: 0,
+      question4: 0,
+    });
 
-    socket.send('check', { resume_number: 4, checked: true });
-    socket.send('check', { resume_number: 4, checked: false });
+    socket.send('sentPresetVotes', rating(7));
+    socket.send('sentPresetVotes', rating(1));
     await settle();
 
-    expect(writes.map((w) => w.params[0])).toEqual([true, false]);
+    expect(writes.map((w) => w.params[3])).toEqual([7, 1]);
   });
 });

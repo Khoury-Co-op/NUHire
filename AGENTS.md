@@ -16,9 +16,9 @@ source, and several rules exist because the obvious approach is wrong here.
 
 NUHire is a hiring simulation used as a live, instructor-led activity in Khoury
 CS1210. Students work in small groups as the employer: read a job description,
-review 10 resumes, shortlist 4, watch recorded interviews, extend one offer. A
-professor runs the class in real time and can send curveball events mid-activity
-and accept or reject each group's final offer.
+review 10 resumes, watch recorded interviews with the 4 they voted for most,
+extend one offer. A professor runs the class in real time and can send curveball
+events mid-activity and accept or reject each group's final offer.
 
 It is used **live, in a classroom, with a professor standing in front of 30
 students**. That is the constraint behind most of the rules below. A bug here
@@ -268,7 +268,7 @@ api/src/
 frontend/src/app/
   page.tsx           landing
   dashboard/         student hub, defines the step list
-  jobdes/ res-review/ res-review-group/ interview-stage/ makeOffer/
+  jobdes/ res-review/ interview-stage/ makeOffer/
   advisor-dashboard/ grouping/ new-pdf/ adminFacts/
   components/        shared UI + React contexts
 

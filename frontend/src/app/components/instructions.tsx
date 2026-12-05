@@ -8,13 +8,7 @@ interface InstructionsProps {
   progress: number;
 }
 
-const steps = [
-  'Job Description',
-  'Resume Review',
-  'Resume Review Pt.2',
-  'Interview Review',
-  'Make Offer',
-];
+const steps = ['Job Description', 'Resume Review', 'Interview Review', 'Make Offer'];
 
 const ProgressBar: FC<{ progress: number }> = ({ progress }) => {
   const totalNotches = steps.length + 1;

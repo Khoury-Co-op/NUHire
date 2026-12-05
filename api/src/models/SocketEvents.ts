@@ -1,6 +1,5 @@
 // src/models/SocketEvents.ts
 
-import type { DbBool } from './DbBool';
 import type { MyVote, VoteKind } from './Vote';
 
 // What the server reads from each client event. Student events carry no group,
@@ -14,11 +13,6 @@ export interface SocketEvents {
   joinClass: { classId: number };
 
   // Checkbox events
-  check: {
-    resume_number: number;
-    // Written straight into `Resume.checked`; res-review-group sends 1 or 0.
-    checked: DbBool;
-  };
   checkint: {
     interview_number: number;
     checked: boolean;

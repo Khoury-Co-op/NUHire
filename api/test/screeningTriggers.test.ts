@@ -103,7 +103,7 @@ describe('uploading a resume queues its screens', () => {
       class_id: '42',
     };
 
-    await new ResumeController(db, io, fake.screens).createResumePdf({ body } as AuthRequest, res);
+    await new ResumeController(db, fake.screens).createResumePdf({ body } as AuthRequest, res);
     await vi.waitFor(() => expect(out.body).toBeDefined());
 
     expect(out.body).toMatchObject({ resumeId: 77 });

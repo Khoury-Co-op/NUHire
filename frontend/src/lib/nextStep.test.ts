@@ -18,7 +18,7 @@ describe('nextStep', () => {
   });
 
   it('continues a student on the step they reached', () => {
-    expect(nextStep('res_2', true)?.route).toBe('/res-review-group');
+    expect(nextStep('interview', true)?.route).toBe('/interview-stage');
   });
 
   it('sends a student past the offer to the class debrief', () => {

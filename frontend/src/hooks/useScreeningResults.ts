@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { API_BASE_URL } from '@/lib/api';
 import type { ScreeningResult, User } from '@/types';
+import { usePollWhileVisible } from './usePollWhileVisible';
 
 /** One resume's result with the candidate it belongs to, as a card shows it. */
 export interface ScreenedCandidate extends ScreeningResult {
@@ -41,15 +42,21 @@ export function joinCandidates(
     const name = [resume?.first_name, resume?.last_name].filter(Boolean).join(' ').trim();
     return {
       ...result,
+      // An API from before OAS-396 sends no listed keywords; a page left open
+      // across that deploy must still render.
+      listed_keywords: result.listed_keywords ?? [],
       name: name || `Resume ${result.resume_id}`,
       filePath: resume?.file_path ?? null,
     };
   });
 }
 
-const STATUS_ORDER = { done: 0, pending: 1, failed: 2 } as const;
+const STATUS_ORDER = { done: 0, pending: 1, failed: 2, refused: 3 } as const;
 
-/** Screened resumes first, highest score first, then those still screening, then failures. */
+/**
+ * Screened resumes first, highest score first, then those still screening,
+ * then failures, then resumes that were never sent.
+ */
 export function orderForScreen(candidates: readonly ScreenedCandidate[]): ScreenedCandidate[] {
   return [...candidates].sort(
     (a, b) =>
@@ -140,31 +147,7 @@ export const useScreeningResults = (
   const keepChecking =
     candidates !== null &&
     (candidates.length === 0 || candidates.some((candidate) => candidate.status === 'pending'));
-  useEffect(() => {
-    if (!keepChecking) return;
-    let timer: ReturnType<typeof setInterval> | undefined;
-    const start = () => {
-      timer ??= setInterval(refetch, SCREENING_POLL_MS);
-    };
-    const stop = () => {
-      clearInterval(timer);
-      timer = undefined;
-    };
-    const onVisibilityChange = () => {
-      if (document.hidden) {
-        stop();
-      } else {
-        refetch();
-        start();
-      }
-    };
-    if (!document.hidden) start();
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => {
-      stop();
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-    };
-  }, [keepChecking, refetch]);
+  usePollWhileVisible(keepChecking, refetch, SCREENING_POLL_MS);
 
   return { candidates, loading, error, retry, retrying };
 };

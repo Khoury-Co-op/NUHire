@@ -65,8 +65,8 @@ screens work: a recruiter sets the keywords.
 
 ## When students see it
 
-After each student has cast their own resume votes: from the group review
-(`res-review-group`) onward, not during the individual review. A score shown
+After each student has cast their own resume votes: from the interviews
+(`interview-stage`) onward, not during the individual review. A score shown
 first would anchor the votes, and the individual votes are what the accuracy
 check below compares against.
 
@@ -104,5 +104,5 @@ past classes. That only holds while students vote before seeing a score.
 1. Request the Khoury API key.
 2. Build keyword matching over the stored text: seeded term lists for the
    default postings, a terms field on `/new-pdf` (with its migration), and the
-   matched and missing terms shown from the group review onward.
+   matched and missing terms shown from the interviews onward.
 3. Revisit AI for "explain this score" once the key exists.

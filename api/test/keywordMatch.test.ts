@@ -9,6 +9,7 @@ describe('matchKeywords', () => {
     expect(matchKeywords('Python and SQL on Linux', ['SQL', 'Go', 'Python', 'Rust'])).toEqual({
       score: 50,
       matched_keywords: ['SQL', 'Python'],
+      listed_keywords: [],
       missed_keywords: ['Go', 'Rust'],
     });
     expect(matchKeywords('python', ['python']).score).toBe(100);
@@ -85,6 +86,7 @@ describe('matchKeywords', () => {
     expect(matchKeywords('python', ['Python', 'python', 'Pythons'])).toEqual({
       score: 100,
       matched_keywords: ['Python'],
+      listed_keywords: [],
       missed_keywords: [],
     });
     expect(matchKeywords('', ['JS', 'JavaScript']).missed_keywords).toEqual(['JS']);
@@ -94,6 +96,7 @@ describe('matchKeywords', () => {
     expect(matchKeywords('', ['Python', 'SQL'])).toEqual({
       score: 0,
       matched_keywords: [],
+      listed_keywords: [],
       missed_keywords: ['Python', 'SQL'],
     });
     expect(matchKeywords('   \n  ', ['Python']).score).toBe(0);
@@ -103,12 +106,124 @@ describe('matchKeywords', () => {
     expect(matchKeywords('Python and SQL', [])).toEqual({
       score: 0,
       matched_keywords: [],
+      listed_keywords: [],
       missed_keywords: [],
     });
     expect(matchKeywords('Python and SQL', ['  ', '!!'])).toEqual({
       score: 0,
       matched_keywords: [],
+      listed_keywords: [],
       missed_keywords: [],
     });
+  });
+});
+
+// Shaped like the sample pack's resumes, which use these headings.
+const STUFFED = `Kevin Thornton
+SUMMARY
+Visionary full-stack engineer passionate about cloud and big data.
+EXPERIENCE
+Founder and CEO, ThorntonTech
+• Architected scalable, cloud-native platforms across the full stack.
+PROJECTS
+• Built an AI chatbot using a hosted language model API.
+SKILLS
+C#, .NET, Java, Python, JavaScript, SQL, Git, Jenkins, Windows, agile, Scrum`;
+
+const SHOWN = `Priya Raman
+EDUCATION
+Northeastern University. Coursework: Database Design, Algorithms.
+EXPERIENCE
+Software Engineering Co-op, Lantern Ridge Software
+• Built a C# and .NET service, tested with NUnit and run in Jenkins on every pull request.
+• Tuned the SQL Server queries behind the admin dashboard.
+PROJECTS
+Snapshot Diff (C#, WPF)
+• Desktop app for Windows, kept in Git, with JavaScript help pages.
+SKILLS
+Languages: C#, Java, Python, JavaScript, SQL`;
+
+const CARBONITE = [
+  'C#',
+  '.NET',
+  'JavaScript',
+  'Python',
+  'Git',
+  'Jenkins',
+  'SQL',
+  'Windows',
+  'Agile',
+  'Scrum',
+];
+
+describe('matchKeywords: shown or only listed (OAS-396)', () => {
+  it('counts keywords only named in a skills list as half, so stuffing one cannot win', () => {
+    const stuffed = matchKeywords(STUFFED, CARBONITE);
+    expect(stuffed).toEqual({
+      score: 50,
+      matched_keywords: [],
+      listed_keywords: CARBONITE,
+      missed_keywords: [],
+    });
+
+    const shown = matchKeywords(SHOWN, CARBONITE);
+    expect(shown.matched_keywords).toEqual([
+      'C#',
+      '.NET',
+      'JavaScript',
+      'Git',
+      'Jenkins',
+      'SQL',
+      'Windows',
+    ]);
+    expect(shown.listed_keywords).toEqual(['Python']);
+    expect(shown.missed_keywords).toEqual(['Agile', 'Scrum']);
+    expect(shown.score).toBe(75);
+    expect(shown.score).toBeGreaterThan(stuffed.score);
+  });
+
+  it('reads a heading in any case, with a colon or an ampersand', () => {
+    const resume = 'Name\nWork Experience:\nShipped Python services.\nSkills & Interests\nRust';
+    expect(matchKeywords(resume, ['Python', 'Rust'])).toMatchObject({
+      matched_keywords: ['Python'],
+      listed_keywords: ['Rust'],
+    });
+  });
+
+  it('treats a labelled line of skills as a list, even inside experience', () => {
+    const resume = 'EXPERIENCE\nBuilt a Go service.\nTools: Docker, Kubernetes\nLanguages - Rust';
+    expect(matchKeywords(resume, ['Go', 'Docker', 'Rust'])).toMatchObject({
+      matched_keywords: ['Go'],
+      listed_keywords: ['Docker', 'Rust'],
+    });
+  });
+
+  it('does not read a line that merely starts with a label word as a list', () => {
+    const resume =
+      'EXPERIENCE\nSoftware-defined networking with Python.\nSoftware Engineering Co-op: Go';
+    expect(matchKeywords(resume, ['Python', 'Go']).matched_keywords).toEqual(['Python', 'Go']);
+  });
+
+  it('scores a resume with no experience, projects or education heading as before', () => {
+    const resume = 'Jordan Lee\nPython developer who ships Go services.\nSKILLS\nRust';
+    expect(matchKeywords(resume, ['Python', 'Go', 'Rust'])).toEqual({
+      score: 100,
+      matched_keywords: ['Python', 'Go', 'Rust'],
+      listed_keywords: [],
+      missed_keywords: [],
+    });
+  });
+
+  it('counts the name and contact block, before any heading, as not shown', () => {
+    const resume = 'Python Person, python.example.com\nEXPERIENCE\nBuilt Go services.';
+    expect(matchKeywords(resume, ['Python', 'Go'])).toMatchObject({
+      matched_keywords: ['Go'],
+      listed_keywords: ['Python'],
+    });
+  });
+
+  it('keeps the section going past a heading it does not know', () => {
+    const resume = 'EXPERIENCE\nBuilt Go services.\nHobbies\nRust in my spare time.';
+    expect(matchKeywords(resume, ['Go', 'Rust']).matched_keywords).toEqual(['Go', 'Rust']);
   });
 });

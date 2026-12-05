@@ -12,6 +12,7 @@ import { login } from '../lib/login.mjs';
 import { ACCOUNTS, ADVISOR, GROUP_IDS, SIM, SIM_EMAILS, STUDENTS } from '../lib/roster.mjs';
 import { SeedError, mapLimit, parseArgs, run, say } from '../lib/util.mjs';
 import { RESUME_COUNT, SCENARIO_NAMES, getScenario } from './scenarios.mjs';
+import { verifyClassScope } from './scope.mjs';
 
 // Where the login callback sends someone, from auth.controller.ts: advisors to
 // their dashboard; students to /waitingGroup until their group has started
@@ -131,6 +132,9 @@ async function main() {
         `  ${account.email.padEnd(28)} group ${String(group).padEnd(7)} ${error ? 'FAILED' : landing}`
       );
     }
+
+    say('Class scope');
+    problems.push(...(await verifyClassScope({ conn, config, sessions })));
 
     say(`Scenario: ${scenarioName}`);
     problems.push(...(await scenario.verify({ conn, config, sessions, startedByGroup })));

@@ -79,6 +79,18 @@ export interface ClassOverview {
   resumes: ResumePdf[] | null;
 }
 
+/** One run of the activity in a class, as `GET /sessions/:classId` lists it.
+ *  A class has at most one live session. Dates are ISO strings. */
+export interface ClassSession {
+  id: number;
+  classId: number;
+  status: 'live' | 'ended';
+  mode: 'instructor' | 'self';
+  startedAt: string;
+  endedAt: string | null;
+  resultsReleasedAt: string | null;
+}
+
 /** A row of `Moderator`: one teacher on one class. `GET /moderator/crns` and
  *  `GET /moderator/classes-full/:email` return these. */
 export interface ClassModerator {
@@ -102,12 +114,8 @@ export interface Note {
   created_at?: string;
 }
 
-/** A row of `Resume`: one student's vote on one resume.
- *  `checked` is the GROUP's shortlist, not this student's — the `check` socket
- *  handler writes it to every member row for the same
- *  (group_id, class, resume_number). Read it with MAX(checked) GROUP BY
- *  resume_number; off a single row, a student who votes after the group
- *  shortlisted a resume unticks it for everyone. */
+/** A row of `Resume`: one student's vote on one resume. The group's interview
+ *  candidates are ranked from these votes by `GET /candidates/shortlist`. */
 export interface Resume {
   student_id: number;
   group_id: number;
@@ -115,7 +123,6 @@ export interface Resume {
   timespent: number;
   resume_number: number;
   vote: 'yes' | 'no' | 'unanswered';
-  checked: DbBool;
 }
 
 /** A row of `InterviewPage`: one student's ratings of one candidate.
@@ -201,6 +208,13 @@ export interface JobUpdatedEvent {
   reset: boolean;
 }
 
+/** The `groupChanged` socket event: the professor moved this student to
+ *  another group in the same class. */
+export interface GroupChangedEvent {
+  groupId: number;
+  classId: number;
+}
+
 /** A candidate as the teacher panel lists one: id plus display name. */
 export interface CandidateOption {
   id: number;
@@ -232,8 +246,7 @@ export interface AcceptedOffer {
 }
 
 /** `Progress.step`, an ENUM. */
-export type Step =
-  'none' | 'job_description' | 'res_1' | 'res_2' | 'interview' | 'offer' | 'employer';
+export type Step = 'none' | 'job_description' | 'res_1' | 'interview' | 'offer' | 'employer';
 
 /** A roster row from `/groups/live/:classId`. */
 export type LiveStudent = Pick<Student, 'id' | 'email' | 'f_name' | 'l_name'> & {
@@ -243,7 +256,6 @@ export type LiveStudent = Pick<Student, 'id' | 'email' | 'f_name' | 'l_name'> & 
   present_at: string | null;
   step: Step | null;
   review_completed_at: string | null;
-  confirmed_at: string | null;
   online: boolean;
 };
 
@@ -265,8 +277,11 @@ export interface ScreenerReply {
   score_explanation: string;
 }
 
-/** A `Screening_Results` row's status. */
-export type ScreeningStatus = 'pending' | 'done' | 'failed';
+/**
+ * A `Screening_Results` row's status. `refused`: not sent to the screener,
+ * because real resumes are off for this deployment.
+ */
+export type ScreeningStatus = 'pending' | 'done' | 'failed' | 'refused';
 
 /**
  * One resume's screening result for a group's posting, from
@@ -278,9 +293,23 @@ export interface ScreeningResult {
   resume_id: number;
   status: ScreeningStatus;
   score: number | null;
+  /** Shown in the resume's experience, projects or education. */
   matched_keywords: string[];
+  /** Only named in a skills list or summary; each counts half. */
+  listed_keywords: string[];
   missed_keywords: string[];
   summary: ScreenerReply | null;
+}
+
+/** One posting's screening in a class, as `GET /screening/class/:classId` sends it. */
+export interface JobScreening {
+  job_id: number;
+  title: string;
+  keywords: string[];
+  /** The groups assigned the posting, in order. */
+  groups: number[];
+  counts: Record<ScreeningStatus, number> & { total: number };
+  results: (ScreeningResult & { name: string; file_path: string | null })[];
 }
 
 /** What a `Popup` shows. */

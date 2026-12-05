@@ -61,6 +61,11 @@ Class 9001 shares group numbers 1 and 2 with the class `.local/seed.sql` makes.
 That is useful: anything scoped by group alone and not by `(group_id, class)`
 will show up as two classes' students mixed together.
 
+The seed also saves three waiting-room facts for class 9001 through the API, as
+the advisor. `seed:check` uses them to check that a class comes from the session
+and not the URL: a student asking for class 1's facts gets class 9001's, and the
+advisor gets a 403 reading or saving class 1's, which they do not teach.
+
 The roster lives in one file, `lib/roster.mjs`. The seed, the wipe and the check
 all read it.
 
@@ -84,7 +89,7 @@ plan in `seed/scenarios.mjs`.
 | `fresh` (default)   | Job assigned, no group started. Students sit on `/waitingGroup`.                                                                  |
 | `mid-resume-review` | Everyone is partway through the 10 resumes. No group has finished.                                                                |
 | `waiting-on-group`  | Group 2 waits at the resume barrier at 3 of 4, group 8 at 2 of 4, and groups 1 and 3 to 7 are through it.                         |
-| `interview-stage`   | Groups 2 to 8 shortlisted four resumes and are partway through rating interviews. Group 1 has not moved.                          |
+| `interview-stage`   | Groups 2 to 8 are partway through rating the four resumes they voted for most. Group 1 has not moved.                             |
 | `offers-pending`    | Groups 2 to 8 finished their interviews. Groups 2 to 6 have a pending offer, groups 7 and 8 are still deciding. Group 1 as above. |
 
 Group 1 is the absent student the seed exists to reproduce. The seed marks
