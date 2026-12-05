@@ -8,7 +8,7 @@ export interface ProfessorLink {
 export const PROFESSOR_TABS: ProfessorLink[] = [
   { label: 'Classes', path: '/advisor-dashboard', alsoActiveOn: ['/grouping'] },
   { label: 'Sessions', path: '/live-class' },
-  { label: 'Jobs & resumes', path: '/new-pdf' },
+  { label: 'Jobs & resumes', path: '/new-pdf', alsoActiveOn: ['/screener-results'] },
   { label: 'Settings', path: '/userProfile', alsoActiveOn: ['/adminFacts'] },
 ];
 

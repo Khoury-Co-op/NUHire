@@ -2,6 +2,7 @@
 export const dynamic = 'force-dynamic';
 import { API_BASE_URL } from '@/lib/api';
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import NavbarAdmin from '@/app/components/navbar-admin';
 import Popup from '@/app/components/popup';
 import SamplePackButton from '@/app/components/samplePackButton';
@@ -428,9 +429,15 @@ const Upload = () => {
               </div>
 
               <div className="mt-8">
-                <h3 className="text-lg font-semibold text-gray-700 mb-4">
+                <h3 className="text-lg font-semibold text-gray-700">
                   Existing Job Descriptions (Class {selectedClass})
                 </h3>
+                <Link
+                  href="/screener-results"
+                  className="mb-4 inline-block text-sm font-semibold text-neu-red hover:underline"
+                >
+                  See screener results
+                </Link>
                 {jobsScrollState.canScrollUp && (
                   <div className="text-center py-2 bg-gray-100 rounded-t-lg text-sm text-gray-600">
                     ▲ Scroll up

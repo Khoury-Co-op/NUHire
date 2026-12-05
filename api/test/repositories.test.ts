@@ -629,3 +629,77 @@ describe('screening repository: the queue', () => {
     expect(tx.job_descriptions.update).not.toHaveBeenCalled();
   });
 });
+
+describe('screening repository: the teacher view', () => {
+  it("reads the class's postings with their groups, its resumes with names, and its results", async () => {
+    const db = {
+      job_descriptions: {
+        findMany: vi.fn(async () => [
+          {
+            id: 7,
+            title: 'Carbonite',
+            keywords: ['C#'],
+            Job_Assignment: [{ group: 3 }, { group: 1 }],
+          },
+          { id: 8, title: 'Cygilant', keywords: null, Job_Assignment: [{ group: 2 }] },
+          { id: 9, title: 'Unused', keywords: [], Job_Assignment: [] },
+        ]),
+      },
+      resume_pdfs: {
+        findMany: vi.fn(async () => [
+          { id: 40, file_path: 'a.pdf', Candidates: { f_name: 'Priya', l_name: 'Raman' } },
+          { id: 41, file_path: 'b.pdf', Candidates: null },
+        ]),
+      },
+      screening_Results: { findMany: vi.fn(async () => []) },
+    };
+    const screening = createScreeningRepository(db as unknown as PrismaDb);
+    expect(await screening.classScreening(101)).toEqual({
+      jobs: [
+        { id: 7, title: 'Carbonite', keywords: ['C#'], groups: [1, 3] },
+        // No keywords yet, but a group has it, so its professor sees it.
+        { id: 8, title: 'Cygilant', keywords: [], groups: [2] },
+      ],
+      resumes: [
+        { id: 40, name: 'Priya Raman', file_path: 'a.pdf' },
+        { id: 41, name: null, file_path: 'b.pdf' },
+      ],
+      results: [],
+    });
+    expect(db.job_descriptions.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { class_id: 101 } })
+    );
+    expect(db.screening_Results.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { class: 101 } })
+    );
+  });
+
+  it("queues a posting's failed screens again in its class only, leaving refused ones", async () => {
+    const findFirst = vi.fn(async () => ({ id: 7 }));
+    const updateMany = vi.fn(async () => ({ count: 3 }));
+    const db = { job_descriptions: { findFirst }, screening_Results: { updateMany } };
+    const screening = createScreeningRepository(db as unknown as PrismaDb);
+
+    expect(await screening.retryFailed(101, 7)).toBe(3);
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { id: 7, class_id: 101 },
+      select: { id: true },
+    });
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { class: 101, job_id: 7, status: 'failed' },
+      data: {
+        status: 'pending',
+        score: null,
+        matched_keywords: Prisma.DbNull,
+        listed_keywords: Prisma.DbNull,
+        missed_keywords: Prisma.DbNull,
+        ai_summary: null,
+        run: { increment: 1 },
+      },
+    });
+
+    findFirst.mockResolvedValueOnce(null as never);
+    expect(await screening.retryFailed(101, 99)).toBeNull();
+    expect(updateMany).toHaveBeenCalledTimes(1);
+  });
+});

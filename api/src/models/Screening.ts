@@ -90,3 +90,38 @@ export interface ScreeningView {
   missed_keywords: string[];
   summary: ScreenerReply | null;
 }
+
+/** A posting in a class, as the teacher's screener view needs it. */
+export interface ClassJob {
+  id: number;
+  title: string;
+  keywords: string[];
+  /** The groups assigned the posting, in order. */
+  groups: number[];
+}
+
+/** A resume in a class, with its candidate's name when it has one. */
+export interface ClassResume {
+  id: number;
+  name: string | null;
+  file_path: string;
+}
+
+/** Everything the teacher's screener view shows for one class. */
+export interface ClassScreening {
+  jobs: ClassJob[];
+  resumes: ClassResume[];
+  results: ScreeningResult[];
+}
+
+/** One posting's screening in a class, as GET /screening/class/:classId sends it. */
+export interface JobScreeningView {
+  job_id: number;
+  title: string;
+  keywords: string[];
+  groups: number[];
+  /** How many of the posting's results are in each status. */
+  counts: Record<ScreeningStatus, number> & { total: number };
+  /** Each result with its candidate, by resume id. */
+  results: (ScreeningView & { name: string; file_path: string | null })[];
+}

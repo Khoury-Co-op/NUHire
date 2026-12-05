@@ -296,6 +296,17 @@ export interface ScreeningResult {
   summary: ScreenerReply | null;
 }
 
+/** One posting's screening in a class, as `GET /screening/class/:classId` sends it. */
+export interface JobScreening {
+  job_id: number;
+  title: string;
+  keywords: string[];
+  /** The groups assigned the posting, in order. */
+  groups: number[];
+  counts: Record<ScreeningStatus, number> & { total: number };
+  results: (ScreeningResult & { name: string; file_path: string | null })[];
+}
+
 /** What a `Popup` shows. */
 export interface PopupMessage {
   headline: string;

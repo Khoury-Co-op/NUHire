@@ -5,7 +5,8 @@ import { AuthRequest } from '../models/AuthRequest';
 import { queueScreens, Screens } from '../config/screeningQueue';
 import { parseScreenerReply } from '../config/screener';
 import { GroupKey } from '../models/GroupKey';
-import { ScreeningResult, ScreeningView } from '../models/Screening';
+import { JobScreeningView, ScreeningResult, ScreeningView } from '../models/Screening';
+import { dbErrorStatus } from '../config/database';
 import { isAdmin } from '../models/User';
 
 // Long enough for any real skill or tool, short enough that a pasted
@@ -159,6 +160,67 @@ export class ScreeningController {
         err
       );
       res.status(500).json({ error: 'Could not load the screening result' });
+    }
+  };
+
+  // GET /screening/class/:classId. Every posting being screened in a class,
+  // with its groups, how far its screens have got, and each resume's result.
+  // requireClassModerator has checked that the caller teaches the class.
+  classResults = async (req: AuthRequest, res: Response): Promise<void> => {
+    const classId = Number(req.params.classId);
+    try {
+      const { jobs, resumes, results } = await this.screens.screening.classScreening(classId);
+      const byResume = new Map(resumes.map((resume) => [resume.id, resume]));
+      const view: JobScreeningView[] = jobs.map((job) => {
+        const own = results.filter((result) => result.job_id === job.id);
+        const counts = { pending: 0, done: 0, failed: 0, refused: 0, total: own.length };
+        for (const result of own) counts[result.status]++;
+        return {
+          job_id: job.id,
+          title: job.title,
+          keywords: job.keywords,
+          groups: job.groups,
+          counts,
+          results: own.map((result) => {
+            const resume = byResume.get(result.resume_id);
+            return {
+              ...toView(result),
+              name: resume?.name || `Resume ${result.resume_id}`,
+              file_path: resume?.file_path ?? null,
+            };
+          }),
+        };
+      });
+      res.json(view);
+    } catch (err) {
+      console.error(`Could not load the screener results for class ${classId}:`, err);
+      res.status(dbErrorStatus(err)).json({ error: 'Could not load the screener results' });
+    }
+  };
+
+  // POST /screening/class/:classId/jobs/:jobId/retry. Queues a posting's
+  // failed screens again; refused ones stay refused while real resumes are off.
+  retryFailed = async (req: AuthRequest, res: Response): Promise<void> => {
+    const classId = Number(req.params.classId);
+    const jobId = positiveInt(req.params.jobId);
+    if (jobId === null) {
+      res.status(400).json({ error: 'jobId must be a positive integer' });
+      return;
+    }
+    try {
+      const requeued = await this.screens.screening.retryFailed(classId, jobId);
+      if (requeued === null) {
+        res.status(404).json({ error: 'No such job in this class' });
+        return;
+      }
+      if (requeued > 0) this.screens.queue.wake();
+      res.json({ job_id: jobId, requeued });
+    } catch (err) {
+      console.error(
+        `Could not retry the failed screens for job ${jobId} in class ${classId}:`,
+        err
+      );
+      res.status(dbErrorStatus(err)).json({ error: 'Could not retry the failed screens' });
     }
   };
 }
