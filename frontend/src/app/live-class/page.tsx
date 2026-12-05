@@ -265,7 +265,14 @@ const LiveClass = () => {
                 id: 'overview',
                 label: 'Overview',
                 content: (
-                  <LiveOverview students={students} groups={groups} onUnstick={openUnstick} />
+                  <LiveOverview
+                    students={students}
+                    groups={groups}
+                    onUnstick={openUnstick}
+                    onRelease={(group) =>
+                      setReleasing({ classId: selectedClass, groupId: group.groupId })
+                    }
+                  />
                 ),
               },
               {
