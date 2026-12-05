@@ -46,15 +46,14 @@ export const useJoinClass = (onJoined: () => Promise<void>) => {
     inFlight.current = true;
     setBusy(true);
     setError(null);
-    setConfirmMessage(null);
     try {
       const result = await joinClassRequest(code, confirm);
+      // The confirm stays open, showing its spinner, until the move answers.
+      setConfirmMessage(result.kind === 'confirm' ? result.message : null);
       if (result.kind === 'joined') {
         setCode('');
         await onJoined();
-      } else if (result.kind === 'confirm') {
-        setConfirmMessage(result.message);
-      } else {
+      } else if (result.kind === 'error') {
         setError(result.message);
       }
     } finally {

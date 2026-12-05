@@ -6,7 +6,9 @@ import { Spinner } from './spinner';
 import { useJoinClass } from '@/hooks/useJoinClass';
 
 // The student Dashboard's "Join with a class code" card (Figma 2186:254 and
-// 2186:331). The API normalizes the code, so spaces and hyphens are fine.
+// 2186:331). The API drops spaces and ASCII hyphens, so the placeholder uses
+// a plain hyphen where the Figma has an en dash: a student copying it would
+// otherwise type a separator the API rejects.
 export const JoinClassCard = ({ onJoined }: { onJoined: () => Promise<void> }) => {
   const join = useJoinClass(onJoined);
 
@@ -36,7 +38,7 @@ export const JoinClassCard = ({ onJoined }: { onJoined: () => Promise<void> }) =
             id="class-code"
             value={join.code}
             onChange={(e) => join.changeCode(e.target.value)}
-            placeholder="ABC – 123"
+            placeholder="ABC - 123"
             maxLength={12}
             autoComplete="off"
             autoCapitalize="characters"
