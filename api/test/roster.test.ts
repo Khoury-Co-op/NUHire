@@ -9,12 +9,12 @@ import { createGroupsRepository, type GroupsRepository } from '../src/repository
 // The Manage Groups roster lists a class's students and never its professor.
 
 describe('groups repository: roster', () => {
-  it("asks only for the class's students, and only the columns the board shows", async () => {
+  it('asks for everyone in the class but its professors, and only the columns the board shows', async () => {
     const findMany = vi.fn(async () => []);
     const db = { users: { findMany } } as unknown as DbClient;
     await createGroupsRepository(db).roster(9001);
     expect(findMany).toHaveBeenCalledWith({
-      where: { class: 9001, affiliation: 'student' },
+      where: { class: 9001, affiliation: { not: 'admin' } },
       select: { id: true, email: true, f_name: true, l_name: true, group_id: true },
     });
   });
