@@ -21,7 +21,6 @@ export const STEP_TO_ROUTE: Record<Step, string> = {
   none: '/dashboard',
   job_description: '/jobdes',
   res_1: '/res-review',
-  res_2: '/res-review-group',
   interview: '/interview-stage',
   offer: '/makeOffer',
   employer: '/employerPanel',
@@ -31,7 +30,6 @@ export const STEP_LABEL: Record<Step, string> = {
   none: 'Not started',
   job_description: 'Job Description',
   res_1: 'Resume Review',
-  res_2: 'Resume Review Group',
   interview: 'Interview Stage',
   offer: 'Make an Offer',
   employer: 'Class Debrief',
@@ -44,19 +42,17 @@ export const STEP_ORDER: Step[] = [
   'none',
   'job_description',
   'res_1',
-  'res_2',
   'interview',
   'offer',
   'employer',
 ];
 
 const allowedRoutes: Record<string, string[]> = {
-  '/jobdes': ['job_description', 'res_1', 'res_2', 'interview', 'offer', 'employer'],
-  '/res-review': ['res_1', 'res_2', 'interview', 'offer', 'employer'],
-  '/res-review-group': ['res_2', 'interview', 'offer', 'employer'],
+  '/jobdes': ['job_description', 'res_1', 'interview', 'offer', 'employer'],
+  '/res-review': ['res_1', 'interview', 'offer', 'employer'],
   // Scores are shown only after each student's own votes, so they cannot sway
   // them (docs/ATS_DECISION.md). Not a step: no STEP_TO_ROUTE entry.
-  '/screener': ['res_2', 'interview', 'offer', 'employer'],
+  '/screener': ['interview', 'offer', 'employer'],
   '/interview-stage': ['interview', 'offer', 'employer'],
   '/makeOffer': ['offer', 'employer'],
   '/employerPanel': ['employer'],

@@ -9,7 +9,8 @@ import type { ScreeningResult } from '../src/models/Screening';
 import { fakeScreens } from './fakeScreens';
 
 // The read endpoints through the real router and requireGroupMember, with the
-// session user and the repository faked. Class 101, group 3 is the caller's.
+// session user and the repository faked. Class 101, group 3 is the caller's,
+// and its posting is job 7.
 
 const SUMMARY = {
   strengths: ['"Built REST APIs in Python" fits the backend work.'],
@@ -19,7 +20,6 @@ const SUMMARY = {
 
 const row = (resumeId: number, fields: Partial<ScreeningResult>): ScreeningResult => ({
   class: 101,
-  group_id: 3,
   job_id: 7,
   resume_id: resumeId,
   status: 'pending',
@@ -75,7 +75,8 @@ afterAll(() => new Promise((resolve) => server.close(resolve)));
 beforeEach(() => {
   user = STUDENT;
   moderatorRows = [];
-  vi.mocked(fake.listForGroup).mockReset().mockResolvedValue([PENDING, FAILED, DONE]);
+  vi.mocked(fake.listForJob).mockReset().mockResolvedValue([PENDING, FAILED, DONE]);
+  vi.mocked(fake.assignedJobId).mockReset().mockResolvedValue(7);
   vi.mocked(fake.findOne).mockReset().mockResolvedValue(DONE);
   vi.mocked(fake.finishedOwnReview).mockReset().mockResolvedValue(true);
 });
@@ -90,7 +91,7 @@ describe('who may read a group’s screening results', () => {
     user = { ...STUDENT, class: 202 };
     expect((await get('/101/3/jobs/7')).status).toBe(403);
     expect((await get('/101/3/jobs/7/resumes/42')).status).toBe(403);
-    expect(fake.listForGroup).not.toHaveBeenCalled();
+    expect(fake.listForJob).not.toHaveBeenCalled();
     expect(fake.findOne).not.toHaveBeenCalled();
   });
 
@@ -129,7 +130,7 @@ describe('who may read a group’s screening results', () => {
     expect(await get('/101/3/jobs/7')).toEqual(notYet);
     expect(await get('/101/3/jobs/7/resumes/42')).toEqual(notYet);
     expect(fake.finishedOwnReview).toHaveBeenCalledWith({ classId: 101, groupId: 3 }, STUDENT);
-    expect(fake.listForGroup).not.toHaveBeenCalled();
+    expect(fake.listForJob).not.toHaveBeenCalled();
     expect(fake.findOne).not.toHaveBeenCalled();
   });
 
@@ -139,6 +140,27 @@ describe('who may read a group’s screening results', () => {
     vi.mocked(fake.finishedOwnReview).mockResolvedValue(false);
     expect((await get('/101/3/jobs/7')).status).toBe(200);
     expect(fake.finishedOwnReview).not.toHaveBeenCalled();
+  });
+
+  it("gets 403 for a job that is not the group's, and reads nothing", async () => {
+    const notYours = { status: 403, body: { error: "Forbidden: that job is not your group's" } };
+    expect(await get('/101/3/jobs/8')).toEqual(notYours);
+    expect(await get('/101/3/jobs/8/resumes/42')).toEqual(notYours);
+    expect(fake.assignedJobId).toHaveBeenCalledWith({ classId: 101, groupId: 3 });
+    expect(fake.listForJob).not.toHaveBeenCalled();
+    expect(fake.findOne).not.toHaveBeenCalled();
+  });
+
+  it('gets 403 when the group has no job yet', async () => {
+    vi.mocked(fake.assignedJobId).mockResolvedValue(null);
+    expect((await get('/101/3/jobs/7')).status).toBe(403);
+    expect(fake.listForJob).not.toHaveBeenCalled();
+  });
+
+  it("holds a professor to the group's job too, on these group endpoints", async () => {
+    user = { id: 1, email: 'prof@northeastern.edu', affiliation: 'admin' };
+    moderatorRows = [{ 1: 1 }];
+    expect((await get('/101/3/jobs/8')).status).toBe(403);
   });
 
   it('answers 500 with a fixed message when the step check fails', async () => {
@@ -162,7 +184,7 @@ describe('GET /screening/:classId/:groupId/jobs/:jobId', () => {
   it("lists the caller's group's pending, failed and done rows for the job", async () => {
     const { status, body } = await get('/101/3/jobs/7');
     expect(status).toBe(200);
-    expect(fake.listForGroup).toHaveBeenCalledWith({ classId: 101, groupId: 3 }, 7);
+    expect(fake.listForJob).toHaveBeenCalledWith(101, 7);
     expect(body).toEqual([
       {
         job_id: 7,
@@ -203,13 +225,13 @@ describe('GET /screening/:classId/:groupId/jobs/:jobId', () => {
   });
 
   it('answers an empty list for a job with no results', async () => {
-    vi.mocked(fake.listForGroup).mockResolvedValue([]);
+    vi.mocked(fake.listForJob).mockResolvedValue([]);
     expect(await get('/101/3/jobs/7')).toEqual({ status: 200, body: [] });
   });
 
   it('answers 500 with a fixed message when the database fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.mocked(fake.listForGroup).mockRejectedValue(new Error('ER_CON_COUNT_ERROR: detail'));
+    vi.mocked(fake.listForJob).mockRejectedValue(new Error('ER_CON_COUNT_ERROR: detail'));
     expect(await get('/101/3/jobs/7')).toEqual({
       status: 500,
       body: { error: 'Could not load the screening results' },
@@ -221,10 +243,7 @@ describe('GET /screening/:classId/:groupId/jobs/:jobId/resumes/:resumeId', () =>
   it('fetches one done row, with its summary', async () => {
     const { status, body } = await get('/101/3/jobs/7/resumes/42');
     expect(status).toBe(200);
-    expect(fake.findOne).toHaveBeenCalledWith(
-      { classId: 101, groupId: 3 },
-      { jobId: 7, resumeId: 42 }
-    );
+    expect(fake.findOne).toHaveBeenCalledWith(101, { jobId: 7, resumeId: 42 });
     expect(body).toMatchObject({ resume_id: 42, status: 'done', score: 67, summary: SUMMARY });
   });
 

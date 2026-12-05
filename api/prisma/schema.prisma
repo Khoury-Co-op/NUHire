@@ -235,12 +235,12 @@ model sessions {
 
 model Screening_Results {
   class            Int
-  group_id         Int
   job_id           Int
   resume_id        Int
   status           Screening_Results_status @default(pending)
   score            Int?                     @db.UnsignedTinyInt
   matched_keywords Json?
+  listed_keywords  Json?
   missed_keywords  Json?
   ai_summary       String?                  @db.Text
   is_sample        Boolean                  @default(false)
@@ -248,7 +248,7 @@ model Screening_Results {
   job_descriptions job_descriptions         @relation(fields: [job_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "screening_results_job_fk")
   Resume_pdfs      Resume_pdfs              @relation(fields: [resume_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "screening_results_resume_fk")
 
-  @@id([class, group_id, job_id, resume_id])
+  @@id([class, job_id, resume_id])
   @@index([job_id], map: "screening_results_job_idx")
   @@index([resume_id], map: "screening_results_resume_idx")
 }
@@ -307,30 +307,10 @@ model Group_Vote_Round {
   @@unique([class, group_id, kind, attempt, round], map: "uniq_group_vote_round")
 }
 
-enum Progress_step {
-  none
-  job_description
-  res_1
-  res_2
-  interview
-  offer
-  employer
-}
-
 enum Offers_status {
   pending
   accepted
   rejected
-}
-
-enum Step_Completion_step {
-  none
-  job_description
-  res_1
-  res_2
-  interview
-  offer
-  employer
 }
 
 enum Users_affiliation {
@@ -345,19 +325,11 @@ enum Resume_vote {
   unanswered
 }
 
-enum Users_current_page {
-  dashboard
-  resumepage
-  resumepage2
-  jobdes
-  interviewpage
-  makeofferpage
-}
-
 enum Screening_Results_status {
   pending
   done
   failed
+  refused
 }
 
 enum Class_Sessions_status {
@@ -390,4 +362,30 @@ enum Group_Vote_Round_status {
 enum Group_Vote_Round_decided_by {
   majority
   professor
+}
+
+enum Progress_step {
+  none
+  job_description
+  res_1
+  interview
+  offer
+  employer
+}
+
+enum Step_Completion_step {
+  none
+  job_description
+  res_1
+  interview
+  offer
+  employer
+}
+
+enum Users_current_page {
+  dashboard
+  resumepage
+  jobdes
+  interviewpage
+  makeofferpage
 }

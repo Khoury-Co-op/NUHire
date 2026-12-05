@@ -104,13 +104,13 @@ describe('StepResetController.reset', () => {
 
   it('answers 409 with where the group is when the step is not its current one', async () => {
     const repo = fakeRepo();
-    repo.reset.mockResolvedValueOnce({ status: 'not-current', currentStep: 'res_2' });
+    repo.reset.mockResolvedValueOnce({ status: 'not-current', currentStep: 'interview' });
     const { io, emit } = fakeIo();
     const res = fakeRes();
     await new StepResetController(repo, io).reset(fakeReq({}, { confirm: true }), res);
     expect(res.status).toHaveBeenCalledWith(409);
     expect(res.json).toHaveBeenCalledWith({
-      error: 'The group is at res_2; only its current step can be reset',
+      error: 'The group is at interview; only its current step can be reset',
     });
     expect(emit).not.toHaveBeenCalled();
   });
@@ -155,7 +155,6 @@ function fakePrisma(progressSteps: string[]) {
     },
     step_Completion: model(),
     resume: model(),
-    groupConfirmations: model(),
     interviewPage: model(),
     interview_Status: model(),
     interviewPopup: model(),
@@ -170,7 +169,6 @@ function fakePrisma(progressSteps: string[]) {
 const GROUP = { groupId: 3, classId: 101 };
 const WORK_MODELS = [
   'resume',
-  'groupConfirmations',
   'interviewPage',
   'interview_Status',
   'interviewPopup',
@@ -209,10 +207,7 @@ describe('createStepResetRepository.reset', () => {
       where: { group_id: 3, class: 101, kind: 'final_pick' },
     });
     expect(db.interviewPage.count).not.toHaveBeenCalled();
-    for (const name of ['resume', 'groupConfirmations'] as const) {
-      expect(db[name].deleteMany).not.toHaveBeenCalled();
-      expect(db[name].updateMany).not.toHaveBeenCalled();
-    }
+    expect(db.resume.deleteMany).not.toHaveBeenCalled();
   });
 
   it('brings members past the step back to it and clears completions from the step on', async () => {
@@ -227,15 +222,10 @@ describe('createStepResetRepository.reset', () => {
     });
   });
 
-  it('unticks the shortlist and drops its vote for res_2 but keeps the solo votes under it', async () => {
-    const db = fakePrisma(['res_2']);
-    await createStepResetRepository(db as unknown as PrismaDb).reset(GROUP, 'res_2');
-    expect(db.resume.updateMany).toHaveBeenCalledWith({
-      where: { group_id: 3, class: 101, checked: true },
-      data: { checked: false },
-    });
-    expect(db.resume.deleteMany).not.toHaveBeenCalled();
-    expect(db.groupConfirmations.deleteMany).toHaveBeenCalledOnce();
+  it('erases the resume votes and the shortlist vote for res_1', async () => {
+    const db = fakePrisma(['res_1']);
+    await createStepResetRepository(db as unknown as PrismaDb).reset(GROUP, 'res_1');
+    expect(db.resume.deleteMany).toHaveBeenCalledWith({ where: { group_id: 3, class: 101 } });
     // A decided shortlist vote is what interviews read, so it has to go for the
     // group to vote again.
     expect(db.group_Vote_Round.deleteMany).toHaveBeenCalledWith({
@@ -260,12 +250,12 @@ describe('createStepResetRepository.reset', () => {
   });
 
   it('refuses a step that is not the current one and writes nothing', async () => {
-    const db = fakePrisma(['none', 'res_2', 'interview']);
+    const db = fakePrisma(['none', 'res_1', 'interview']);
     const result = await createStepResetRepository(db as unknown as PrismaDb).reset(
       GROUP,
       'interview'
     );
-    expect(result).toEqual({ status: 'not-current', currentStep: 'res_2' });
+    expect(result).toEqual({ status: 'not-current', currentStep: 'res_1' });
     for (const name of WORK_MODELS) {
       expect(db[name].deleteMany).not.toHaveBeenCalled();
       expect(db[name].updateMany).not.toHaveBeenCalled();

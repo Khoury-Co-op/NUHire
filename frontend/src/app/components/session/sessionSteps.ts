@@ -1,12 +1,11 @@
 import type { Step } from '@/types';
 import { STEP_ORDER, STEP_TO_ROUTE } from '@/hooks/useProgress';
 
-// The four steps a student sees. Progress.step still has seven values, so each
-// stage lists the ones it covers: res_2 is the group shortlist, which is part of
-// resume review until it is removed, and employer is what follows the final pick.
+// The four steps a student sees. Progress.step has six values, so each stage
+// lists the ones it covers: employer is what follows the final pick.
 export const SESSION_STAGES: { label: string; steps: Step[] }[] = [
   { label: 'Job description', steps: ['job_description'] },
-  { label: 'Resume screen', steps: ['res_1', 'res_2'] },
+  { label: 'Resume screen', steps: ['res_1'] },
   { label: 'Interviews', steps: ['interview'] },
   { label: 'Final pick', steps: ['offer', 'employer'] },
 ];

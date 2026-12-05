@@ -91,6 +91,20 @@ export async function fillDefaultKeywords(
   }
 }
 
+/**
+ * At a start with real resumes allowed, queues every refused screen again:
+ * the setting that refused them is off now. Never throws, for the same reason
+ * as fillDefaultKeywords.
+ */
+export async function requeueRefused(screens: Screens, allowRealResumes: boolean): Promise<void> {
+  if (!allowRealResumes) return;
+  try {
+    if ((await screens.screening.requeueRefused()) > 0) screens.queue.wake();
+  } catch (err) {
+    console.error('Could not queue the refused screens again:', err);
+  }
+}
+
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export function startScreeningWorker({
@@ -107,8 +121,8 @@ export function startScreeningWorker({
   let wokenAgain = false;
   let stopped = false;
 
-  const where = ({ group, jobId, resumeId }: ScreeningRun) =>
-    `group ${group.groupId}, class ${group.classId}, job ${jobId}, resume ${resumeId}`;
+  const where = ({ classId, jobId, resumeId }: ScreeningRun) =>
+    `class ${classId}, job ${jobId}, resume ${resumeId}`;
 
   // 'skipped' is a row failed without a Gemini call, so it needs no pause.
   // Throws only when the row could not even be marked failed.

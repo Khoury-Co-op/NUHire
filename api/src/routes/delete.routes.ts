@@ -9,7 +9,7 @@ import { Screens } from '../config/screeningQueue';
 
 export default (db: Pool, io: SocketIOServer, screens: Screens): Router => {
   const router = Router();
-  const resumeController = new ResumeController(db, io, screens);
+  const resumeController = new ResumeController(db, screens);
   const jobController = new JobController(db, io, screens);
 
   router.delete('/resume/:fileName', requireAdmin, resumeController.deleteResumeFile);

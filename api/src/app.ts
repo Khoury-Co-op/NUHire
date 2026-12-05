@@ -186,8 +186,8 @@ export class App {
     // API routes
     this.app.use('/auth', authRoutes(this.prisma));
     this.app.use('/users', userRoutes(this.db, this.io));
-    this.app.use('/resume', resumeRoutes(this.db, this.prisma, this.io, this.screens));
-    this.app.use('/resume_pdf', resumePdfRoutes(this.db, this.prisma, this.io, this.screens));
+    this.app.use('/resume', resumeRoutes(this.db, this.prisma, this.screens));
+    this.app.use('/resume_pdf', resumePdfRoutes(this.db, this.prisma, this.screens));
     this.app.use('/interview', interviewRoutes(this.db, this.prisma, this.io));
     this.app.use('/jobs', jobRoutes(this.db, this.prisma, this.io, this.screens));
     this.app.use('/groups', groupRoutes(this.db, this.prisma, this.io));
@@ -197,7 +197,7 @@ export class App {
     this.app.use('/offers', offerRoutes(this.db, this.prisma));
     this.app.use('/votes', voteRoutes(this.db, this.prisma, this.io));
     this.app.use('/progress', progressRoutes(this.db, this.io));
-    this.app.use('/candidates', candidateRoutes(this.db));
+    this.app.use('/candidates', candidateRoutes(this.db, this.prisma));
     this.app.use('/upload', uploadRoutes());
     // Authenticated and served as bytes, so resumes are not public and an
     // uploaded .html cannot run as script on this origin (SEC-9).

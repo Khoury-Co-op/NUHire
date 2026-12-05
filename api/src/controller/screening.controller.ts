@@ -5,7 +5,8 @@ import { AuthRequest } from '../models/AuthRequest';
 import { queueScreens, Screens } from '../config/screeningQueue';
 import { parseScreenerReply } from '../config/screener';
 import { GroupKey } from '../models/GroupKey';
-import { ScreeningResult, ScreeningView } from '../models/Screening';
+import { JobScreeningView, ScreeningResult, ScreeningView } from '../models/Screening';
+import { dbErrorStatus } from '../config/database';
 import { isAdmin } from '../models/User';
 
 // Long enough for any real skill or tool, short enough that a pasted
@@ -36,14 +37,16 @@ const toView = (result: ScreeningResult): ScreeningView => ({
   status: result.status,
   score: result.score,
   matched_keywords: result.matched_keywords,
+  listed_keywords: result.listed_keywords,
   missed_keywords: result.missed_keywords,
   summary:
     result.status === 'done' && result.ai_summary ? parseScreenerReply(result.ai_summary) : null,
 });
 
-// 409, like requireStep: the student is not there yet. 403 stays for a class or
-// group that is not theirs, so the two differ by status, not by message.
+// 409, like requireStep: the student is not there yet. 403 stays for a class,
+// group or job that is not theirs, so the two differ by status, not by message.
 const NOT_YET = 'Scores open once you finish your own resume review';
+const NOT_YOUR_JOB = "Forbidden: that job is not your group's";
 
 export class ScreeningController {
   constructor(private screens: Screens) {}
@@ -57,6 +60,13 @@ export class ScreeningController {
     if (!req.user) return Promise.resolve(false);
     return this.screens.screening.finishedOwnReview(group, req.user);
   };
+
+  // Results are shared by every group assigned a posting, so the group in the
+  // URL only proves which class the caller is in. The posting has to be the
+  // one this group is assigned, or any student could read another posting's
+  // results by changing the id.
+  private isGroupsJob = async (group: GroupKey, jobId: number): Promise<boolean> =>
+    (await this.screens.screening.assignedJobId(group)) === jobId;
 
   // PUT /jobs/:job_id/keywords  { class_id, keywords: string[] }
   // A change queues the posting's screens again; an empty list clears them.
@@ -83,7 +93,7 @@ export class ScreeningController {
       }
       if (change.changed && keywords.length > 0) {
         this.screens.queue.wake();
-        // Groups assigned this posting that had no results yet.
+        // Resumes this posting had no results for yet, if any.
         await queueScreens(this.screens, classId, { jobId });
       }
       res.json({ job_id: jobId, keywords, ...change });
@@ -107,7 +117,11 @@ export class ScreeningController {
         res.status(409).json({ error: NOT_YET });
         return;
       }
-      const results = await this.screens.screening.listForGroup(group, jobId);
+      if (!(await this.isGroupsJob(group, jobId))) {
+        res.status(403).json({ error: NOT_YOUR_JOB });
+        return;
+      }
+      const results = await this.screens.screening.listForJob(group.classId, jobId);
       res.json(results.map(toView));
     } catch (err) {
       console.error(`Could not list screening results for job ${jobId}:`, group, err);
@@ -129,7 +143,11 @@ export class ScreeningController {
         res.status(409).json({ error: NOT_YET });
         return;
       }
-      const result = await this.screens.screening.findOne(group, { jobId, resumeId });
+      if (!(await this.isGroupsJob(group, jobId))) {
+        res.status(403).json({ error: NOT_YOUR_JOB });
+        return;
+      }
+      const result = await this.screens.screening.findOne(group.classId, { jobId, resumeId });
       if (!result) {
         res.status(404).json({ error: 'No screening result for this resume' });
         return;
@@ -142,6 +160,67 @@ export class ScreeningController {
         err
       );
       res.status(500).json({ error: 'Could not load the screening result' });
+    }
+  };
+
+  // GET /screening/class/:classId. Every posting being screened in a class,
+  // with its groups, how far its screens have got, and each resume's result.
+  // requireClassModerator has checked that the caller teaches the class.
+  classResults = async (req: AuthRequest, res: Response): Promise<void> => {
+    const classId = Number(req.params.classId);
+    try {
+      const { jobs, resumes, results } = await this.screens.screening.classScreening(classId);
+      const byResume = new Map(resumes.map((resume) => [resume.id, resume]));
+      const view: JobScreeningView[] = jobs.map((job) => {
+        const own = results.filter((result) => result.job_id === job.id);
+        const counts = { pending: 0, done: 0, failed: 0, refused: 0, total: own.length };
+        for (const result of own) counts[result.status]++;
+        return {
+          job_id: job.id,
+          title: job.title,
+          keywords: job.keywords,
+          groups: job.groups,
+          counts,
+          results: own.map((result) => {
+            const resume = byResume.get(result.resume_id);
+            return {
+              ...toView(result),
+              name: resume?.name || `Resume ${result.resume_id}`,
+              file_path: resume?.file_path ?? null,
+            };
+          }),
+        };
+      });
+      res.json(view);
+    } catch (err) {
+      console.error(`Could not load the screener results for class ${classId}:`, err);
+      res.status(dbErrorStatus(err)).json({ error: 'Could not load the screener results' });
+    }
+  };
+
+  // POST /screening/class/:classId/jobs/:jobId/retry. Queues a posting's
+  // failed screens again; refused ones stay refused while real resumes are off.
+  retryFailed = async (req: AuthRequest, res: Response): Promise<void> => {
+    const classId = Number(req.params.classId);
+    const jobId = positiveInt(req.params.jobId);
+    if (jobId === null) {
+      res.status(400).json({ error: 'jobId must be a positive integer' });
+      return;
+    }
+    try {
+      const requeued = await this.screens.screening.retryFailed(classId, jobId);
+      if (requeued === null) {
+        res.status(404).json({ error: 'No such job in this class' });
+        return;
+      }
+      if (requeued > 0) this.screens.queue.wake();
+      res.json({ job_id: jobId, requeued });
+    } catch (err) {
+      console.error(
+        `Could not retry the failed screens for job ${jobId} in class ${classId}:`,
+        err
+      );
+      res.status(dbErrorStatus(err)).json({ error: 'Could not retry the failed screens' });
     }
   };
 }

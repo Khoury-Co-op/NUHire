@@ -56,7 +56,7 @@ interface Round {
 
 // Answers each statement the vote code sends by what it is shaped like, from
 // in-memory tables. Every statement and its params are recorded.
-function fakeDb(members: Member[], opts: { resumes?: number[]; checked?: number[] } = {}) {
+function fakeDb(members: Member[], opts: { resumes?: number[]; shortlist?: number[] } = {}) {
   const resumes = opts.resumes ?? [11, 12, 13];
   const rounds: Round[] = [];
   const ballots: { round_id: number; student_id: number; resume_id: number; vote: string }[] = [];
@@ -85,10 +85,9 @@ function fakeDb(members: Member[], opts: { resumes?: number[]; checked?: number[
       return [moderators.filter((m) => m.crn === crn && m.admin_email === email)];
     }
     if (sql.includes('FROM Step_Completion')) return [[]];
+    // The shortlist a group with no resume vote falls back to.
+    if (sql.includes('LEFT JOIN Resume r')) return [(opts.shortlist ?? []).map((id) => ({ id }))];
     if (sql.includes('FROM Resume_pdfs')) return [resumes.map((id) => ({ id }))];
-    if (sql.includes('FROM Resume') && sql.includes('MAX(checked)')) {
-      return [(opts.checked ?? []).map((n) => ({ resume_number: n }))];
-    }
     if (sql.includes('FROM Candidates')) {
       return [[{ f_name: 'Ada', l_name: `Lovelace${params[0]}` }]];
     }
@@ -604,7 +603,7 @@ describe('group vote', () => {
 
   it('escalates a revote that runs out of time, even after a restart, on the next poll', async () => {
     const [a, b] = [student(10), student(11)];
-    const { db, rounds } = fakeDb([a, b], { checked: [11, 12] });
+    const { db, rounds } = fakeDb([a, b], { shortlist: [11, 12] });
     const { io, emitted } = fakeIo();
     const controller = new VoteController(db, io);
 
@@ -631,7 +630,7 @@ describe('group vote', () => {
   it('closes an untouched revote when its deadline passes, with no ballot or poll', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
     const [a, b] = [student(10), student(11)];
-    const { db, rounds } = fakeDb([a, b], { checked: [11, 12] });
+    const { db, rounds } = fakeDb([a, b], { shortlist: [11, 12] });
     const { io, emitted } = fakeIo();
 
     await castAll(new VoteController(db, io), 'final_pick', [
@@ -700,7 +699,7 @@ describe('group vote', () => {
 
   it("makes the professor's tiebreak on a final pick the offer, over the socket", async () => {
     const [a, b] = [student(10), student(11)];
-    const { db, offers, rounds } = fakeDb([a, b], { checked: [11, 12] });
+    const { db, offers, rounds } = fakeDb([a, b], { shortlist: [11, 12] });
     const { connect, emitted, io } = fakeServer(db);
     const controller = new VoteController(db, io);
 
@@ -745,7 +744,7 @@ describe('group vote', () => {
 
   it('votes again over the candidates not yet offered after the professor rejects the offer', async () => {
     const [a, b] = [student(10), student(11)];
-    const { db, offers } = fakeDb([a, b], { checked: [11, 12, 13] });
+    const { db, offers } = fakeDb([a, b], { shortlist: [11, 12, 13] });
     const { connect, emitted, io } = fakeServer(db);
     const controller = new VoteController(db, io);
     const prof = connect(advisor);
@@ -809,7 +808,7 @@ describe('group vote', () => {
 
   it('leaves an accepted offer, and a group that never voted, alone', async () => {
     const [a, b] = [student(10), student(11)];
-    const { db, offers, rounds } = fakeDb([a, b], { checked: [11, 12] });
+    const { db, offers, rounds } = fakeDb([a, b], { shortlist: [11, 12] });
     const { connect, io } = fakeServer(db);
     const controller = new VoteController(db, io);
     const prof = connect(advisor);
@@ -844,7 +843,7 @@ describe('group vote', () => {
 
   it('lets the professor force a vote that is still open, the override every gate needs', async () => {
     const [a, b] = [student(10), student(11)];
-    const { db } = fakeDb([a, b], { checked: [11, 12] });
+    const { db } = fakeDb([a, b], { shortlist: [11, 12] });
     const { io } = fakeIo();
     const controller = new VoteController(db, io);
     await castAll(controller, 'final_pick', [[a, { resumeId: 11 }]]);
@@ -865,7 +864,7 @@ describe('group vote', () => {
   it("lists each group's current round for the professor's poll", async () => {
     const [a, b] = [student(10), student(11)];
     const c = student(20, 3);
-    const { db } = fakeDb([a, b, c], { checked: [11, 12] });
+    const { db } = fakeDb([a, b, c], { shortlist: [11, 12] });
     const { io } = fakeIo();
     const controller = new VoteController(db, io);
     await castAll(controller, 'final_pick', [
@@ -897,7 +896,7 @@ describe('group vote', () => {
   it("returns only the caller's group when two groups vote at once", async () => {
     const mine = student(10);
     const theirs = student(20, 3);
-    const { db } = fakeDb([mine, theirs], { checked: [11, 12] });
+    const { db } = fakeDb([mine, theirs], { shortlist: [11, 12] });
     const { io } = fakeIo();
     const controller = new VoteController(db, io);
     await castAll(controller, 'final_pick', [[theirs, { resumeId: 12 }]]);

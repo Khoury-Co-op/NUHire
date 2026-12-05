@@ -9,6 +9,7 @@ import {
   announceStudentAdded,
   broadcastGroupBarrier,
   connectedEmails,
+  moveStudentSockets,
   recountGroupGates,
   evaluateGroupBarrier,
 } from '../config/socket';
@@ -163,20 +164,6 @@ export class GroupController {
     });
   };
 
-  getStudentsByClass = async (req: AuthRequest, res: Response): Promise<void> => {
-    const { classId } = req.params;
-
-    try {
-      const [students] = await this.db
-        .promise()
-        .query<RowDataPacket[]>('SELECT * FROM Users WHERE class = ?', [classId]);
-      res.json(students);
-    } catch (err) {
-      console.error('Error fetching students by class:', err);
-      res.status(500).json({ error: 'Failed to fetch students' });
-    }
-  };
-
   reassignStudent = async (req: AuthRequest, res: Response): Promise<void> => {
     const { email, new_group_id, class_id } = req.body;
 
@@ -213,13 +200,30 @@ export class GroupController {
       return;
     }
 
+    // The student's own sockets move first, so the old room's notice below
+    // goes only to the teammates left behind, and the new room's reaches the
+    // student as well.
+    const moved = Boolean(studentGroupId) && Number(studentGroupId) !== Number(new_group_id);
+    await moveStudentSockets(this.io, {
+      email,
+      classId: class_id,
+      from: studentGroupId,
+      to: new_group_id,
+    });
+    if (moved) {
+      this.io.to(`group_${studentGroupId}_class_${class_id}`).emit('studentRemovedFromGroup', {
+        email,
+        groupId: studentGroupId,
+        classId: class_id,
+      });
+    }
     announceStudentAdded(this.io, new_group_id, class_id);
     await this.clearStaleMemberRows(email, class_id, 'reassign');
 
     // The roster is what the barrier counts against, so a change to it can
     // open or close the gate, in the group joined and the group left.
     recountGroupGates(this.io, this.db, class_id, new_group_id);
-    if (studentGroupId && Number(studentGroupId) !== Number(new_group_id)) {
+    if (moved && studentGroupId) {
       recountGroupGates(this.io, this.db, class_id, studentGroupId);
     }
 
@@ -638,8 +642,7 @@ export class GroupController {
         u.present_at,
         g.started,
         p.step,
-        sc.completed_at AS review_completed_at,
-        gc.confirmed_at
+        sc.completed_at AS review_completed_at
       FROM Users u
       -- Nothing makes (class_id, group_id) unique, so collapse duplicates rather
       -- than doubling every member of a duplicated group.
@@ -651,8 +654,6 @@ export class GroupController {
       LEFT JOIN Progress p ON p.email = u.email AND p.crn = u.class AND p.group_id = u.group_id
       LEFT JOIN Step_Completion sc
         ON sc.student_id = u.id AND sc.class = u.class AND sc.group_id = u.group_id AND sc.step = ?
-      LEFT JOIN GroupConfirmations gc
-        ON gc.student_id = u.id AND gc.class = u.class AND gc.group_id = u.group_id
       WHERE u.class = ? AND u.affiliation = 'student' AND u.group_id IS NOT NULL
       ORDER BY u.group_id, u.l_name, u.f_name
     `;
@@ -691,8 +692,8 @@ export class GroupController {
   // ahead of their server step. A group pushed two steps would ignore the emit
   // and stay put, while the professor got a 200 saying it worked.
   //
-  // /jobdes and /makeOffer have no moveGroup listener, so job_description ->
-  // res_1 and offer -> employer write the rows but nobody navigates.
+  // /jobdes has no moveGroup listener, so job_description -> res_1 writes the
+  // rows but nobody navigates.
   //
   // Works with nobody connected: the barrier is re-evaluated when a socket
   // joins the room, so a member who reconnects later finds their button
