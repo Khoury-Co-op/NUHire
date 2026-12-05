@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { API_BASE_URL } from '@/lib/api';
 import { useSocket } from '@/app/components/socketContext';
-import type { BarrierStatus, User } from '@/types';
+import type { User } from '@/types';
+import { useBarrierReleased } from './useBarrierReleased';
 
 // Joins the group room, announces this student's finish once `finished` is
 // true, and reports when the group's resume-review barrier has released.
@@ -49,25 +49,7 @@ export function useResReviewBarrier(user: User | null, finished: boolean) {
     };
   }, [socket]);
 
-  useEffect(() => {
-    if (!finished || released || !user?.group_id || !user.class) return;
-    const check = async () => {
-      try {
-        const response = await fetch(
-          `${API_BASE_URL}/groups/barrier-status/${user.class}/${user.group_id}`,
-          { credentials: 'include' }
-        );
-        if (!response.ok) return;
-        const status = (await response.json()) as BarrierStatus;
-        if (status.released) setReleased(true);
-      } catch (err) {
-        console.error('Failed to read the resume-review barrier:', err);
-      }
-    };
-    check();
-    const poll = setInterval(check, 5000);
-    return () => clearInterval(poll);
-  }, [finished, released, user?.group_id, user?.class]);
+  const polled = useBarrierReleased('res_1', user?.class, user?.group_id, finished && !released);
 
-  return released;
+  return released || polled;
 }
