@@ -192,8 +192,8 @@ describe('GET /candidates/by-groups', () => {
 });
 
 describe('candidate routes', () => {
-  async function call(db: Pool, url: string, user: object) {
-    const router = candidateRoutes(db, {} as PrismaDb);
+  async function call(db: Pool, url: string, user: object, prisma = {} as PrismaDb) {
+    const router = candidateRoutes(db, prisma);
     const req = { method: 'GET', url, headers: {}, isAuthenticated: () => true, user };
     const res = { status: vi.fn(), json: vi.fn() };
     res.status.mockReturnValue(res);
@@ -215,6 +215,29 @@ describe('candidate routes', () => {
     const res = await call(db, '/by-groups/101/3', user);
     expect(res.status).toHaveBeenCalledWith(403);
     expect(ranking(query)).toBeUndefined();
+  });
+
+  it.each([
+    ['a student', student],
+    ['a professor who does not teach the class', professor],
+  ])("refuses %s the class's candidates", async (_, user) => {
+    const { db } = fakeDb({ teaches: false });
+    const findMany = vi.fn(async () => []);
+    const prisma = { resume: { findMany } } as unknown as PrismaDb;
+    const res = await call(db, '/by-class/101', user, prisma);
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it('answers a professor of the class its candidates', async () => {
+    const { db } = fakeDb({ teaches: true });
+    const prisma = {
+      resume: { findMany: async () => [] },
+      candidates: { findMany: async () => [] },
+    } as unknown as PrismaDb;
+    const res = await call(db, '/by-class/101', professor, prisma);
+    expect(res.status).not.toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledWith([]);
   });
 
   it("refuses a professor a student's shortlist", async () => {

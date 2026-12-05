@@ -21,7 +21,12 @@ export default (db: Pool, prisma: PrismaDb): Router => {
     requireClassModerator(db, 'classId'),
     candidateController.getCandidatesByGroups
   );
-  router.get('/by-class/:classId', requireAuth, candidateController.getCandidatesByClass);
+  // Professors of this class only: it lists every candidate the class voted on.
+  router.get(
+    '/by-class/:classId',
+    requireClassModerator(db, 'classId'),
+    candidateController.getCandidatesByClass
+  );
   router.get('/resume/:resume_number', requireAuth, candidateController.getCandidateByResumeNumber);
   router.get(
     '/resume-with-file/:resume_number',
