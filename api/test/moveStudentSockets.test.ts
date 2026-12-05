@@ -135,6 +135,8 @@ describe('moveStudentSocketsToClass', () => {
           `${tab} leave group_2_class_9001`,
           `${tab} leave 2`,
           `${tab} leave class_9001`,
+          // Tells every open tab, not only the one that joined, to re-read the user.
+          `${tab} emit classChanged {"classId":1234}`,
         ])
       );
     }
@@ -144,7 +146,7 @@ describe('moveStudentSocketsToClass', () => {
     }
   });
 
-  it('only updates the identity of a student who had no class', async () => {
+  it('only tells a student who had no class, since there is no room to leave', async () => {
     const log: Log = [];
     const tab = fakeSocket(log, 'tab', { ...ada(), group_id: undefined });
 
@@ -154,7 +156,7 @@ describe('moveStudentSocketsToClass', () => {
       to: 1234,
     });
 
-    expect(log).toEqual([]);
+    expect(log).toEqual(['tab emit classChanged {"classId":1234}']);
     expect(tab.data.user.class).toBe(1234);
   });
 

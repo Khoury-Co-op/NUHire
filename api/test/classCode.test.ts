@@ -47,6 +47,7 @@ function fakeIo() {
   const tab = {
     data: { user: { email: 's@northeastern.edu', class: 101, group_id: 3 } as Partial<User> },
     leave: (room: string) => left.push(room),
+    emit: vi.fn(),
   };
   const io = {
     fetchSockets: async () => [tab],
@@ -195,6 +196,7 @@ describe('POST /classes/join', () => {
     expect(tab.data.user.class).toBe(202);
     expect(tab.data.user.group_id).toBeNull();
     expect(left).toEqual(['group_3_class_101', '3', 'class_101']);
+    expect(tab.emit).toHaveBeenCalledWith('classChanged', { classId: 202 });
   });
 
   it('answers with a fixed message when the move fails, and tells nobody', async () => {
