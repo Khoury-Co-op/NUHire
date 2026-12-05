@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { Pool } from 'mysql2';
 import { PrismaDb } from '../config/database';
 import { DebriefController } from '../controller/debrief.controller';
-import { requireAuth, requireStudent } from '../middleware/auth.middleware';
+import { requireAuth, requireClassModerator, requireStudent } from '../middleware/auth.middleware';
 import { requireResultsReleased } from '../middleware/results.middleware';
 import { requireStep } from '../middleware/step.middleware';
 import { createDebriefRepository } from '../repository/debrief.repository';
@@ -22,6 +22,12 @@ export default (db: Pool, prisma: PrismaDb): Router => {
     requireStep(db, 'employer'),
     requireResultsReleased(createSessionRepository(prisma)),
     debriefController.getClassDebrief
+  );
+
+  router.get(
+    '/class/:classId',
+    requireClassModerator(db, 'classId'),
+    debriefController.getClassDebriefFor
   );
 
   return router;

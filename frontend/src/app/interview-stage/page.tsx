@@ -2,8 +2,7 @@
 export const dynamic = 'force-dynamic';
 import React, { useEffect, useState } from 'react';
 import Instructions from '@/app/components/instructions';
-import { useProgress } from '@/hooks/useProgress';
-import { usePathname } from 'next/navigation';
+import { STEP_TO_ROUTE, useProgress } from '@/hooks/useProgress';
 import { useSocket } from '@/app/components/socketContext';
 import RatingSlider from '@/app/components/ratingSlider';
 import Popup from '@/app/components/popup';
@@ -20,7 +19,6 @@ import { API_BASE_URL } from '@/lib/api';
 import { pdfSource } from '@/lib/pdfSource';
 import { PageLoader, Spinner } from '@/app/components/spinner';
 import { CURVEBALL_COLUMN, NO_SHOW_SCORE, RATING_COLUMN, RATING_LABEL } from '@/lib/ratings';
-import type { Resume } from '@/types';
 import { useShowInstructionsListener } from '@/hooks/useShowInstructionsListener';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
@@ -38,8 +36,6 @@ interface CandidateInterview {
   file_path?: string;
 }
 
-type ResumeChoice = Pick<Resume, 'resume_number' | 'checked'>;
-
 type ViewMode = 'video' | 'resume' | 'jobDescription';
 
 const FETCH_TIMEOUT_MS = 8000;
@@ -52,7 +48,6 @@ export default function Interview() {
   const [error, setError] = useState<string | null>(null);
   const [showInstructions, setShowInstructions] = useState(true);
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
-  const pathname = usePathname();
   const [donePopup, setDonePopup] = useState(false);
 
   // View mode state
@@ -126,8 +121,10 @@ export default function Interview() {
       if (!response.ok) throw new Error(`Finished count failed with ${response.status}`);
 
       const { finishedCount }: { finishedCount: number } = await response.json();
+      // groupFinished follows from the count in the effect below. Setting it
+      // here read the groupSize of whichever render registered the caller,
+      // which in the socket handlers is 0, and turned Next off on reconnect.
       setGroupSubmissions(finishedCount);
-      setGroupFinished(groupSize > 0 && finishedCount >= groupSize);
     } catch (err) {
       console.error('Failed to fetch finished count:', err);
     }
@@ -191,33 +188,28 @@ export default function Interview() {
       setVideosLoading(true);
 
       try {
-        const resumeResponse = await fetch(
-          `${API_BASE_URL}/resume/group/${user.group_id}?class=${user.class}`,
-          { credentials: 'include', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }
-        );
-        if (!resumeResponse.ok) throw new Error(`Resumes failed with ${resumeResponse.status}`);
+        // The server ranks the group's resume votes, so every member gets the
+        // same candidates in the same order.
+        const shortlistResponse = await fetch(`${API_BASE_URL}/candidates/shortlist`, {
+          credentials: 'include',
+          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        });
+        if (!shortlistResponse.ok) {
+          throw new Error(`Shortlist failed with ${shortlistResponse.status}`);
+        }
 
-        const allResumes: ResumeChoice[] = await resumeResponse.json();
+        const shortlist: number[] = await shortlistResponse.json();
 
-        const checkedResumes = allResumes
-          .filter((resume: ResumeChoice) => resume.checked === 1)
-          .reduce<ResumeChoice[]>((unique, resume) => {
-            if (!unique.some((r) => r.resume_number === resume.resume_number)) {
-              unique.push(resume);
-            }
-            return unique;
-          }, []);
-
-        if (checkedResumes.length === 0) {
+        if (shortlist.length === 0) {
           setInterviews([]);
           setVideosLoading(false);
           return;
         }
 
-        const candidatePromises = checkedResumes.map(async (resume) => {
+        const candidatePromises = shortlist.map(async (resumeNumber) => {
           try {
             const response = await fetch(
-              `${API_BASE_URL}/candidates/resume-with-file/${resume.resume_number}`,
+              `${API_BASE_URL}/candidates/resume-with-file/${resumeNumber}`,
               { credentials: 'include', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }
             );
             if (!response.ok) throw new Error(`Candidate failed with ${response.status}`);
@@ -234,7 +226,7 @@ export default function Interview() {
 
             return candidateData;
           } catch (err) {
-            console.error(`Error fetching candidate for resume ${resume.resume_number}:`, err);
+            console.error(`Error fetching candidate for resume ${resumeNumber}:`, err);
             return null;
           }
         });
@@ -245,8 +237,7 @@ export default function Interview() {
           .map((result) =>
             result.status === 'fulfilled' && result.value !== null ? result.value : null
           )
-          .filter((item): item is CandidateInterview => item !== null)
-          .slice(0, 4);
+          .filter((item): item is CandidateInterview => item !== null);
 
         setInterviews(finalInterviews);
       } catch (err) {
@@ -269,24 +260,23 @@ export default function Interview() {
     fetchFinished();
   }, [socket, user]);
 
-  useEffect(() => {
-    if (!socket || !user || !finished) return;
-
-    socket.emit('interviewStageFinished', {
-      group_id: user.group_id,
-      class_id: user.class,
-      student_id: user.id,
-    });
-  }, [finished, socket, user]);
-
+  // Keyed on the group as well as the student, so a student moved to another
+  // group joins its room and matches its moveGroup, not the old group's.
   useEffect(() => {
     if (!socket || !user?.email) return;
 
+    // A reconnected socket has a new id and is in no rooms, so a join made
+    // once on mount leaves the student deaf to moveGroup and
+    // interviewStatusUpdated after any API restart or wifi blip. Announce
+    // again on every connect.
     const roomId = `group_${user.group_id}_class_${user.class}`;
-    socket.emit('joinGroup', roomId);
+    const announce = () => {
+      socket.emit('joinGroup', roomId);
+      socket.emit('studentOnline', { studentId: user.email });
+    };
 
-    socket.emit('studentOnline', { studentId: user.email });
-    socket.emit('studentPageChanged', { studentId: user.email, currentPage: pathname });
+    if (socket.connected) announce();
+    socket.on('connect', announce);
 
     const handleMoveGroup = async ({
       groupId,
@@ -318,9 +308,10 @@ export default function Interview() {
     socket.on('moveGroup', handleMoveGroup);
 
     return () => {
+      socket.off('connect', announce);
       socket.off('moveGroup', handleMoveGroup);
     };
-  }, [socket, user?.email, pathname, updateProgress]);
+  }, [socket, user?.email, user?.group_id, user?.class, updateProgress]);
 
   useEffect(() => {
     if (!socket) return;
@@ -337,11 +328,6 @@ export default function Interview() {
       setGroupFinished(total > 0 && count >= total);
     };
 
-    const handleInterviewStageFinished = () => {
-      fetchFinished();
-      fetchGroupSize();
-    };
-
     const handleStudentRemoved = ({ groupId, classId }: { groupId: number; classId: number }) => {
       if (user && groupId === user.group_id && classId == user.class) {
         fetchGroupSize();
@@ -356,17 +342,25 @@ export default function Interview() {
       }
     };
 
+    // Finishing is saved over HTTP, so a teammate who finished while this
+    // socket was down is in the count; re-read it rather than wait for an
+    // interviewStatusUpdated that was emitted to nobody.
+    const handleReconnect = () => {
+      fetchFinished();
+      fetchGroupSize();
+    };
+
+    socket.on('connect', handleReconnect);
     socket.on('receivePopup', handleReceivePopup);
     socket.on('studentAddedToGroup', handleStudentAdded);
     socket.on('interviewStatusUpdated', handleInterviewStatusUpdated);
-    socket.on('interviewStageFinished', handleInterviewStageFinished);
     socket.on('studentRemovedFromGroup', handleStudentRemoved);
 
     return () => {
+      socket.off('connect', handleReconnect);
       socket.off('receivePopup', handleReceivePopup);
       socket.off('studentAddedToGroup', handleStudentAdded);
       socket.off('interviewStatusUpdated', handleInterviewStatusUpdated);
-      socket.off('interviewStageFinished', handleInterviewStageFinished);
       socket.off('studentRemovedFromGroup', handleStudentRemoved);
     };
   }, [socket, user]);
@@ -603,7 +597,7 @@ export default function Interview() {
           <div className="bg-white p-8 rounded-lg shadow-lg">
             <h1 className="text-2xl font-bold text-center mb-6">Interview Stage</h1>
             <div className="flex flex-col items-center justify-center py-12">
-              <div className="w-20 h-20 border-t-4 border-neu-red border-solid rounded-full animate-spin mb-6"></div>
+              <Spinner className="mb-6" />
               <p className="text-lg font-semibold text-black mb-2">Loading Interview Videos...</p>
               <p className="text-sm text-gray-600">
                 Please wait while we fetch the candidate interviews
@@ -624,14 +618,14 @@ export default function Interview() {
             <h1 className="text-2xl font-bold text-center mb-6">Interview Stage</h1>
             <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6">
               <p className="font-medium">No interviews are currently available.</p>
-              <p>You need to select candidates in the Resume Review Group stage first.</p>
+              <p>No resumes have been uploaded for your class yet. Ask your instructor.</p>
             </div>
             <div className="flex justify-between">
               <button
-                onClick={() => (window.location.href = '/res-review-group')}
+                onClick={() => (window.location.href = STEP_TO_ROUTE.res_1)}
                 className="px-4 py-2 bg-neu-red text-white rounded-lg shadow-md hover:bg-black transition duration-300"
               >
-                ← Go to Resume Review Group
+                ← Go to Resume Review
               </button>
               <button
                 onClick={() => (window.location.href = '/dashboard')}
@@ -653,7 +647,7 @@ export default function Interview() {
           instructions={interviewInstructions}
           onDismiss={() => setShowInstructions(false)}
           title="Interview Instructions"
-          progress={3}
+          progress={2}
         />
       )}
 
@@ -917,11 +911,11 @@ export default function Interview() {
       {/* Navigation footer - compact */}
       <div className="flex justify-between px-4 py-1">
         <button
-          onClick={() => (window.location.href = '/res-review-group')}
+          onClick={() => (window.location.href = STEP_TO_ROUTE.res_1)}
           className="px-3 py-1.5 bg-neu-red text-white rounded-lg shadow-md cursor-not-allowed opacity-50 transition duration-300 text-xs"
           disabled={true}
         >
-          ← Back: Resume Review Pt.2
+          ← Back: Resume Review
         </button>
         <button
           onClick={completeInterview}

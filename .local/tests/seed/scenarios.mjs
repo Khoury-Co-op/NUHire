@@ -24,27 +24,18 @@ import {
   activeMembersOf,
 } from '../lib/roster.mjs';
 
-const RESUME_COUNT = 10;
-const SHORTLIST_OFFSETS = [0, 2, 4, 6]; // four resumes, spread through the ten
+export const RESUME_COUNT = 10;
+const SHORTLIST_SIZE = 4;
 
 // Users.current_page for each Progress.step (see frontend useProgress.tsx and the
 // pages that write current_page).
 const STEP_PAGE = {
   res_1: 'resumepage',
-  res_2: 'resumepage2',
   interview: 'interviewpage',
   offer: 'makeofferpage',
 };
 
-export const STEP_ORDER = [
-  'none',
-  'job_description',
-  'res_1',
-  'res_2',
-  'interview',
-  'offer',
-  'employer',
-];
+export const STEP_ORDER = ['none', 'job_description', 'res_1', 'interview', 'offer', 'employer'];
 const reached = (step, target) => STEP_ORDER.indexOf(step) >= STEP_ORDER.indexOf(target);
 
 const all = (count, n) => Array(n).fill(count);
@@ -70,8 +61,8 @@ function plan(name, group) {
   if (name === 'waiting-on-group') {
     if (group === 2) return { ...reviewed, votes: cycle([10, 10, 10, 6], n) }; // one slow member
     if (group === 8) return { ...reviewed, votes: cycle([10, 10, 4, 4], n) }; // two still voting
-    // Through the barrier and reviewing the shortlist together.
-    return { step: 'res_2', votes: all(RESUME_COUNT, n), ratings: all(0, n), offer: false };
+    // Through the barrier and on to interviews, with nobody rated yet.
+    return { step: 'interview', votes: all(RESUME_COUNT, n), ratings: all(0, n), offer: false };
   }
 
   const interviewing = (ratings, offer) => ({
@@ -89,14 +80,29 @@ function plan(name, group) {
 
 const finishedReview = (p) => p.votes.filter((v) => v === RESUME_COUNT).length;
 const finishedInterviews = (p) => p.ratings.filter((r) => r === 4).length;
-const shortlist = (resumeIds, group) =>
-  SHORTLIST_OFFSETS.map((offset) => resumeIds[(group + offset) % resumeIds.length]);
+const voteOf = (student, k) => ((student.n + k) % 4 === 0 ? 'no' : 'yes');
 
-async function apply(name, { conn }) {
+// The four resumes the group interviews, ranked as GET /candidates/shortlist
+// ranks them: most yes votes first, a tie to the lower resume id.
+function shortlist(resumeIds, group, p) {
+  const yes = new Map(resumeIds.map((id) => [id, 0]));
+  for (const [i, student] of activeMembersOf(group).entries()) {
+    resumeIds.slice(0, p.votes[i]).forEach((id, k) => {
+      if (voteOf(student, k) === 'yes') yes.set(id, yes.get(id) + 1);
+    });
+  }
+  return [...resumeIds].sort((a, b) => yes.get(b) - yes.get(a) || a - b).slice(0, SHORTLIST_SIZE);
+}
+
+const classResumeIds = async (conn) => {
   const [resumes] = await conn.query('SELECT id FROM Resume_pdfs WHERE class_id = ? ORDER BY id', [
     SIM.crn,
   ]);
-  const resumeIds = resumes.map((row) => row.id);
+  return resumes.map((row) => row.id);
+};
+
+async function apply(name, { conn }) {
+  const resumeIds = await classResumeIds(conn);
   if (resumeIds.length < RESUME_COUNT) {
     throw new SeedError(
       `Class ${SIM.crn} has ${resumeIds.length} resumes, expected ${RESUME_COUNT}.`
@@ -117,7 +123,7 @@ async function apply(name, { conn }) {
         SIM.crn,
         group,
       ]);
-      const picked = shortlist(resumeIds, group);
+      const picked = shortlist(resumeIds, group, p);
       const members = activeMembersOf(group);
 
       // Stamp the whole group in one statement, as the socket would before anyone
@@ -147,7 +153,7 @@ async function apply(name, { conn }) {
           SIM.crn,
           20 + (k % 5) * 7,
           resumeId, // resume_number is the Resume_pdfs.id, not 1..10
-          (student.n + k) % 4 === 0 ? 'no' : 'yes',
+          voteOf(student, k),
         ]);
         if (votes.length > 0) {
           await conn.query(
@@ -162,12 +168,6 @@ async function apply(name, { conn }) {
           );
         }
 
-        if (reached(p.step, 'interview')) {
-          await conn.query(
-            'INSERT IGNORE INTO GroupConfirmations (group_id, class, student_id) VALUES (?, ?, ?)',
-            [group, SIM.crn, id]
-          );
-        }
         const rated = picked.slice(0, p.ratings[i]).map((candidateId, k) => [
           id,
           group,
@@ -193,12 +193,6 @@ async function apply(name, { conn }) {
       }
 
       if (reached(p.step, 'interview')) {
-        // The group shortlisted four resumes. `checked` is group-level, so it is
-        // set on every member's rows for those resumes.
-        await conn.query(
-          `UPDATE Resume SET checked = 1 WHERE group_id = ? AND class = ? AND resume_number IN (${placeholders(picked)})`,
-          [group, SIM.crn, ...picked]
-        );
         // The popup scores are the group's summed answers per candidate.
         await conn.query(
           `INSERT INTO InterviewPopup (candidate_id, group_id, class, question1, question2, question3, question4)
@@ -235,6 +229,7 @@ async function verify(name, { conn, config, sessions, startedByGroup }) {
   const advisor = sessions.find((entry) => entry.account.role === 'advisor')?.session;
   if (!advisor) return ['The advisor could not log in, so the scenario was not checked.'];
   const get = async (path) => (await callApi(config, advisor, 'GET', path)).json();
+  const resumeIds = await classResumeIds(conn);
 
   for (const group of GROUP_IDS) {
     const p = plan(name, group);
@@ -263,6 +258,20 @@ async function verify(name, { conn, config, sessions, startedByGroup }) {
     }
 
     if (reached(p.step ?? 'none', 'interview')) {
+      // The candidates a member is shown, asked as that member.
+      const member = sessions.find(
+        (entry) => entry.session && entry.account.group === group && !entry.account.dormant
+      )?.session;
+      const want = shortlist(resumeIds, group, p);
+      const got = member
+        ? await (await callApi(config, member, 'GET', '/candidates/shortlist')).json()
+        : null;
+      if (JSON.stringify(got) !== JSON.stringify(want)) {
+        problems.push(
+          `${label}: interviews ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`
+        );
+      }
+
       const { finishedCount } = await get(
         `/interview/status/finished-count?group_id=${group}&class_id=${SIM.crn}`
       );

@@ -12,7 +12,6 @@ const student = (overrides: Partial<LiveStudent> = {}): LiveStudent => ({
   present_at: '2026-11-29T10:00:00Z',
   step: 'res_1',
   review_completed_at: null,
-  confirmed_at: null,
   online: true,
   ...overrides,
 });

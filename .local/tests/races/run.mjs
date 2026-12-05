@@ -16,8 +16,22 @@ import writes from './cases/writes.mjs';
 import screening from './cases/screening.mjs';
 import sessions from './cases/sessions.mjs';
 import resumePack from './cases/resumePack.mjs';
+import classCodes from './cases/classCodes.mjs';
+import stepReset from './cases/stepReset.mjs';
+import offerGate from './cases/offerGate.mjs';
+import users from './cases/users.mjs';
 
-const AREAS = [writes, facts, screening, resumePack, sessions];
+const AREAS = [
+  writes,
+  facts,
+  screening,
+  resumePack,
+  sessions,
+  classCodes,
+  stepReset,
+  offerGate,
+  users,
+];
 
 const fromApi = createRequire(path.join(ROOT, 'api/package.json'));
 

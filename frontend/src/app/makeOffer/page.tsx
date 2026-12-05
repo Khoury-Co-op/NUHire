@@ -1,15 +1,15 @@
 'use client';
 export const dynamic = 'force-dynamic';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useSocket } from '@/app/components/socketContext';
-import { usePathname } from 'next/navigation';
-import { useProgress } from '@/hooks/useProgress';
+import { STEP_LABEL, STEP_TO_ROUTE, useProgress } from '@/hooks/useProgress';
 import Popup from '@/app/components/popup';
 import Instructions from '@/app/components/instructions';
 import { useProgressManager } from '@/app/components/progress';
 import { useAuth } from '@/app/components/AuthContext';
+import { useOfferGateReleased } from '@/hooks/useOfferGateReleased';
 import { useCurrentPage } from '@/hooks/useCurrentPage';
-import { PageLoader } from '@/app/components/spinner';
+import { PageLoader, Spinner } from '@/app/components/spinner';
 import {
   CURVEBALL_COLUMN,
   NO_SHOW_THRESHOLD,
@@ -47,7 +47,6 @@ export default function MakeOffer() {
     headline: string;
     message: string;
   } | null>(null);
-  const pathname = usePathname();
   const [offerPending, setOfferPending] = useState(false);
   const [resumes, setResumes] = useState<ResumePdf[]>([]);
   const [interviews, setInterviews] = useState<InterviewRating[]>([]);
@@ -74,7 +73,20 @@ export default function MakeOffer() {
   const confirmations = selectedCandidateId ? offerConfirmations[selectedCandidateId] || [] : [];
   const hasConfirmed = user?.id ? confirmations.includes(user.id.toString()) : false;
   const confirmationCount = confirmations.length;
-  const allConfirmed = confirmationCount >= groupSize;
+  const everyoneConfirmed = confirmationCount >= groupSize;
+  const gateReleased = useOfferGateReleased(
+    socket,
+    user?.class,
+    user?.group_id,
+    hasConfirmed && !everyoneConfirmed && !offerPending && !acceptedOffer
+  );
+  const allConfirmed = everyoneConfirmed || gateReleased;
+  // What the connect handler re-sends. It is registered once per user, so it
+  // reads this ref rather than the state of the render that registered it.
+  const ownConfirmationRef = useRef<number | null>(null);
+  useEffect(() => {
+    ownConfirmationRef.current = hasConfirmed && selectedCandidateId ? selectedCandidateId : null;
+  }, [hasConfirmed, selectedCandidateId]);
   const [popupVotes, setPopupVotes] = useState<{ [key: number]: InterviewPopup }>({});
 
   const [existingOffer, setExistingOffer] = useState<Offer | null>(null);
@@ -248,12 +260,8 @@ export default function MakeOffer() {
   useEffect(() => {
     if (user && user.email) {
       socket?.emit('studentOnline', { studentId: user.email });
-      socket?.emit('studentPageChanged', {
-        studentId: user.email,
-        currentPage: pathname,
-      });
     }
-  }, [user, pathname]);
+  }, [user]);
 
   useEffect(() => {
     if (!user?.group_id) return;
@@ -480,14 +488,9 @@ export default function MakeOffer() {
       return;
     }
 
-    // Don't update local state - let the socket handler do it for everyone including yourself
-    socket.emit('confirmOffer', {
-      groupId: user.group_id,
-      classId: user.class,
-      candidateId,
-      studentId: user.id,
-      roomId: `group_${user.group_id}_class_${user.class}`,
-    });
+    // Don't update local state - let the socket handler do it for everyone including yourself.
+    // The server takes the student and group from the session.
+    socket.emit('confirmOffer', { candidateId });
   };
 
   useEffect(() => {
@@ -497,13 +500,21 @@ export default function MakeOffer() {
 
     const roomId = `group_${user.group_id}_class_${user.class}`;
 
-    if (socket.connected) {
+    // The server keeps no record of confirmations; it only relays them. One
+    // emitted while the API was down is gone, and the group waits for it
+    // forever, so it is sent again on every connect. Teammates ignore a
+    // duplicate.
+    const announce = () => {
       socket.emit('joinGroup', roomId);
-    }
+      const candidateId = ownConfirmationRef.current;
+      if (candidateId) socket.emit('confirmOffer', { candidateId });
+    };
+
+    if (socket.connected) announce();
 
     const handleConnect = () => {
       setIsConnected(true);
-      socket.emit('joinGroup', roomId);
+      announce();
     };
 
     const handleDisconnect = () => {
@@ -523,12 +534,14 @@ export default function MakeOffer() {
       studentId,
     }: {
       candidateId: number;
-      studentId: string;
+      studentId: string | number;
     }) => {
+      // The server relays the sender's numeric session id; hasConfirmed compares strings.
+      const confirmedBy = String(studentId);
       setOfferConfirmations((prev) => {
         const current = prev[candidateId] || [];
-        if (!current.includes(studentId)) {
-          return { ...prev, [candidateId]: [...current, studentId] };
+        if (!current.includes(confirmedBy)) {
+          return { ...prev, [candidateId]: [...current, confirmedBy] };
         }
         return prev;
       });
@@ -620,7 +633,26 @@ export default function MakeOffer() {
       }
     };
 
+    // The teacher's "Unstick" past make offer (POST /groups/force-advance) has
+    // already written every member's progress; this page only has to follow.
+    // A moveGroup for this page itself is a teammate's, not the teacher's.
+    const handleMoveGroup = ({
+      groupId,
+      classId,
+      targetPage,
+    }: {
+      groupId: number;
+      classId: number;
+      targetPage: string;
+    }) => {
+      if (groupId !== user.group_id || classId !== user.class) return;
+      if (targetPage !== STEP_TO_ROUTE.employer) return;
+      localStorage.setItem('progress', 'employer');
+      window.location.href = targetPage;
+    };
+
     socket.on('connect', handleConnect);
+    socket.on('moveGroup', handleMoveGroup);
     socket.on('studentRemovedFromGroup', handleStudentRemoved);
     socket.on('disconnect', handleDisconnect);
     socket.on('studentAddedToGroup', handleStudentAdded);
@@ -632,6 +664,7 @@ export default function MakeOffer() {
     return () => {
       socket.off('studentRemovedFromGroup', handleStudentRemoved);
       socket.off('connect', handleConnect);
+      socket.off('moveGroup', handleMoveGroup);
       socket.off('studentAddedToGroup', handleStudentAdded);
       socket.off('disconnect', handleDisconnect);
       socket.off('groupMemberOffer', handleGroupMemberOffer);
@@ -700,7 +733,7 @@ export default function MakeOffer() {
 
     const candidateId = selectedIds[0];
     const confirmations = offerConfirmations[candidateId] || [];
-    if (confirmations.length < groupSize) {
+    if (!gateReleased && confirmations.length < groupSize) {
       setPopup({
         headline: 'Team Confirmation Required',
         message: `All ${groupSize} team members must confirm before making an offer.`,
@@ -795,7 +828,7 @@ export default function MakeOffer() {
               Make an Offer as a Group
             </h1>
             <div className="flex flex-col items-center justify-center py-12">
-              <div className="w-20 h-20 border-t-4 border-neu-red border-solid rounded-full animate-spin mb-6"></div>
+              <Spinner className="mb-6" />
               <p className="text-lg font-semibold text-black mb-2">Loading Candidate Offers...</p>
               <p className="text-sm text-gray-600">
                 Please wait while we fetch the candidate information
@@ -816,7 +849,7 @@ export default function MakeOffer() {
           instructions={offerInstructions}
           onDismiss={() => setShowInstructions(false)}
           title="Offer Instructions"
-          progress={4}
+          progress={3}
         />
       )}
 
@@ -962,7 +995,9 @@ export default function MakeOffer() {
             <div className="flex flex-col items-center my-6 gap-4">
               <div className="text-center">
                 <p className="text-black font-medium">
-                  Team Confirmation: {confirmationCount}/{groupSize} members ready
+                  {gateReleased && !everyoneConfirmed
+                    ? 'Your instructor has let your group make the offer.'
+                    : `Team Confirmation: ${confirmationCount}/${groupSize} members ready`}
                 </p>
               </div>
 
@@ -1042,7 +1077,7 @@ export default function MakeOffer() {
             }`}
             disabled={!acceptedOffer && !allRejected}
           >
-            Next: Employer Panel →
+            Next: {STEP_LABEL.employer} →
           </button>
         </div>
       </div>

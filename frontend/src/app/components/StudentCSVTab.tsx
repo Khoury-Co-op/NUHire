@@ -6,6 +6,7 @@ import { useAuth } from './AuthContext';
 import { useModeratorClassList } from '@/hooks/useModeratorClassList';
 import { API_BASE_URL } from '@/lib/api';
 import { emailColumnCandidates } from '@/lib/csvEmailColumn';
+import { Spinner } from './spinner';
 
 /** Students per group when the professor has not said otherwise. Four members
  *  reviewing ten resumes is what the activity is written for. */
@@ -394,7 +395,7 @@ export function StudentCSVTab() {
         <div className="max-w-4xl mx-auto p-4">
           <div className="bg-white rounded-lg shadow-lg p-6">
             <div className="flex items-center justify-center h-40">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+              <Spinner />
               <span className="ml-2 text-gray-600">Loading...</span>
             </div>
           </div>
@@ -629,7 +630,7 @@ export function StudentCSVTab() {
               >
                 {isSubmitting ? (
                   <div className="flex items-center">
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                    <Spinner size="sm" className="mr-2" />
                     Submitting...
                   </div>
                 ) : (

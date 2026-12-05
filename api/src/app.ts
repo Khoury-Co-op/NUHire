@@ -18,6 +18,7 @@ import resumePdfRoutes from './routes/resume-pdf.routes';
 import interviewRoutes from './routes/interview.routes';
 import jobRoutes from './routes/job.routes';
 import groupRoutes from './routes/group.routes';
+import classRoutes from './routes/class.routes';
 import moderatorRoutes from './routes/moderator.routes';
 import noteRoutes from './routes/note.routes';
 import offerRoutes from './routes/offer.routes';
@@ -29,7 +30,9 @@ import deleteRoutes from './routes/delete.routes';
 import factsRoutes from './routes/facts.routes';
 import sessionRoutes from './routes/session.routes';
 import screeningRoutes from './routes/screening.routes';
+import stepResetRoutes from './routes/stepReset.routes';
 import debriefRoutes from './routes/debrief.routes';
+import voteRoutes from './routes/vote.routes';
 
 const routeCallCount: Record<string, number> = {};
 const routeCallTimestamps: Record<string, number[]> = {};
@@ -183,24 +186,27 @@ export class App {
     // API routes
     this.app.use('/auth', authRoutes(this.prisma));
     this.app.use('/users', userRoutes(this.db, this.io));
-    this.app.use('/resume', resumeRoutes(this.db, this.io, this.screens));
-    this.app.use('/resume_pdf', resumePdfRoutes(this.db, this.prisma, this.io, this.screens));
+    this.app.use('/resume', resumeRoutes(this.db, this.screens));
+    this.app.use('/resume_pdf', resumePdfRoutes(this.db, this.prisma, this.screens));
     this.app.use('/interview', interviewRoutes(this.db, this.io));
     this.app.use('/jobs', jobRoutes(this.db, this.io, this.screens));
-    this.app.use('/groups', groupRoutes(this.db, this.io));
+    this.app.use('/groups', groupRoutes(this.db, this.prisma, this.io));
+    this.app.use('/classes', classRoutes(this.db, this.prisma, this.io));
     this.app.use('/moderator', moderatorRoutes(this.db, this.prisma));
     this.app.use('/notes', noteRoutes(this.prisma));
     this.app.use('/offers', offerRoutes(this.db));
+    this.app.use('/votes', voteRoutes(this.db, this.io));
     this.app.use('/progress', progressRoutes(this.db, this.io));
     this.app.use('/candidates', candidateRoutes(this.db));
     this.app.use('/upload', uploadRoutes());
     // Authenticated and served as bytes, so resumes are not public and an
     // uploaded .html cannot run as script on this origin (SEC-9).
     this.app.use('/uploads', uploadedFileRoutes());
-    this.app.use('/csv', csvRoutes(this.db, this.io));
+    this.app.use('/csv', csvRoutes(this.prisma, this.io));
     this.app.use('/facts', factsRoutes(this.prisma, this.io));
     this.app.use('/sessions', sessionRoutes(this.db, this.prisma));
     this.app.use('/screening', screeningRoutes(this.db, this.screens));
+    this.app.use('/step-reset', stepResetRoutes(this.db, this.prisma, this.io));
     this.app.use('/debrief', debriefRoutes(this.db, this.prisma));
     this.app.use('/delete', deleteRoutes(this.db, this.io, this.screens));
 

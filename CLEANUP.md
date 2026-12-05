@@ -56,11 +56,9 @@ symbol names over the numbers.
 | ------- | ------------------------------------------------------------ | ----- | --- |
 | `CU-1`  | Dead endpoints let any student read or wipe classmates' data | GFI   | 1h  |
 | `CU-2`  | A Keycloak account with no name crashes login                | GFI   | 2h  |
-| `CU-3`  | Shortlist drift comes back after the next vote               | MED   | 4h  |
 | `CU-4`  | CSV import picks the wrong email column                      | GFI   | 2h  |
 | `CU-5`  | Moving or deleting a student leaves their old group waiting  | MED   | 3h  |
 | `CU-6`  | Adding a student already in the class silently moves them    | GFI   | 1h  |
-| `CU-7`  | The shortlist checkbox is typed boolean but carries 0 or 1   | GFI   | 2h  |
 | `CU-9`  | 33 error paths still send raw MySQL text to the browser      | GFI   | 3h  |
 | `CU-10` | The next student on a lab machine inherits Make Offer state  | MED   | 2h  |
 | `CU-11` | Login failures show nothing                                  | GFI   | 2h  |
@@ -199,52 +197,6 @@ the URL without `encodeURIComponent`.
 
 ---
 
-## CU-3 — Shortlist drift comes back after the next vote
-
-**MED · 4h · `api/src/controller/resume.controller.ts`, `frontend/src/app/res-review-group/page.tsx`**
-
-### What & why
-
-Migration `003` realigned `Resume.checked` rows that had drifted, but only once.
-The mechanism that caused the drift is untouched, so it starts again immediately.
-
-What happens: a group shortlists resume 3, which sets `checked = 1` on the rows
-that exist right then. A teammate who votes on resume 3 _after_ that gets a new
-row at the column default of `0`. The group page then builds its checkbox map
-with last-row-wins, so that late voter silently un-ticks a resume for the whole
-team, mid-activity, with no visible cause.
-
-### Evidence
-
-The `check` handler in `api/src/config/socket.ts:339` writes `checked` for the
-whole group. The vote INSERT at `resume.controller.ts:83` (`submitVote`) never
-carries it forward. The reader overwrites per row:
-
-```
-frontend/src/app/res-review-group/page.tsx:200   checkboxData[resume_number] = checked;
-```
-
-### For an agent
-
-- Two halves, and you need both or it recurs: the **writer** must carry the
-  group's current `checked` forward on insert, and the **reader** must use
-  `MAX(checked)` per `resume_number` rather than whichever row came last.
-- `checked` is group-level. This is settled, documented at the column in
-  `database-files/Pandployer.sql`. Do not re-litigate it into a per-student flag.
-- Do not write a migration. `003` already fixed the existing rows; this is about
-  stopping new drift.
-- `interview-stage/page.tsx:286` already treats any row with `checked === 1`
-  as shortlisted, so it is safe as it is.
-
-### Done when
-
-- [ ] A vote cast after a shortlist does not clear the tick
-- [ ] The reader uses the max per resume, not last-row-wins
-- [ ] Two browsers in one group: shortlist a resume, have the second student
-      vote on it, confirm the tick survives for both
-
----
-
 ## CU-4 — CSV import picks the wrong email column
 
 **GFI · 2h · `frontend/src/app/components/StudentCSVTab.tsx`**
@@ -368,47 +320,6 @@ carries a string.
 
 - [ ] Adding an email already in the class returns 409 and moves nobody
 - [ ] Adding an email from another class still works
-
----
-
-## CU-7 — The shortlist checkbox is typed boolean but carries 0 or 1
-
-**GFI · 2h · `api/src/models/SocketEvents.ts`, `frontend/src/app/res-review-group/page.tsx`**
-
-### What & why
-
-The frontend's shared `Resume.checked` is now `DbBool` (`0 | 1`). Two places
-still say `boolean`: the server's type for the `check` socket payload, and the
-local types inside `res-review-group`. `mysql2` returns `tinyint(1)` as a
-number, and `res-review-group` emits `1` / `0`. Nothing breaks today only
-because every read uses truthiness. The first `checked === true` someone writes
-is dead code and the shortlist stops working.
-
-### Evidence
-
-```
-api/src/models/SocketEvents.ts:14             checked: boolean;   // SocketEvents['check']
-frontend/src/app/res-review-group/page.tsx:36  checked: boolean;   // ResumeData
-frontend/src/app/res-review-group/page.tsx:42  checked: boolean;   // Resume
-frontend/src/app/res-review-group/page.tsx:455 checked: newChecked ? 1 : 0,
-```
-
-`SocketEvents['checkint'].checked` (`SocketEvents.ts:19`) really is a boolean;
-`makeOffer` sends one. Leave it.
-
-### For an agent
-
-- Add `DbBool` to `api/src/models/` and use it for `check.checked`.
-- In `res-review-group`, the interfaces are declared inside the component body.
-  Move them to module level, use `DbBool`, and import `Resume` from
-  `frontend/src/types` where the shape matches.
-- Fix the type, then follow the compiler. Anywhere it now errors is a place the
-  old type was lying. No `as` casts to make it compile.
-
-### Done when
-
-- [ ] `checked` is typed as what the database and socket actually send
-- [ ] Both packages typecheck with no new `any` or `as`
 
 ---
 
@@ -641,13 +552,9 @@ These need a one-line decision in the PR:
 - `new-pdf/page.tsx:26` `ClassInfo` adds `admin_email`. Extend the canonical
   type or name the variant.
 - `makeOffer/page.tsx:31` `Offer` has no canonical version. Move it there.
-- `makeOffer/page.tsx:17` and `res-review-group/page.tsx:27` both declare
-  `VoteData` with different shapes. Rename one.
 - `mod-dashboard/page.tsx:17` `User` only backs a fake
   `setUser({ email: 'moderator', ... })` used as a "verified" flag. Make it a
   boolean.
-
-`res-review-group`'s `ResumeData` and `Resume` belong to `CU-7`.
 
 ### Done when
 
@@ -675,7 +582,6 @@ identity from the URL in ways `AGENTS.md` rule 1 forbids.
 | `GET /interview/vids`                            | `interview.routes.ts:18` |                                               |
 | `GET /users`                                     | `user.routes.ts:15`      | signup POSTs to `/users`; nothing GETs it     |
 | `GET /users/students`                            | `user.routes.ts:16`      |                                               |
-| `POST /users/update-user-class`                  | `user.routes.ts:19`      |                                               |
 | `GET /offers/class/:class_id`                    | `offer.routes.ts:16`     |                                               |
 | `GET /progress/group/:crn/:group_id`             | `progress.routes.ts:12`  | do last; that file is in flight               |
 | `POST /groups/update-group`                      | `group.routes.ts:15`     | its UPDATE has no `class` either              |
@@ -704,8 +610,9 @@ grep -rhoE 'API_BASE_URL\}/[a-z_]+(/[A-Za-z_-]+)?' frontend/src | sort -u
   can be called with one verb and dead with another. `AGENTS.md` rule 9: check
   both sides.
 - Remove the route, then the controller method, then any type only it used.
-- `SEC-18` cites `updateUserClass` as an example of an ownership check;
-  `updateUserSeen` has the same check and stays.
+- `SEC-18` cited `updateUserClass` as an example of an ownership check. It
+  is gone (`POST /classes/join` replaced it); `updateUserSeen` has the same
+  check and stays.
 - `candidate.routes.ts` is getting a new route from the candidate-inspect pair.
   Coordinate.
 - One route file per PR.
@@ -1032,8 +939,8 @@ at `:351-357`.
 
 ### Done when
 
-- [ ] The grep above returns nothing
-- [ ] Both packages typecheck; a student can still walk every step
+- [x] The grep above returns nothing
+- [x] Both packages typecheck; a student can still walk every step
 
 ---
 

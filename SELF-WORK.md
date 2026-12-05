@@ -67,6 +67,18 @@ start.** Those break in ways you won't see until a full class is on it.
 - **Branch:** see [#106](https://github.com/Oasis-NEU/NUHire/pull/106)
 - **Linear:** OAS-236
 
+### Interviews and make offer survive a restart, and the teacher can unstick make offer
+
+- **Who:** Audrey, finished by Aryan
+- **What:** `/interview-stage` re-joins its room on every reconnect; make offer re-sends the student's own confirmation on reconnect, follows `moveGroup`, and opens its "everyone confirmed" gate when the teacher releases it. `/live-class` can unstick a group at make offer, and its row there also offers Release, which lets the group make its offer. `POST /resume/vote` retries when MySQL picks it as a deadlock victim. Part 2 of OAS-231.
+- **Why it matters:** a group with one absent or disconnected member had no way past make offer, and a reconnect during interviews missed `moveGroup`
+- **Files:** `frontend/src/app/interview-stage/page.tsx`, `frontend/src/app/makeOffer/page.tsx`, `frontend/src/app/live-class/page.tsx`, `frontend/src/app/res-review/page.tsx`, `frontend/src/hooks/useBarrierReleased.ts` and `useOfferGateReleased.ts` (new), `api/src/routes/group.routes.ts`, `api/src/app.ts`, `api/src/config/database.ts`, `api/src/controller/resume.controller.ts`, `api/src/controller/offerGate.controller.ts` and `api/src/repository/offerGate.repository.ts` (new), `.local/tests/load-tests/*`, `.local/tests/races/*`, docs
+- **Touches auth / sockets / schema / deploy?** sockets: one new server event, `offerGateReleased`, sent to the group room. No schema change: it writes `Step_Completion` rows for `offer`, which the enum already allows
+- **Size:** days
+- **Status:** in review
+- **Branch:** see [#206](https://github.com/Oasis-NEU/NUHire/pull/206), replacing [#119](https://github.com/Oasis-NEU/NUHire/pull/119)
+- **Linear:** OAS-237
+
 ### Merge PRs through a merge queue
 
 - **Who:** Audrey Ng

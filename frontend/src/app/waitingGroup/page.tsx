@@ -7,7 +7,7 @@ import Slideshow from '@/app/components/slideshow';
 import { useSocket } from '@/app/components/socketContext';
 import Facts from '@/app/components/facts';
 import { useAuth } from '@/app/components/AuthContext';
-import { PageLoader } from '@/app/components/spinner';
+import { PageLoader, Spinner } from '@/app/components/spinner';
 
 export default function WaitingGroupPage() {
   const socket = useSocket();
@@ -158,12 +158,7 @@ export default function WaitingGroupPage() {
 
           <div className="bg-white rounded-lg shadow-lg border-4 border-black p-8 mb-8">
             <div className="flex flex-col items-center space-y-6">
-              <div className="relative">
-                <div className="w-20 h-20 border-4 border-neu-red border-t-transparent rounded-full animate-spin"></div>
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="w-12 h-12 bg-neu-red rounded-full opacity-20 animate-pulse"></div>
-                </div>
-              </div>
+              <Spinner />
               <div className="text-center">
                 <h2 className="text-2xl font-bold text-black mb-4">
                   Waiting for Teacher to allow Start

@@ -5,6 +5,7 @@ import { createFactsRepository } from '../src/repository/facts.repository';
 import { createGroupsRepository } from '../src/repository/groups.repository';
 import { createModeratorRepository } from '../src/repository/moderator.repository';
 import { createNotesRepository } from '../src/repository/notes.repository';
+import { createOfferGateRepository } from '../src/repository/offerGate.repository';
 import { createPdfTextRepository } from '../src/repository/pdfText.repository';
 import { RESUME_PACK } from '../src/config/resumePack';
 import { createScreeningRepository } from '../src/repository/screening.repository';
@@ -97,6 +98,46 @@ describe('users repository', () => {
   });
 });
 
+describe('users repository: assignToGroup', () => {
+  const GROUP = { groupId: 2, classId: 9001 };
+  const PLACED = { class: 9001, group_id: 2 };
+
+  // A Users table holding at most one row, `row`.
+  function withUser(row: { affiliation: string } | null) {
+    const findUnique = vi.fn(async () => row);
+    const create = vi.fn(async () => ({}));
+    // compareAndSet's update only matches a row whose affiliation is 'none'.
+    const updateMany = vi.fn(async () => ({ count: row?.affiliation === 'none' ? 1 : 0 }));
+    const update = vi.fn(async () => ({}));
+    const db = { users: { findUnique, create, updateMany, update } } as unknown as DbClient;
+    return { users: createUsersRepository(db), create, updateMany, update };
+  }
+
+  it('creates a student who has not logged in yet', async () => {
+    const { users, create } = withUser(null);
+    expect(await users.assignToGroup('s@x.edu', GROUP)).toBe('inserted');
+    expect(create).toHaveBeenCalledWith({
+      data: { email: 's@x.edu', ...PLACED, affiliation: 'student' },
+    });
+  });
+
+  it("makes a first login's 'none' row a student in the group", async () => {
+    const { users, updateMany, update } = withUser({ affiliation: 'none' });
+    expect(await users.assignToGroup('s@x.edu', GROUP)).toBe('updated');
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { AND: [{ email: 's@x.edu' }, { affiliation: 'none' }] },
+      data: { ...PLACED, affiliation: 'student' },
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('moves a student or an admin to the group but keeps their affiliation', async () => {
+    const { users, update } = withUser({ affiliation: 'admin' });
+    expect(await users.assignToGroup('prof@x.edu', GROUP)).toBe('updated');
+    expect(update).toHaveBeenCalledWith({ where: { email: 'prof@x.edu' }, data: PLACED });
+  });
+});
+
 describe('facts repository', () => {
   it("reads one class's facts by its id", async () => {
     const findUnique = vi.fn(async () => null);
@@ -168,10 +209,9 @@ describe('pdf text repository', () => {
 });
 
 describe('screening repository', () => {
-  const GROUP = { groupId: 3, classId: 101 };
-  const KEY = { class: 101, group_id: 3, job_id: 7, resume_id: 42 };
+  const KEY = { class: 101, job_id: 7, resume_id: 42 };
   const TARGET = { jobId: 7, resumeId: 42 };
-  const RUN = { group: GROUP, ...TARGET, run: 2 };
+  const RUN = { classId: 101, ...TARGET, run: 2 };
 
   function withResults(count = 1, rows: unknown[] = []) {
     const createMany = vi.fn(async () => ({ count }));
@@ -190,36 +230,18 @@ describe('screening repository', () => {
     };
   }
 
-  it('queues each resume as pending under the group, class and posting, skipping ones already there', async () => {
-    const { screening, createMany } = withResults(2);
-    expect(await screening.queue(GROUP, 7, [42, 43], 1)).toBe(2);
-    expect(createMany).toHaveBeenCalledWith({
-      data: [
-        { ...KEY, is_sample: true },
-        { ...KEY, resume_id: 43, is_sample: true },
-      ],
-      skipDuplicates: true,
-    });
-  });
-
-  it('queues nothing, without a query, for no resumes', async () => {
-    const { screening, createMany } = withResults();
-    expect(await screening.queue(GROUP, 7, [], 0)).toBe(0);
-    expect(createMany).not.toHaveBeenCalled();
-  });
-
   it('reads whether a queued resume is sample data, as 0 or 1, by its full key', async () => {
     const sample = withResults(1, [{ is_sample: true }]);
-    expect(await sample.screening.isSample(GROUP, TARGET)).toBe(1);
+    expect(await sample.screening.isSample(101, TARGET)).toBe(1);
     expect(sample.findUnique).toHaveBeenCalledWith({
-      where: { class_group_id_job_id_resume_id: KEY },
+      where: { class_job_id_resume_id: KEY },
       select: { is_sample: true },
     });
-    expect(await withResults(1, [{ is_sample: false }]).screening.isSample(GROUP, TARGET)).toBe(0);
-    expect(await withResults(1, []).screening.isSample(GROUP, TARGET)).toBeNull();
+    expect(await withResults(1, [{ is_sample: false }]).screening.isSample(101, TARGET)).toBe(0);
+    expect(await withResults(1, []).screening.isSample(101, TARGET)).toBeNull();
   });
 
-  it("lists one group's results in one class, with is_sample as 0 or 1 and keywords as strings", async () => {
+  it("lists one posting's results in one class, with is_sample as 0 or 1 and keywords as strings", async () => {
     const row = {
       ...KEY,
       status: 'done',
@@ -230,15 +252,22 @@ describe('screening repository', () => {
       is_sample: false,
     };
     const { screening, findMany } = withResults(1, [row]);
-    expect(await screening.listForGroup(GROUP, 7)).toEqual([
-      { ...row, matched_keywords: ['java', 'sql'], missed_keywords: [], is_sample: 0 },
+    expect(await screening.listForJob(101, 7)).toEqual([
+      {
+        ...row,
+        matched_keywords: ['java', 'sql'],
+        listed_keywords: [],
+        missed_keywords: [],
+        is_sample: 0,
+      },
     ]);
+    // No group in the filter: every group assigned the posting reads these rows.
     expect(findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { class: 101, group_id: 3, job_id: 7 } })
+      expect.objectContaining({ where: { class: 101, job_id: 7 } })
     );
   });
 
-  it("fetches one result by the group's full key, or null if it was never queued", async () => {
+  it('fetches one result by its full key, or null if it was never queued', async () => {
     const stored = {
       ...KEY,
       status: 'done',
@@ -249,9 +278,28 @@ describe('screening repository', () => {
       is_sample: true,
     };
     const { screening, findUnique } = withResults(1, [stored]);
-    expect(await screening.findOne(GROUP, TARGET)).toEqual({ ...stored, is_sample: 1 });
-    expect(findUnique).toHaveBeenCalledWith({ where: { class_group_id_job_id_resume_id: KEY } });
-    expect(await withResults(1, []).screening.findOne(GROUP, TARGET)).toBeNull();
+    expect(await screening.findOne(101, TARGET)).toEqual({
+      ...stored,
+      listed_keywords: [],
+      is_sample: 1,
+    });
+    expect(findUnique).toHaveBeenCalledWith({ where: { class_job_id_resume_id: KEY } });
+    expect(await withResults(1, []).screening.findOne(101, TARGET)).toBeNull();
+  });
+
+  it("reads the posting assigned to a group by the group's own key, or null without one", async () => {
+    const findUnique = vi.fn(async () => ({ job_descriptions: { id: 7 } }));
+    const db = { job_Assignment: { findUnique } } as unknown as PrismaDb;
+    const screening = createScreeningRepository(db);
+    expect(await screening.assignedJobId({ groupId: 3, classId: 101 })).toBe(7);
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { group_class: { group: 3, class: 101 } },
+      select: { job_descriptions: { select: { id: true } } },
+    });
+    findUnique.mockResolvedValueOnce(null as never);
+    expect(await screening.assignedJobId({ groupId: 4, classId: 101 })).toBeNull();
+    findUnique.mockResolvedValueOnce({ job_descriptions: null } as never);
+    expect(await screening.assignedJobId({ groupId: 5, classId: 101 })).toBeNull();
   });
 
   it('stores a finished screen on the queued row', async () => {
@@ -278,9 +326,35 @@ describe('screening repository', () => {
         status: 'failed',
         score: null,
         matched_keywords: Prisma.DbNull,
+        listed_keywords: Prisma.DbNull,
         missed_keywords: Prisma.DbNull,
         ai_summary: null,
       },
+    });
+  });
+
+  it('marks a refused screen refused, not failed, and clears any earlier result', async () => {
+    const { screening, updateMany } = withResults();
+    expect(await screening.markRefused(RUN)).toBe(true);
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { ...KEY, run: 2 },
+      data: {
+        status: 'refused',
+        score: null,
+        matched_keywords: Prisma.DbNull,
+        listed_keywords: Prisma.DbNull,
+        missed_keywords: Prisma.DbNull,
+        ai_summary: null,
+      },
+    });
+  });
+
+  it('queues every refused screen again, one run higher, and says how many', async () => {
+    const { screening, updateMany } = withResults(4);
+    expect(await screening.requeueRefused()).toBe(4);
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { status: 'refused' },
+      data: { status: 'pending', run: { increment: 1 } },
     });
   });
 
@@ -336,7 +410,7 @@ describe('screening repository: whether a student has finished their own review'
   });
 
   it('is true when Progress in this class and group is past the review', async () => {
-    for (const step of ['res_2', 'interview', 'offer', 'employer']) {
+    for (const step of ['interview', 'offer', 'employer']) {
       const { screening } = withProgress(null, { crn: 101, group_id: 3, step });
       expect(await screening.finishedOwnReview(GROUP, STUDENT)).toBe(true);
     }
@@ -362,7 +436,7 @@ describe('screening repository: whether a student has finished their own review'
 });
 
 describe('screening repository: the queue', () => {
-  const RUN = { group: { groupId: 3, classId: 101 }, jobId: 7, resumeId: 42, run: 2 };
+  const RUN = { classId: 101, jobId: 7, resumeId: 42, run: 2 };
 
   function withQueue({
     assignments = [] as unknown[],
@@ -394,7 +468,7 @@ describe('screening repository: the queue', () => {
     return { screening: createScreeningRepository(db), ...fns };
   }
 
-  it('queues every resume in the class for each group assigned a posting with keywords', async () => {
+  it('queues every resume in the class once for each posting with keywords a group is assigned', async () => {
     const q = withQueue({
       assignments: [
         { group: 1, job_descriptions: { id: 7, keywords: ['Python'] } },
@@ -415,11 +489,29 @@ describe('screening repository: the queue', () => {
     expect(q.resumes).toHaveBeenCalledWith(expect.objectContaining({ where: { class_id: 101 } }));
     expect(q.createMany).toHaveBeenCalledWith({
       data: [
-        { class: 101, group_id: 1, job_id: 7, resume_id: 42, is_sample: true },
-        { class: 101, group_id: 1, job_id: 7, resume_id: 43, is_sample: false },
+        { class: 101, job_id: 7, resume_id: 42, is_sample: true },
+        { class: 101, job_id: 7, resume_id: 43, is_sample: false },
       ],
       skipDuplicates: true,
     });
+  });
+
+  it('queues a posting assigned to several groups once, since its results are shared', async () => {
+    const q = withQueue({
+      assignments: [1, 2, 3, 4, 5, 6, 7, 8].map((group) => ({
+        group,
+        job_descriptions: { id: 7, keywords: ['Python'] },
+      })),
+      resumes: Array.from({ length: 10 }, (_, i) => ({
+        id: 40 + i,
+        file_path: `uploads/resumes/${i}-upload.pdf`,
+      })),
+      count: 10,
+    });
+    await q.screening.queueAssigned(101);
+    const [{ data }] = q.createMany.mock.calls[0] as unknown as [{ data: unknown[] }];
+    // 10 screens for 8 groups, not 80.
+    expect(data).toHaveLength(10);
   });
 
   it('queues every sample pack resume as a sample', async () => {
@@ -458,15 +550,16 @@ describe('screening repository: the queue', () => {
     expect(q.createMany).not.toHaveBeenCalled();
   });
 
-  it('picks the next pending screen in key order, with its run', async () => {
+  it('picks the next pending screen of an assigned posting, resume by resume across postings', async () => {
     const q = withQueue({
-      pending: { class: 101, group_id: 3, job_id: 7, resume_id: 42, run: 2 },
+      pending: { class: 101, job_id: 7, resume_id: 42, run: 2 },
     });
     expect(await q.screening.nextPending()).toEqual(RUN);
     expect(q.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { status: 'pending' },
-        orderBy: [{ class: 'asc' }, { group_id: 'asc' }, { job_id: 'asc' }, { resume_id: 'asc' }],
+        // A posting no group is assigned any more is not screened.
+        where: { status: 'pending', job_descriptions: { Job_Assignment: { some: {} } } },
+        orderBy: [{ resume_id: 'asc' }, { job_id: 'asc' }],
       })
     );
     expect(await withQueue().screening.nextPending()).toBeNull();
@@ -529,6 +622,7 @@ describe('screening repository: the queue', () => {
         status: 'pending',
         score: null,
         matched_keywords: Prisma.DbNull,
+        listed_keywords: Prisma.DbNull,
         missed_keywords: Prisma.DbNull,
         ai_summary: null,
         run: { increment: 1 },
@@ -574,5 +668,136 @@ describe('screening repository: the queue', () => {
     const { screening, tx } = withTransaction(undefined);
     expect(await screening.replaceJobKeywords(101, 7, ['Go'])).toBeNull();
     expect(tx.job_descriptions.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('screening repository: the teacher view', () => {
+  it("reads the class's postings with their groups, its resumes with names, and its results", async () => {
+    const db = {
+      job_descriptions: {
+        findMany: vi.fn(async () => [
+          {
+            id: 7,
+            title: 'Carbonite',
+            keywords: ['C#'],
+            Job_Assignment: [{ group: 3 }, { group: 1 }],
+          },
+          { id: 8, title: 'Cygilant', keywords: null, Job_Assignment: [{ group: 2 }] },
+          { id: 9, title: 'Unused', keywords: [], Job_Assignment: [] },
+        ]),
+      },
+      resume_pdfs: {
+        findMany: vi.fn(async () => [
+          { id: 40, file_path: 'a.pdf', Candidates: { f_name: 'Priya', l_name: 'Raman' } },
+          { id: 41, file_path: 'b.pdf', Candidates: null },
+        ]),
+      },
+      screening_Results: { findMany: vi.fn(async () => []) },
+    };
+    const screening = createScreeningRepository(db as unknown as PrismaDb);
+    expect(await screening.classScreening(101)).toEqual({
+      jobs: [
+        { id: 7, title: 'Carbonite', keywords: ['C#'], groups: [1, 3] },
+        // No keywords yet, but a group has it, so its professor sees it.
+        { id: 8, title: 'Cygilant', keywords: [], groups: [2] },
+      ],
+      resumes: [
+        { id: 40, name: 'Priya Raman', file_path: 'a.pdf' },
+        { id: 41, name: null, file_path: 'b.pdf' },
+      ],
+      results: [],
+    });
+    expect(db.job_descriptions.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { class_id: 101 } })
+    );
+    expect(db.screening_Results.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { class: 101 } })
+    );
+  });
+
+  it("queues a posting's failed screens again in its class only, leaving refused ones", async () => {
+    const findFirst = vi.fn(async () => ({ id: 7 }));
+    const updateMany = vi.fn(async () => ({ count: 3 }));
+    const db = { job_descriptions: { findFirst }, screening_Results: { updateMany } };
+    const screening = createScreeningRepository(db as unknown as PrismaDb);
+
+    expect(await screening.retryFailed(101, 7)).toBe(3);
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { id: 7, class_id: 101 },
+      select: { id: true },
+    });
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { class: 101, job_id: 7, status: 'failed' },
+      data: {
+        status: 'pending',
+        score: null,
+        matched_keywords: Prisma.DbNull,
+        listed_keywords: Prisma.DbNull,
+        missed_keywords: Prisma.DbNull,
+        ai_summary: null,
+        run: { increment: 1 },
+      },
+    });
+
+    findFirst.mockResolvedValueOnce(null as never);
+    expect(await screening.retryFailed(101, 99)).toBeNull();
+    expect(updateMany).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('offer gate repository', () => {
+  const GROUP = { groupId: 3, classId: 42 };
+
+  function withGroup(members: { id: number }[], steps: (string | null)[]) {
+    const tx = {
+      users: { findMany: vi.fn(async () => members) },
+      progress: { findMany: vi.fn(async () => steps.map((step) => ({ step }))) },
+      step_Completion: { createMany: vi.fn(async () => ({ count: 1 })) },
+    };
+    const $transaction = vi.fn(async (run: (client: typeof tx) => Promise<unknown>) => run(tx));
+    const db = { $transaction } as unknown as PrismaDb;
+    return { offerGate: createOfferGateRepository(db), tx, $transaction };
+  }
+
+  it("marks make offer done for each member, reading that group's roster and progress in that class", async () => {
+    const { offerGate, tx, $transaction } = withGroup([{ id: 7 }, { id: 8 }], ['offer', 'offer']);
+    expect(await offerGate.release(GROUP)).toEqual({ result: 'released' });
+    expect($transaction).toHaveBeenCalledTimes(1);
+    expect(tx.users.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { group_id: 3, class: 42, affiliation: 'student' } })
+    );
+    expect(tx.progress.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { crn: 42, group_id: 3 } })
+    );
+    const rows = tx.step_Completion.createMany.mock.calls.map(([args]) => args);
+    expect(rows).toEqual(
+      [7, 8].map((id) => ({
+        data: [
+          {
+            student_id: id,
+            class: 42,
+            group_id: 3,
+            step: 'offer',
+            completed_at: expect.any(Date),
+          },
+        ],
+        skipDuplicates: true,
+      }))
+    );
+  });
+
+  it('writes nothing while the slowest member is still short of make offer', async () => {
+    const { offerGate, tx } = withGroup([{ id: 7 }, { id: 8 }], ['offer', 'interview']);
+    expect(await offerGate.release(GROUP)).toEqual({
+      result: 'wrongStep',
+      currentStep: 'interview',
+    });
+    expect(tx.step_Completion.createMany).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing for a group with nobody on its roster', async () => {
+    const { offerGate, tx } = withGroup([], []);
+    expect(await offerGate.release(GROUP)).toEqual({ result: 'noRoster' });
+    expect(tx.step_Completion.createMany).not.toHaveBeenCalled();
   });
 });

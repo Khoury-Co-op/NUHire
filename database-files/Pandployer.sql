@@ -42,6 +42,7 @@ CREATE TABLE `Candidates` (
 -- res-review-group. It used to live only in React state, so a refresh reset it
 -- to nothing and a student who had already confirmed could not confirm again.
 -- Added by migrations/004-group-confirmations.sql; keep the two in step.
+-- Nothing writes it since res-review-group was removed (migrations/016).
 --
 
 DROP TABLE IF EXISTS `GroupConfirmations`;
@@ -75,7 +76,7 @@ CREATE TABLE `Step_Completion` (
   `student_id` int NOT NULL,
   `class` int NOT NULL,
   `group_id` int NOT NULL,
-  `step` enum('none','job_description','res_1','res_2','interview','offer','employer') NOT NULL,
+  `step` enum('none','job_description','res_1','interview','offer','employer') NOT NULL,
   `completed_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`student_id`, `class`, `group_id`, `step`),
   KEY `barrier_lookup` (`class`, `group_id`, `step`),
@@ -86,9 +87,11 @@ CREATE TABLE `Step_Completion` (
 --
 -- Table structure for table `Screening_Results`
 --
--- The screener's result for each resume a group reviews, against the posting
--- the group is hiring for. Added by migrations/010-screening-results.sql; keep
--- the two in step.
+-- The screener's result for each resume against each posting, shared by every
+-- group assigned that posting. Added by migrations/010-screening-results.sql
+-- and keyed per job by 016-screening-results-per-job.sql. `refused` is from
+-- 017-screening-refused-status.sql and `listed_keywords` from
+-- 018-screening-listed-keywords.sql. Keep them in step.
 --
 
 DROP TABLE IF EXISTS `Screening_Results`;
@@ -96,17 +99,17 @@ DROP TABLE IF EXISTS `Screening_Results`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `Screening_Results` (
   `class` int NOT NULL,
-  `group_id` int NOT NULL,
   `job_id` int NOT NULL,
   `resume_id` int NOT NULL,
-  `status` enum('pending','done','failed') NOT NULL DEFAULT 'pending',
+  `status` enum('pending','done','failed','refused') NOT NULL DEFAULT 'pending',
   `score` tinyint unsigned DEFAULT NULL,
   `matched_keywords` json DEFAULT NULL,
+  `listed_keywords` json DEFAULT NULL,
   `missed_keywords` json DEFAULT NULL,
   `ai_summary` text,
   `is_sample` tinyint(1) NOT NULL DEFAULT '0',
   `run` int unsigned NOT NULL DEFAULT '0',
-  PRIMARY KEY (`class`, `group_id`, `job_id`, `resume_id`),
+  PRIMARY KEY (`class`, `job_id`, `resume_id`),
   KEY `screening_results_job_idx` (`job_id`),
   KEY `screening_results_resume_idx` (`resume_id`),
   CONSTRAINT `screening_results_job_fk` FOREIGN KEY (`job_id`) REFERENCES `job_descriptions` (`id`) ON DELETE CASCADE,
@@ -143,6 +146,51 @@ CREATE TABLE `Class_Sessions` (
   KEY `class_sessions_class_idx` (`class_id`, `started_at`),
   CONSTRAINT `class_sessions_class_fk` FOREIGN KEY (`class_id`) REFERENCES `Moderator` (`crn`) ON DELETE CASCADE,
   CONSTRAINT `class_sessions_ended_has_end_time` CHECK ((`status` = 'ended') = (`ended_at` IS NOT NULL))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `Group_Vote_Round` and `Group_Vote_Ballot`
+--
+-- Group votes decided by majority of present students, with one revote and a
+-- professor tiebreak. The rounds and the revote deadline live here, not in the
+-- API process, so a vote in progress survives a restart. Added by
+-- migrations/015-group-votes.sql; keep the two in step.
+--
+
+DROP TABLE IF EXISTS `Group_Vote_Ballot`;
+DROP TABLE IF EXISTS `Group_Vote_Round`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `Group_Vote_Round` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `class` int NOT NULL,
+  `group_id` int NOT NULL,
+  `kind` enum('resume_review','final_pick') NOT NULL,
+  `attempt` tinyint NOT NULL DEFAULT 1,
+  `round` tinyint NOT NULL,
+  `options` json NOT NULL,
+  `status` enum('open','tied','escalated','decided') NOT NULL DEFAULT 'open',
+  `winners` json DEFAULT NULL,
+  `tied` json DEFAULT NULL,
+  `decided_by` enum('majority','professor') DEFAULT NULL,
+  `opened_at` timestamp NOT NULL,
+  `deadline_at` timestamp NULL DEFAULT NULL,
+  `closed_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_group_vote_round` (`class`, `group_id`, `kind`, `attempt`, `round`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `Group_Vote_Ballot` (
+  `round_id` int NOT NULL,
+  `student_id` int NOT NULL,
+  `resume_id` int NOT NULL,
+  `vote` enum('yes','no') NOT NULL,
+  `voted_at` timestamp NOT NULL,
+  PRIMARY KEY (`round_id`, `student_id`, `resume_id`),
+  KEY `student_id` (`student_id`),
+  CONSTRAINT `Group_Vote_Ballot_round_fk` FOREIGN KEY (`round_id`) REFERENCES `Group_Vote_Round` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `Group_Vote_Ballot_user_fk` FOREIGN KEY (`student_id`) REFERENCES `Users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -301,6 +349,27 @@ CREATE TABLE `Moderator` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `ClassCodes`
+--
+-- The code a student types to join a class, one per CRN. Written the first
+-- time the professor asks for it and replaced on regenerate. Added by
+-- migrations/014-class-codes.sql; keep the two in step.
+--
+
+DROP TABLE IF EXISTS `ClassCodes`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `ClassCodes` (
+  `crn` int NOT NULL,
+  `code` char(6) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`crn`),
+  UNIQUE KEY `code_UNIQUE` (`code`),
+  CONSTRAINT `ClassCodes_ibfk_1` FOREIGN KEY (`crn`) REFERENCES `Moderator` (`crn`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `Notes`
 --
 
@@ -350,7 +419,7 @@ DROP TABLE IF EXISTS `Progress`;
 CREATE TABLE `Progress` (
   `crn` int NOT NULL,
   `group_id` int NOT NULL,
-  `step` enum('none','job_description','res_1','res_2','interview','offer','employer') DEFAULT NULL,
+  `step` enum('none','job_description','res_1','interview','offer','employer') DEFAULT NULL,
   `email` varchar(45) NOT NULL,
   PRIMARY KEY (`email`),
   UNIQUE KEY `email_UNIQUE` (`email`)
@@ -371,15 +440,9 @@ CREATE TABLE `Resume` (
   `timespent` int NOT NULL,
   `resume_number` int NOT NULL,
   `vote` enum('yes','no','unanswered') NOT NULL,
-  -- GROUP-level, not per student, despite the per-student row grain. `checked`
-  -- is "this group shortlisted this resume": the `check` socket handler updates
-  -- every row for (group_id, class, resume_number) with no student_id, so one
-  -- member ticking the box ticks it for the team, which is the point. The value
-  -- is therefore duplicated across the group's rows.
-  -- Read it as MAX(checked) GROUP BY resume_number. Taking it off a single row
-  -- is how a student who votes after the group shortlisted a resume — their new
-  -- row carries the DEFAULT 0 — unticks it for everyone. migrations/003 brings
-  -- existing rows back into line.
+  -- The group shortlist tick from res-review-group. Nothing writes it since
+  -- that page was removed (migrations/016): a group's shortlist is ranked from
+  -- `vote` instead, in decidedShortlist (api/src/config/groupVoteState.ts).
   `checked` tinyint(1) NOT NULL DEFAULT '0',
   `id` int NOT NULL AUTO_INCREMENT,
   PRIMARY KEY (`id`),
@@ -433,7 +496,7 @@ CREATE TABLE `Users` (
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `group_id` int DEFAULT NULL,
   `class` int DEFAULT NULL,
-  `current_page` enum('dashboard','resumepage','resumepage2','jobdes','interviewpage','makeofferpage') DEFAULT NULL,
+  `current_page` enum('dashboard','resumepage','jobdes','interviewpage','makeofferpage') DEFAULT NULL,
   `seen` tinyint NOT NULL DEFAULT '0',
   `present_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
