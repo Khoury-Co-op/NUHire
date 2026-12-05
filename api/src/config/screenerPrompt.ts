@@ -70,15 +70,19 @@ export async function screenerInstructions(
     throw new Error(`The screener prompt at ${promptPath} has no instructions below its header`);
   }
 
-  const total = match.matched_keywords.length + match.missed_keywords.length;
+  const shown = match.matched_keywords.length;
+  const listed = match.listed_keywords.length;
+  const total = shown + listed + match.missed_keywords.length;
   return [
     behaviour,
     '## The job posting',
     `Title: ${job.title}`,
     `<job_posting>\n${job.text.trim()}\n</job_posting>`,
     '## The score, computed by code',
-    `Score: ${match.score} out of 100 (${match.matched_keywords.length} of ${total} keywords found).`,
-    `Matched keywords: ${keywords(match.matched_keywords)}`,
+    `Score: ${match.score} out of 100 (${shown} of ${total} keywords shown in experience, ` +
+      `projects or education; ${listed} only listed, counted as half).`,
+    `Shown keywords: ${keywords(match.matched_keywords)}`,
+    `Only listed, in a skills list or summary: ${keywords(match.listed_keywords)}`,
     `Missing keywords: ${keywords(match.missed_keywords)}`,
     '## Reply format',
     'Reply with one JSON object and nothing else. It must match this JSON Schema:',

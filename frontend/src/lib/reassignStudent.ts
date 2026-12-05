@@ -2,7 +2,7 @@ import { API_BASE_URL } from './api';
 
 /**
  * Moves a student to another group in their class. The server clears the
- * student's confirmations and finished steps from the group they leave.
+ * student's finished steps from the group they leave.
  * Resolves to null once moved, or to the reason it failed, ready to show.
  */
 export async function reassignStudent(

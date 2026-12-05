@@ -12,14 +12,7 @@ export interface User {
   affiliation: 'student' | 'admin' | 'none';
   group_id?: number | null;
   class?: number | null;
-  current_page?:
-    | 'dashboard'
-    | 'resumepage'
-    | 'resumepage2'
-    | 'jobdes'
-    | 'interviewpage'
-    | 'makeofferpage'
-    | null;
+  current_page?: 'dashboard' | 'resumepage' | 'jobdes' | 'interviewpage' | 'makeofferpage' | null;
   seen?: number;
   // When the student was first seen since their group started; null until then.
   present_at?: Date | null;

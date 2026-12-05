@@ -50,7 +50,7 @@ describe('loadBoard', () => {
       '/groups?class=9001': ok([1, 2]),
       '/groups/started/9001/1': ok({ started: 1 }),
       '/jobs/assignment/1/9001': ok({ job: 'Carbonite' }),
-      '/groups/getProgress/9001/1': ok({ progress: 'res_2' }),
+      '/groups/getProgress/9001/1': ok({ progress: 'interview' }),
       '/groups/started/9001/2': ok({ started: 0 }),
       '/jobs/assignment/2/9001': ok({ job: null }),
       '/groups/getProgress/9001/2': ok({ progress: null }),
@@ -68,7 +68,7 @@ describe('loadBoard', () => {
     expect(board.groups[0]).toMatchObject({
       isStarted: true,
       jobAssignment: 'Carbonite',
-      progress: 'res_2',
+      progress: 'interview',
     });
     expect(board.groups[1]).toMatchObject({
       isStarted: false,
@@ -85,7 +85,7 @@ describe('loadBoard', () => {
       '/groups?class=9001': ok([1, 2]),
       '/groups/started/9001/1': new TypeError('Failed to fetch'),
       '/jobs/assignment/1/9001': ok({ job: 'Carbonite' }),
-      '/groups/getProgress/9001/1': ok({ progress: 'res_2' }),
+      '/groups/getProgress/9001/1': ok({ progress: 'interview' }),
       '/groups/started/9001/2': ok({ started: 1 }),
       '/jobs/assignment/2/9001': ok({ job: 'Two Six Labs' }),
       // getProgress for group 2 answers 404.

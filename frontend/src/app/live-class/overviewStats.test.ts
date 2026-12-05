@@ -20,7 +20,6 @@ const student = (overrides: Partial<LiveStudent> = {}): LiveStudent => ({
   present_at: '2026-12-01T10:00:00Z',
   step: 'res_1',
   review_completed_at: null,
-  confirmed_at: null,
   online: true,
   ...overrides,
 });
@@ -31,7 +30,6 @@ describe('stageOf', () => {
     ['none', 0],
     ['job_description', 0],
     ['res_1', 1],
-    ['res_2', 1],
     ['interview', 2],
     ['offer', 3],
     ['employer', FINISHED],
@@ -77,8 +75,13 @@ describe('summarizeGroups', () => {
   });
 
   it('cannot unstick a group on a page that does not listen for the move', () => {
-    const [group] = summarizeGroups([student({ group_id: 1 })], { 1: 'offer' });
+    const [group] = summarizeGroups([student({ group_id: 1 })], { 1: 'job_description' });
     expect(group.canUnstick).toBe(false);
+  });
+
+  it('can unstick a group at make offer, which follows the move', () => {
+    const [group] = summarizeGroups([student({ group_id: 1 })], { 1: 'offer' });
+    expect(group.canUnstick).toBe(true);
   });
 
   it('sorts groups by number', () => {
@@ -117,7 +120,7 @@ describe('classStats', () => {
   it('counts signed-in students on each step and groups at the debrief', () => {
     const students = [
       student({ group_id: 1, step: 'res_1' }),
-      student({ group_id: 1, step: 'res_2' }),
+      student({ group_id: 1, step: 'res_1' }),
       student({ group_id: 2, step: 'employer' }),
       student({ group_id: 3, step: 'none', present_at: null, online: false }),
     ];

@@ -64,20 +64,8 @@ const voteRounds = (label: string, kind: 'resume_review' | 'final_pick') =>
   );
 
 const STEP_WORK: Record<ResettableStep, StepWork[]> = {
-  res_1: [rowsOf('resume votes', (db) => db.resume, inGroup)],
-  // The group's shortlist is `Resume.checked`. The votes under it are the solo
-  // review's, so they stay.
-  res_2: [
-    {
-      label: 'shortlisted resumes',
-      count: (db, group) => db.resume.count({ where: { ...inGroup(group), checked: true } }),
-      erase: (db, group) =>
-        db.resume.updateMany({
-          where: { ...inGroup(group), checked: true },
-          data: { checked: false },
-        }),
-    },
-    rowsOf('shortlist confirmations', (db) => db.groupConfirmations, inGroup),
+  res_1: [
+    rowsOf('resume votes', (db) => db.resume, inGroup),
     voteRounds('shortlist vote rounds', 'resume_review'),
   ],
   interview: [
@@ -103,9 +91,9 @@ const STEP_WORK: Record<ResettableStep, StepWork[]> = {
 const fromStepOn = (step: ResettableStep) => STEP_ORDER.slice(STEP_ORDER.indexOf(step));
 
 // The current step is the group's leftmost, so a member can already be past it
-// with later work, such as a shortlist confirmation after the resume barrier
-// opens. That member comes back to the step too, so their later work goes with
-// it; left behind it would count when the group gets there again.
+// with later work, such as interview ratings after the resume barrier opens.
+// That member comes back to the step too, so their later work goes with it;
+// left behind it would count when the group gets there again.
 const workFromStepOn = (step: ResettableStep) =>
   fromStepOn(step)
     .filter(isResettableStep)

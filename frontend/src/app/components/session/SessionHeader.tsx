@@ -15,9 +15,9 @@ import { stepForRoute } from './sessionSteps';
 const SECONDARY_BUTTON =
   'shrink-0 rounded-[10px] border border-gray-200 bg-white px-4 py-2 text-[15px] font-bold leading-6 text-gray-900 hover:bg-gray-50';
 
-// From the group review on, after each student has voted on their own
+// From the interviews on, after each student has voted on their own
 // (docs/ATS_DECISION.md). A new tab keeps the activity page and its socket live.
-const SCREENER_PAGES = ['/res-review-group', '/interview-stage', '/makeOffer'];
+const SCREENER_PAGES = ['/interview-stage', '/makeOffer'];
 
 // The top bar of every student step, rendered by StepLayout. The step timer
 // from the design is left out until the server owns the time left (OAS-369);

@@ -333,7 +333,7 @@ export default function JobDescriptionPage() {
             }}
             className="px-4 py-2 bg-neu-red text-white rounded-lg shadow-md hover:bg-black transition duration-300"
           >
-            Next: Resume Review pt. 1 →
+            Next: Resume Review →
           </button>
         </div>
       </div>

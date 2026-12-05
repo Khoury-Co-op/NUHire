@@ -136,8 +136,8 @@ export function MoveGroupDialog({
         )}
         {target !== null && from !== null && (
           <p className="text-sm text-gray-600">
-            Their finished steps and confirmations from Group {from} are cleared, so moving them
-            back later starts those over.
+            Their finished steps from Group {from} are cleared, so moving them back later starts
+            those over.
           </p>
         )}
         {error && (
