@@ -17,19 +17,19 @@ advisor through the activity at once, on the seeded class 9001:
    react at once (the burst).
 3. Job description, 10 resume votes, the barrier, shortlist and confirmations,
    four interview ratings, the offer, the advisor's answer.
-4. The advisor polls the live view every 10s like `/live-class` and accepts
-   every offer. Gates count only present members, so group 1 (the dormant
-   student's) finishes without the teacher.
+4. The advisor polls the live view every 10s like `/live-class`, accepts every
+   offer, and force-advances group 1 once, past the resume-review barrier its
+   straggler never finishes. Its dormant student never logs in, and no gate waits for them.
 
 The seed's messy cases are all in play. `--restart` crashes the API for 5s once
 half the class has finished resume review.
 
-| Criterion (from the ticket)     | Measured as                                                           |
-| ------------------------------- | --------------------------------------------------------------------- |
-| API p95 under 500ms             | every HTTP request except the Keycloak login                          |
-| No request unanswered after 10s | counted as a hang, never as a slow sample                             |
-| No stuck student                | everyone reaches the step `journey.mjs` expects, with no teacher help |
-| Class-start burst under 2s      | the advisor's start request to the last student on the dashboard      |
+| Criterion (from the ticket)     | Measured as                                                      |
+| ------------------------------- | ---------------------------------------------------------------- |
+| API p95 under 500ms             | every HTTP request except the Keycloak login                     |
+| No request unanswered after 10s | counted as a hang, never as a slow sample                        |
+| No stuck student                | everyone reaches the step `journey.mjs` expects                  |
+| Class-start burst under 2s      | the advisor's start request to the last student on the dashboard |
 
 ## Choices
 
@@ -154,8 +154,9 @@ every `connect` (the server ignores a duplicate) would likely close both.
 - **Finding 5.** The gates had already moved to present members (the
   absent-students change, after this test was written), so group 1 was never
   stuck. The test still stopped it at `offer` and force-advanced it at each
-  gate, which is where the 400s came from. The model now lets group 1 finish on
-  its own, and expects no step for the dormant student.
+  gate, which is where the 400s came from. The model now expects no step for
+  the dormant student, and the teacher force-advances group 1 once, past the
+  resume-review barrier its straggler never finishes (OAS-404).
 - **The teacher can get any group past make offer.** "Unstick → Employer Panel"
   now moves the screens too (`/makeOffer` follows `moveGroup`). "Let them make an
   offer" (`POST /groups/release-offer-gate`) instead lets the group send its

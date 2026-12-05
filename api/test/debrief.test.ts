@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Response } from 'express';
-import type { DbClient } from '../src/config/database';
+import type { Pool } from 'mysql2';
+import type { DbClient, PrismaDb } from '../src/config/database';
 import { DebriefController } from '../src/controller/debrief.controller';
+import debriefRoutes from '../src/routes/debrief.routes';
 import type { AuthRequest } from '../src/models/AuthRequest';
 import type { ClassDebrief } from '../src/models/Debrief';
 import {
@@ -208,5 +210,90 @@ describe('getClassDebrief', () => {
       res as unknown as Response
     );
     expect(res.json).toHaveBeenCalledWith({ error: 'Failed to load the class results' });
+  });
+});
+
+describe('getClassDebriefFor', () => {
+  const DEBRIEF: ClassDebrief = { classId: 202, groups: [] };
+
+  function setup() {
+    const repo = { forClass: vi.fn(async () => DEBRIEF) };
+    const res = { status: vi.fn(), json: vi.fn() };
+    res.status.mockReturnValue(res);
+    return { repo, res, controller: new DebriefController(repo) };
+  }
+
+  const req = (classId: string) =>
+    ({ user: { affiliation: 'admin', class: 101 }, params: { classId } }) as unknown as AuthRequest;
+
+  it('reads the class named in the URL, not the session', async () => {
+    const { repo, res, controller } = setup();
+    await controller.getClassDebriefFor(req('202'), res as unknown as Response);
+    expect(repo.forClass).toHaveBeenCalledWith(202);
+    expect(res.json).toHaveBeenCalledWith(DEBRIEF);
+  });
+
+  it.each(['abc', '0', '-3', '1.5', ''])('answers 400 for class id %j', async (classId) => {
+    const { repo, res, controller } = setup();
+    await controller.getClassDebriefFor(req(classId), res as unknown as Response);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(repo.forClass).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /debrief/class/:classId', () => {
+  // Runs the real router, so the test fails if the moderator guard is dropped.
+  async function get(url: string, affiliation: string, moderatorRows: unknown[]) {
+    const query = vi.fn(async () => [moderatorRows]);
+    const pool = { promise: () => ({ query }) } as unknown as Pool;
+    const prisma = {
+      users: { findMany: vi.fn(async () => [{ group_id: 1 }]) },
+      resume: { findMany: vi.fn(async () => []) },
+      interviewPage: { findMany: vi.fn(async () => []) },
+      interviewPopup: { findMany: vi.fn(async () => []) },
+      offers: { findMany: vi.fn(async () => []) },
+      candidates: { findMany: vi.fn(async () => []) },
+      resume_pdfs: { findMany: vi.fn(async () => []) },
+    };
+    const router = debriefRoutes(pool, prisma as unknown as PrismaDb);
+    const req = {
+      method: 'GET',
+      url,
+      isAuthenticated: () => true,
+      user: { email: 'prof@northeastern.edu', affiliation },
+    };
+    const done = new Promise<{ status: number; body: unknown }>((resolve) => {
+      let status = 200;
+      const res = {
+        status: (code: number) => {
+          status = code;
+          return res;
+        },
+        json: (body: unknown) => resolve({ status, body }),
+      };
+      router(req as never, res as never, () => resolve({ status: 404, body: null }));
+    });
+    return { ...(await done), query, prisma };
+  }
+
+  it("returns the class's debrief to a professor who teaches it", async () => {
+    const { status, body, prisma } = await get('/class/202', 'admin', [{ 1: 1 }]);
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ classId: 202, groups: [{ groupId: 1 }] });
+    expect(prisma.users.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { class: 202, affiliation: 'student' } })
+    );
+  });
+
+  it("blocks a professor from another professor's class", async () => {
+    const { status, prisma } = await get('/class/202', 'admin', []);
+    expect(status).toBe(403);
+    expect(prisma.users.findMany).not.toHaveBeenCalled();
+  });
+
+  it('blocks a student', async () => {
+    const { status, query } = await get('/class/202', 'student', [{ 1: 1 }]);
+    expect(status).toBe(403);
+    expect(query).not.toHaveBeenCalled();
   });
 });

@@ -1,11 +1,20 @@
 // Where each simulated student should end a run, and how long they "think".
 
-// Every gate counts only the members who have shown up (presentMembers in
-// api/src/config/socket.ts), so a group holding the dormant student finishes
-// like any other. The dormant student never logs in, so has no step at all.
+import { STUDENTS } from '../lib/roster.mjs';
+import { STEP_ORDER } from '../seed/scenarios.mjs';
+
+// Gates skip a student who never logs in but wait for one who is present, so
+// the straggler's group needs the teacher to force it past the barrier once.
+export const STRAGGLER = STUDENTS.find((s) => s.straggler);
+
 export function expectedStep(student) {
-  return student.group === null || student.dormant ? null : 'employer';
+  if (student.group === null) return null;
+  // Force-advance writes the step for the whole roster, absent students included.
+  if (student.dormant) return student.group === STRAGGLER.group ? 'res_2' : null;
+  return 'employer';
 }
+
+export const nextStep = (step) => STEP_ORDER[STEP_ORDER.indexOf(step) + 1];
 
 // An hour-long class, compressed. Ranges in ms.
 export const THINK = {
@@ -16,6 +25,9 @@ export const THINK = {
 
 // Students arrive over this window.
 export const LOGIN_SPREAD_MS = 20_000;
+
+// How long the teacher takes to notice a group that cannot move.
+export const TEACHER_NOTICE_MS = 5_000;
 
 // Waiting at one point longer than this counts as stuck.
 export const STUCK_MS = 180_000;

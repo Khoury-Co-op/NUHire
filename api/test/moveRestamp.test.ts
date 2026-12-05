@@ -15,47 +15,53 @@ const DB_NOW = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 
 const at = (minute: number) => new Date(Date.UTC(2026, 9, 1, 10, minute));
 
-function fakeDb() {
+// `existingClass` is the class the add-student existence check finds the
+// student in. Every other read comes back empty, and every write succeeds.
+function fakeDb(existingClass?: number) {
   const calls: string[] = [];
   const params: unknown[][] = [];
   const db = {
-    query: (sql: string, values: unknown[], cb: (err: null, result: unknown) => void) => {
-      calls.push(sql);
-      params.push(values);
-      cb(null, { affectedRows: 1 });
-    },
-    promise: () => ({ query: async () => [[]] }),
+    promise: () => ({
+      query: async (sql: string, values: unknown[]) => {
+        calls.push(sql);
+        params.push(values);
+        if (existingClass !== undefined && sql.startsWith('SELECT * FROM Users WHERE email')) {
+          return [[{ class: existingClass }]];
+        }
+        return [sql.startsWith('SELECT') ? [] : { affectedRows: 1 }];
+      },
+    }),
   } as unknown as Pool;
-  return { db, calls, params };
+  // The handler's own write, wherever it falls among the reads around it.
+  const write = (pattern: RegExp) => calls.findIndex((sql) => pattern.test(sql));
+  return { db, calls, params, write };
 }
 
-const io = { to: () => ({ emit: () => {} }) };
+const io = { to: () => ({ emit: () => {} }), fetchSockets: async () => [] };
 const res = { status: () => res, json: () => res } as unknown as Response;
 
 describe('moving a student re-stamps present_at', () => {
   it('on reassign', async () => {
-    const { db, calls, params } = fakeDb();
+    const { db, calls, params, write } = fakeDb();
     const body = { email: 's@x.edu', new_group_id: 2, class_id: 42 };
     await new GroupController(db, io).reassignStudent({ body } as AuthRequest, res);
-    expect(calls[0]).toMatch(/UPDATE Users SET group_id = \?/);
+    const update = write(/^UPDATE Users SET group_id = \?/);
+    expect(update).toBeGreaterThanOrEqual(0);
     // Restamped only if already present: a student who never showed up is still absent.
-    expect(calls[0]).toMatch(/present_at = IF\(present_at IS NULL, NULL, \?\)/);
+    expect(calls[update]).toMatch(/present_at = IF\(present_at IS NULL, NULL, \?\)/);
     // The new stamp is the API's time, in the placeholder after group_id.
-    expect(params[0]).toEqual([2, expect.stringMatching(DB_NOW), 's@x.edu', 42]);
+    expect(params[update]).toEqual([2, expect.stringMatching(DB_NOW), 's@x.edu', 42]);
   });
 
-  it('on adding an existing student to a new class', () => {
-    const { db, calls, params } = fakeDb();
+  it('on adding an existing student to a new class', async () => {
     // The existence check returns a row from another class.
-    db.query = ((sql: string, values: unknown[], cb: (e: null, r: unknown) => void) => {
-      calls.push(sql);
-      params.push(values);
-      cb(null, sql.startsWith('SELECT') ? [{ class: 7 }] : { affectedRows: 1 });
-    }) as unknown as Pool['query'];
+    const { db, calls, params, write } = fakeDb(7);
     const body = { email: 's@x.edu', class_id: 42, group_id: 2 };
-    new GroupController(db, io).addStudent({ body } as AuthRequest, res);
-    expect(calls[1]).toMatch(/SET class = \?, group_id = \?, present_at = IF/);
-    expect(params[1]).toEqual([42, 2, expect.stringMatching(DB_NOW), 's@x.edu']);
+    await new GroupController(db, io).addStudent({ body } as AuthRequest, res);
+    const update = write(/^UPDATE Users SET class = \?/);
+    expect(update).toBeGreaterThanOrEqual(0);
+    expect(calls[update]).toMatch(/SET class = \?, group_id = \?, present_at = IF/);
+    expect(params[update]).toEqual([42, 2, expect.stringMatching(DB_NOW), 's@x.edu']);
   });
 
   it('is what keeps the new group released', () => {

@@ -26,6 +26,9 @@ export const GROUP_WORK_TABLES = [
   { table: 'GroupConfirmations', classColumn: 'class', label: 'shortlist confirmations' },
   { table: 'Step_Completion', classColumn: 'class', label: 'step completions' },
   { table: 'Offers', classColumn: 'class_id', label: 'offers' },
+  // A decided round left behind keeps the group from voting again after its
+  // offer is gone. Ballots go with it through their foreign key.
+  { table: 'Group_Vote_Round', classColumn: 'class', label: 'group votes' },
 ] as const;
 
 type Queryable = PromisePool | PoolConnection;

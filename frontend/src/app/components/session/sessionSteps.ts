@@ -6,7 +6,7 @@ import { STEP_ORDER, STEP_TO_ROUTE } from '@/hooks/useProgress';
 // resume review until it is removed, and employer is what follows the final pick.
 export const SESSION_STAGES: { label: string; steps: Step[] }[] = [
   { label: 'Job description', steps: ['job_description'] },
-  { label: 'Resume review', steps: ['res_1', 'res_2'] },
+  { label: 'Resume screen', steps: ['res_1', 'res_2'] },
   { label: 'Interviews', steps: ['interview'] },
   { label: 'Final pick', steps: ['offer', 'employer'] },
 ];

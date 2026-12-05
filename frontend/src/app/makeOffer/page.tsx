@@ -2,14 +2,14 @@
 export const dynamic = 'force-dynamic';
 import { useState, useEffect, useRef } from 'react';
 import { useSocket } from '@/app/components/socketContext';
-import { STEP_TO_ROUTE, useProgress } from '@/hooks/useProgress';
+import { STEP_LABEL, STEP_TO_ROUTE, useProgress } from '@/hooks/useProgress';
 import Popup from '@/app/components/popup';
 import Instructions from '@/app/components/instructions';
 import { useProgressManager } from '@/app/components/progress';
 import { useAuth } from '@/app/components/AuthContext';
 import { useOfferGateReleased } from '@/hooks/useOfferGateReleased';
 import { useCurrentPage } from '@/hooks/useCurrentPage';
-import { PageLoader } from '@/app/components/spinner';
+import { PageLoader, Spinner } from '@/app/components/spinner';
 import {
   CURVEBALL_COLUMN,
   NO_SHOW_THRESHOLD,
@@ -828,7 +828,7 @@ export default function MakeOffer() {
               Make an Offer as a Group
             </h1>
             <div className="flex flex-col items-center justify-center py-12">
-              <div className="w-20 h-20 border-t-4 border-neu-red border-solid rounded-full animate-spin mb-6"></div>
+              <Spinner className="mb-6" />
               <p className="text-lg font-semibold text-black mb-2">Loading Candidate Offers...</p>
               <p className="text-sm text-gray-600">
                 Please wait while we fetch the candidate information
@@ -1077,7 +1077,7 @@ export default function MakeOffer() {
             }`}
             disabled={!acceptedOffer && !allRejected}
           >
-            Next: Employer Panel →
+            Next: {STEP_LABEL.employer} →
           </button>
         </div>
       </div>

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { stripContactInfo } from '../src/config/contactInfo';
+import { GeminiHttpError } from '../src/config/gemini';
 import { createGeminiClient, GEMINI_MODEL, GEMINI_URL } from '../src/config/geminiClient';
 import { SCREENER_REPLY_SCHEMA } from '../src/config/screenerPrompt';
 
@@ -65,6 +66,25 @@ describe('createGeminiClient', () => {
     const failure = client.generate('x', RESUME);
     await expect(failure).rejects.toThrow('Gemini answered HTTP 429');
     await expect(failure).rejects.not.toThrow('Built APIs');
+    await expect(failure).rejects.toBeInstanceOf(GeminiHttpError);
+    await expect(failure).rejects.toMatchObject({ status: 429, retryAfterMs: null });
+  });
+
+  it('passes on how long Retry-After asks us to wait, in seconds or as a date', async () => {
+    const now = Date.parse('2026-12-02T16:00:00Z');
+    const answer = (retryAfter: string) =>
+      createGeminiClient(
+        ENV,
+        vi.fn<typeof fetch>(
+          async () => new Response('{}', { status: 503, headers: { 'Retry-After': retryAfter } })
+        ),
+        () => now
+      ).generate('x', RESUME);
+
+    await expect(answer('12')).rejects.toMatchObject({ status: 503, retryAfterMs: 12_000 });
+    await expect(answer('Wed, 02 Dec 2026 16:00:05 GMT')).rejects.toMatchObject({
+      retryAfterMs: 5_000,
+    });
   });
 
   it('throws when the interaction did not complete or holds no text', async () => {

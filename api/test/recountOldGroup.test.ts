@@ -24,6 +24,7 @@ const GROUPS: Record<number, { members: Row[]; completions: Row[] }> = {
 
 function fakeDb(currentGroup: number | null) {
   const calls: Call[] = [];
+  const voteChecks: unknown[][] = [];
   const db = {
     query: (sql: string, params: unknown[], cb: (err: null, result: unknown) => void) => {
       calls.push({ sql, params });
@@ -35,18 +36,22 @@ function fakeDb(currentGroup: number | null) {
           calls.push({ sql, params });
           return [[{ group_id: currentGroup }]];
         }
+        if (sql.includes('FROM Group_Vote_Round')) {
+          voteChecks.push(params);
+          return [[]];
+        }
         const group = GROUPS[Number(params[0])] ?? { members: [], completions: [] };
         return [sql.includes('FROM Users') ? group.members : group.completions];
       },
     }),
   } as unknown as Pool;
-  return { db, calls };
+  return { db, calls, voteChecks };
 }
 
 function fakeIo() {
   const emits: { room: string; event: string }[] = [];
   const to = (room: string) => ({ emit: (event: string) => emits.push({ room, event }) });
-  return { io: { to } as unknown as SocketIOServer, emits };
+  return { io: { to, fetchSockets: async () => [] } as unknown as SocketIOServer, emits };
 }
 
 const res = { status: () => res, json: () => res } as unknown as Response;
@@ -62,6 +67,16 @@ describe('the group a student leaves is recounted', () => {
     new GroupController(db, io).reassignStudent({ body } as AuthRequest, res);
     await settle();
     expect(released(emits)).toEqual(['group_2_class_9001']);
+  });
+
+  it("re-checks both groups' votes, so a vote waiting only on the mover settles", async () => {
+    const { db, voteChecks } = fakeDb(2);
+    const { io } = fakeIo();
+    const body = { email: 's11@x.edu', new_group_id: 3, class_id: 9001 };
+    new GroupController(db, io).reassignStudent({ body } as AuthRequest, res);
+    await settle();
+    const groups = new Set(voteChecks.map(([classId, groupId]) => `${classId}:${groupId}`));
+    expect(groups).toEqual(new Set(['9001:2', '9001:3']));
   });
 
   it('releases the old group when its last unfinished member is deleted', async () => {

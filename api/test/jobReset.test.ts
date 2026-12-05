@@ -106,6 +106,19 @@ describe('updateJob (one group)', () => {
     expect(tableDeletes.some((c) => c.sql.includes('`Offers`'))).toBe(true);
     expect(deletes(calls).some((c) => c.sql.includes('FROM Notes'))).toBe(true);
   });
+
+  it('clears the group votes too, so a reset group can vote again', async () => {
+    const { db, calls } = fakeDb();
+    const { res } = fakeRes();
+    await new JobController(db, fakeIo().io, fakeScreens().screens).updateJob(
+      { body: { ...body, reset: true } } as AuthRequest,
+      res
+    );
+
+    const voteDelete = deletes(calls).find((c) => c.sql.includes('`Group_Vote_Round`'));
+    expect(voteDelete, 'no DELETE for Group_Vote_Round').toBeDefined();
+    expect(voteDelete!.params).toEqual([42, 3]);
+  });
 });
 
 describe('assignJobToAllGroups', () => {

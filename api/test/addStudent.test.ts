@@ -6,12 +6,16 @@ import type { AuthRequest } from '../src/models/AuthRequest';
 
 function setup(existingClass: number) {
   const calls: string[] = [];
+  // The existence check finds the student in existingClass. Anything else the
+  // handler or the barrier recount reads comes back empty.
   const db = {
-    query: (sql: string, _values: unknown[], cb: (err: null, result: unknown) => void) => {
-      calls.push(sql);
-      cb(null, sql.startsWith('SELECT') ? [{ class: existingClass }] : { affectedRows: 1 });
-    },
-    promise: () => ({ query: async () => [[]] }),
+    promise: () => ({
+      query: async (sql: string) => {
+        calls.push(sql);
+        if (sql.startsWith('SELECT * FROM Users WHERE email')) return [[{ class: existingClass }]];
+        return [sql.startsWith('SELECT') ? [] : { affectedRows: 1 }];
+      },
+    }),
   } as unknown as Pool;
 
   const emitted: string[] = [];
@@ -36,19 +40,19 @@ describe('adding a student who already exists', () => {
   it.each([
     ['as a string, the way ManageGroupsTab sends it', '42'],
     ['as a number', 42],
-  ])('refuses one already in the class, class_id %s', (_label, class_id) => {
+  ])('refuses one already in the class, class_id %s', async (_label, class_id) => {
     const { db, io, res, calls, emitted, sent } = setup(42);
     const body = { email: 's@x.edu', class_id, group_id: 2 };
-    new GroupController(db, io).addStudent({ body } as AuthRequest, res);
+    await new GroupController(db, io).addStudent({ body } as AuthRequest, res);
     expect(sent.status).toBe(409);
     expect(calls).toHaveLength(1);
     expect(emitted).toEqual([]);
   });
 
-  it('still moves one from another class', () => {
+  it('still moves one from another class', async () => {
     const { db, io, res, calls, sent } = setup(7);
     const body = { email: 's@x.edu', class_id: '42', group_id: 2 };
-    new GroupController(db, io).addStudent({ body } as AuthRequest, res);
+    await new GroupController(db, io).addStudent({ body } as AuthRequest, res);
     expect(calls[1]).toMatch(/^UPDATE Users SET class = \?/);
     expect(sent.body.action).toBe('updated');
   });
