@@ -43,18 +43,6 @@ start.** Those break in ways you won't see until a full class is on it.
 
 ## In progress
 
-### npm run all shows each local service in its own pane
-
-- **Who:** Audrey Ng
-- **What:** `npm run all` opens the local stack in `mprocs`, a terminal UI: one pane runs `docker compose up --watch` as before, and one pane per service shows only that service's logs.
-- **Why it matters:** `npm run all` interleaves four services' logs in one terminal, so the API error you are looking for scrolls past under Keycloak and MySQL output.
-- **Files:** `mprocs.yaml`, `.local/follow-logs.mjs`, `.local/README.md`, `package.json`, `package-lock.json`, `cspell.json`, `.gitignore`, `README.md`, `ONBOARDING.md`
-- **Touches auth / sockets / schema / deploy?** No. Local dev only, but it changes what everyone's `npm run all` looks like.
-- **Size:** hours
-- **Status:** in review
-- **Branch:** `audreyng/add-mprocs-tui`
-- **Linear:** none
-
 ### An API restart no longer strands the resume review
 
 - **Who:** Audrey
@@ -128,6 +116,18 @@ start.** Those break in ways you won't see until a full class is on it.
 ## Done
 
 _Move entries here when they merge or get dropped._
+
+### npm run all shows each local service in its own pane
+
+- **Who:** Audrey Ng
+- **What:** `npm run all` opens the local stack in `mprocs`, a terminal UI: one pane runs `docker compose up --watch` as before, and one pane per service shows only that service's logs.
+- **Why it matters:** `npm run all` interleaves four services' logs in one terminal, so the API error you are looking for scrolls past under Keycloak and MySQL output.
+- **Files:** `mprocs.yaml`, `.local/follow-logs.mjs`, `.local/README.md`, `package.json`, `package-lock.json`, `cspell.json`, `.gitignore`, `README.md`, `ONBOARDING.md`
+- **Touches auth / sockets / schema / deploy?** No. Local dev only, but it changes what everyone's `npm run all` looks like.
+- **Size:** hours
+- **Status:** merged 2026-12-05
+- **Branch:** [#202](https://github.com/Oasis-NEU/NUHire/pull/202)
+- **Linear:** none
 
 ### Readable hover on the navbar's Notes and Instructions buttons
 
