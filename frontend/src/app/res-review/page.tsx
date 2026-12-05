@@ -975,7 +975,7 @@ export default function ResumesPage() {
           >
             {disabled && totalDecisions === 10 ? (
               <span className="flex items-center">
-                <span className="w-4 h-4 mr-2 border-t-2 border-white border-solid rounded-full animate-spin"></span>
+                <Spinner size="sm" className="mr-2" />
                 Waiting for teammates...
               </span>
             ) : (
