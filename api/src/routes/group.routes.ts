@@ -27,7 +27,12 @@ export default (db: Pool, prisma: PrismaDb, io: SocketIOServer): Router => {
   // return every student's name and email.
   router.get('/', requireAdmin, groupController.getGroups);
   router.post('/create-groups', requireAdmin, groupController.createGroups);
-  router.get('/students-by-class/:classId', requireAdmin, rosterController.getStudentsByClass);
+  // Professors of this class only: the roster holds every student's email.
+  router.get(
+    '/students-by-class/:classId',
+    requireClassModerator(db, 'classId'),
+    rosterController.getStudentsByClass
+  );
   router.patch('/reassign-student', requireAdmin, groupController.reassignStudent);
   router.patch('/remove-from-group', requireAdmin, groupController.removeFromGroup);
   router.patch('/start-all-groups', requireAdmin, groupController.startAllGroups);

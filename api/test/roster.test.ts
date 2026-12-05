@@ -1,6 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
-import type { Response } from 'express';
-import type { DbClient } from '../src/config/database';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import express, { type Response } from 'express';
+import type { Server } from 'http';
+import type { AddressInfo } from 'net';
+import type { Pool } from 'mysql2';
+import type { Server as SocketIOServer } from 'socket.io';
+import type { DbClient, PrismaDb } from '../src/config/database';
+import groupRoutes from '../src/routes/group.routes';
+import type { User } from '../src/models/User';
 import { RosterController } from '../src/controller/roster.controller';
 import type { AuthRequest } from '../src/models/AuthRequest';
 import type { RosterStudent } from '../src/models/RosterStudent';
@@ -56,5 +62,45 @@ describe('getStudentsByClass', () => {
     await controller.getStudentsByClass(req('9001'), res as unknown as Response);
     expect(res.status).toHaveBeenCalledWith(500);
     expect(res.json).toHaveBeenCalledWith({ error: 'Failed to fetch students' });
+  });
+});
+
+describe('GET /groups/students-by-class/:classId', () => {
+  const PROF: Partial<User> = { id: 1, email: 'prof@example.test', affiliation: 'admin' };
+  const STUDENT: Partial<User> = { id: 2, email: 's@example.test', affiliation: 'student' };
+  let user: Partial<User> = PROF;
+  let teaches = true;
+  let server: Server;
+  let base: string;
+
+  beforeAll(async () => {
+    // The pool answers requireClassModerator's "does this professor teach it".
+    const db = {
+      promise: () => ({ query: async () => [teaches ? [{ 1: 1 }] : []] }),
+    } as unknown as Pool;
+    const prisma = { users: { findMany: async () => [] } } as unknown as PrismaDb;
+    const app = express();
+    app.use((req, _res, next) => {
+      Object.assign(req, { isAuthenticated: () => true, user });
+      next();
+    });
+    app.use('/groups', groupRoutes(db, prisma, {} as SocketIOServer));
+    server = app.listen(0);
+    await new Promise((resolve) => server.once('listening', resolve));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/groups`;
+  });
+
+  afterAll(() => new Promise((resolve) => server.close(resolve)));
+
+  const get = async () => (await fetch(`${base}/students-by-class/9001`)).status;
+
+  it("answers a professor of the class, and refuses another class's professor and a student", async () => {
+    user = PROF;
+    teaches = true;
+    expect(await get()).toBe(200);
+    teaches = false;
+    expect(await get()).toBe(403);
+    user = STUDENT;
+    expect(await get()).toBe(403);
   });
 });
