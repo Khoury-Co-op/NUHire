@@ -344,19 +344,26 @@ export class Student {
   }
 
   // interview-stage/page.tsx: rate the four candidates the group voted for most, wait for
-  // the whole group, Next. This page joins its room on mount only, not on
-  // reconnect.
+  // the whole group, Next. Like the page, it re-joins on every connect and
+  // re-reads the finished count, since a finish while it was down went to nobody.
   async interviews() {
     const { email, group_id, class: classId } = this.user;
     let finished = false;
     let moved = false;
-    const socket = this.open(
-      (s) => {
-        s.emit('joinGroup', this.room);
-        s.emit('studentOnline', { studentId: email });
-      },
-      { rejoin: false }
-    );
+    const readFinished = async () => {
+      const size = await this.groupSize();
+      const { finishedCount } = await this.call(
+        'GET',
+        '/interview/status/finished-count',
+        `/interview/status/finished-count?group_id=${group_id}&class_id=${classId}`
+      );
+      finished = finishedCount >= size;
+    };
+    const socket = this.open((s, reconnected) => {
+      s.emit('joinGroup', this.room);
+      s.emit('studentOnline', { studentId: email });
+      if (reconnected) readFinished();
+    });
     socket.on('interviewStatusUpdated', ({ count, total }) => {
       finished = count === total;
     });
@@ -377,13 +384,7 @@ export class Student {
         `/candidates/resume-with-file/${candidate}`
       );
     }
-    const size = await this.groupSize();
-    const { finishedCount } = await this.call(
-      'GET',
-      '/interview/status/finished-count',
-      `/interview/status/finished-count?group_id=${group_id}&class_id=${classId}`
-    );
-    finished = finishedCount >= size;
+    await readFinished();
     await this.currentPage('interviewpage');
 
     const rating = () => 1 + Math.floor(Math.random() * 10);
@@ -414,7 +415,7 @@ export class Student {
   // makeOffer/page.tsx: everyone confirms one candidate, the driver makes the
   // offer, the advisor answers. Returns whether the group got an answer.
   async makeOffer() {
-    const { id, email, group_id, class: classId } = this.user;
+    const { email, group_id, class: classId } = this.user;
     const tally = new Set();
     let answer = null;
     const socket = this.open((s) => s.emit('joinGroup', this.room));
@@ -456,13 +457,7 @@ export class Student {
 
     await think(THINK.click);
     socket.emit('checkint', { group_id: this.room, interview_number: candidateId, checked: true });
-    socket.emit('confirmOffer', {
-      groupId: group_id,
-      classId,
-      candidateId,
-      studentId: id,
-      roomId: this.room,
-    });
+    socket.emit('confirmOffer', { candidateId });
     if (this.drives) {
       await this.until(() => tally.size >= size, 'every member to confirm the offer');
       await this.call('POST', '/offers', '/offers', {

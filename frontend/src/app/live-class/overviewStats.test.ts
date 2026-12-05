@@ -75,8 +75,13 @@ describe('summarizeGroups', () => {
   });
 
   it('cannot unstick a group on a page that does not listen for the move', () => {
-    const [group] = summarizeGroups([student({ group_id: 1 })], { 1: 'offer' });
+    const [group] = summarizeGroups([student({ group_id: 1 })], { 1: 'job_description' });
     expect(group.canUnstick).toBe(false);
+  });
+
+  it('can unstick a group at make offer, which follows the move', () => {
+    const [group] = summarizeGroups([student({ group_id: 1 })], { 1: 'offer' });
+    expect(group.canUnstick).toBe(true);
   });
 
   it('sorts groups by number', () => {

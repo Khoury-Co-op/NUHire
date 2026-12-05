@@ -1,9 +1,12 @@
 // src/routes/group.routes.ts
 import { Router } from 'express';
 import { Pool } from 'mysql2';
+import { PrismaDb } from '../config/database';
 import { Server as SocketIOServer } from 'socket.io';
 import { GroupController } from '../controller/group.controller';
 import { CatchUpController } from '../controller/catchUp.controller';
+import { OfferGateController } from '../controller/offerGate.controller';
+import { createOfferGateRepository } from '../repository/offerGate.repository';
 import {
   requireAuth,
   requireAdmin,
@@ -11,10 +14,11 @@ import {
   requireStudent,
 } from '../middleware/auth.middleware';
 
-export default (db: Pool, io: SocketIOServer): Router => {
+export default (db: Pool, prisma: PrismaDb, io: SocketIOServer): Router => {
   const router = Router();
   const groupController = new GroupController(db, io);
   const catchUpController = new CatchUpController(db, io);
+  const offerGateController = new OfferGateController(createOfferGateRepository(prisma), io);
 
   // Advisor only: anything that changes the class, and the roster reads that
   // return every student's name and email.
@@ -32,6 +36,9 @@ export default (db: Pool, io: SocketIOServer): Router => {
   // group's progress, so a student able to call it could drag their own team
   // past a step they have not done.
   router.post('/force-advance', requireAdmin, groupController.forceAdvance);
+  // The same override for make offer's "everyone confirms" gate, which lets the
+  // group make its offer instead of moving it past the step.
+  router.post('/release-offer-gate', requireClassModerator(db), offerGateController.release);
   router.get('/live/:classId', requireClassModerator(db, 'classId'), groupController.getLiveClass);
 
   // Students read their own group's state from these.

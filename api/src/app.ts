@@ -190,7 +190,7 @@ export class App {
     this.app.use('/resume_pdf', resumePdfRoutes(this.db, this.prisma, this.screens));
     this.app.use('/interview', interviewRoutes(this.db, this.io));
     this.app.use('/jobs', jobRoutes(this.db, this.io, this.screens));
-    this.app.use('/groups', groupRoutes(this.db, this.io));
+    this.app.use('/groups', groupRoutes(this.db, this.prisma, this.io));
     this.app.use('/classes', classRoutes(this.db, this.prisma, this.io));
     this.app.use('/moderator', moderatorRoutes(this.db, this.prisma));
     this.app.use('/notes', noteRoutes(this.prisma));
