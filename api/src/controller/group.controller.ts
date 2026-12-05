@@ -164,20 +164,6 @@ export class GroupController {
     });
   };
 
-  getStudentsByClass = async (req: AuthRequest, res: Response): Promise<void> => {
-    const { classId } = req.params;
-
-    try {
-      const [students] = await this.db
-        .promise()
-        .query<RowDataPacket[]>('SELECT * FROM Users WHERE class = ?', [classId]);
-      res.json(students);
-    } catch (err) {
-      console.error('Error fetching students by class:', err);
-      res.status(500).json({ error: 'Failed to fetch students' });
-    }
-  };
-
   reassignStudent = async (req: AuthRequest, res: Response): Promise<void> => {
     const { email, new_group_id, class_id } = req.body;
 

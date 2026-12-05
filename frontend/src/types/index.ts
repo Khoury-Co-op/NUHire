@@ -30,7 +30,8 @@ export interface User {
   class: number;
 }
 
-/** A roster row from `/groups/students-by-class/:class`.
+/** A roster row from `/groups/students-by-class/:class`, which lists only
+ *  students, never the class's professor.
  *  `group_id` is nullable: `Users.group_id` has no NOT NULL and a student who
  *  is on the roster but not yet in a group comes back with null, which is what
  *  the admin UI shows as the "No Group" bucket. */
@@ -40,8 +41,6 @@ export interface Student {
   f_name: string;
   l_name: string;
   group_id: number | null;
-  class: number;
-  affiliation: Affiliation;
 }
 
 /** One team, as the admin UI assembles it: a `GroupsInfo` row plus the roster

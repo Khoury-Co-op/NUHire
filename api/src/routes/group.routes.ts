@@ -5,6 +5,8 @@ import { PrismaDb } from '../config/database';
 import { Server as SocketIOServer } from 'socket.io';
 import { GroupController } from '../controller/group.controller';
 import { CatchUpController } from '../controller/catchUp.controller';
+import { RosterController } from '../controller/roster.controller';
+import { createGroupsRepository } from '../repository/groups.repository';
 import { OfferGateController } from '../controller/offerGate.controller';
 import { createOfferGateRepository } from '../repository/offerGate.repository';
 import {
@@ -18,13 +20,19 @@ export default (db: Pool, prisma: PrismaDb, io: SocketIOServer): Router => {
   const router = Router();
   const groupController = new GroupController(db, io);
   const catchUpController = new CatchUpController(db, io);
+  const rosterController = new RosterController(createGroupsRepository(prisma));
   const offerGateController = new OfferGateController(createOfferGateRepository(prisma), io);
 
   // Advisor only: anything that changes the class, and the roster reads that
   // return every student's name and email.
   router.get('/', requireAdmin, groupController.getGroups);
   router.post('/create-groups', requireAdmin, groupController.createGroups);
-  router.get('/students-by-class/:classId', requireAdmin, groupController.getStudentsByClass);
+  // Professors of this class only: the roster holds every student's email.
+  router.get(
+    '/students-by-class/:classId',
+    requireClassModerator(db, 'classId'),
+    rosterController.getStudentsByClass
+  );
   router.patch('/reassign-student', requireAdmin, groupController.reassignStudent);
   router.patch('/remove-from-group', requireAdmin, groupController.removeFromGroup);
   router.patch('/start-all-groups', requireAdmin, groupController.startAllGroups);
