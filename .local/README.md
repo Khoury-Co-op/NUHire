@@ -30,7 +30,9 @@ show only that service's logs. A log pane waits for its service to start and
 keeps following when `--watch` recreates the container. Up and down pick a
 pane, `r` restarts it, `x` stops it and `z` zooms it. Ctrl+C or `q` stops
 everything. The panes are in [`mprocs.yaml`](../mprocs.yaml) at the repo root,
-and the log follower is [`follow-logs.mjs`](follow-logs.mjs).
+and the log follower is [`follow-logs.mjs`](follow-logs.mjs). mprocs needs a
+terminal, so from a script or an agent's shell `npm run all` runs the compose
+command on its own, with every service's output in one stream.
 
 In Docker the apps read the `.env.example` files directly, with
 `DATABASE_URL` pointed at `db:3306`, so there is nothing to copy first.
