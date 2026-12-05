@@ -2,14 +2,11 @@
 
 import { useState } from 'react';
 import { API_BASE_URL } from '@/lib/api';
-import type { ResumePdfWithCandidate } from '@/types';
+import { resumeName } from '@/lib/displayName';
 import { useAuth } from '@/app/components/AuthContext';
 import PanelMessage from '@/app/components/PanelMessage';
 import PdfPreview from '@/app/components/PdfPreview';
 import { useResumes } from '@/app/components/useResumes';
-
-const displayName = (resume: ResumePdfWithCandidate) =>
-  [resume.first_name, resume.last_name].filter(Boolean).join(' ') || resume.title;
 
 export default function ResumesTab() {
   const { user } = useAuth();
@@ -32,7 +29,7 @@ export default function ResumesTab() {
         >
           ‹ All resumes
         </button>
-        <PdfPreview key={url} url={url} title={displayName(selected)} />
+        <PdfPreview key={url} url={url} title={resumeName(selected)} />
       </div>
     );
   }
@@ -40,7 +37,7 @@ export default function ResumesTab() {
   return (
     <ul className="-mx-2 flex min-h-0 flex-col gap-1.5 overflow-y-auto">
       {resumes.map((resume) => {
-        const name = displayName(resume);
+        const name = resumeName(resume);
         return (
           <li key={resume.id}>
             <button

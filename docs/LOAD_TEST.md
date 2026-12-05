@@ -17,7 +17,8 @@ advisor through the activity at once, on the seeded class 9001:
    react at once (the burst).
 3. Job description, 10 resume votes, the barrier, four interview ratings, the offer, the advisor's answer.
 4. The advisor polls the live view every 10s like `/live-class`, accepts every
-   offer, and force-advances group 1 (the dormant student's) at each gate.
+   offer, and force-advances group 1 once, past the resume-review barrier its
+   straggler never finishes. Its dormant student never logs in, and no gate waits for them.
 
 The seed's messy cases are all in play. `--restart` crashes the API for 5s once
 half the class has finished resume review.
