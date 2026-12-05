@@ -34,7 +34,7 @@ interface SocketUser {
   id: number;
   email: string;
   affiliation: 'student' | 'admin' | 'none';
-  group_id?: number;
+  group_id?: number | null;
   class?: number;
 }
 
@@ -160,6 +160,40 @@ export async function moveStudentSockets(
     }
   } catch (err) {
     console.error(`Could not move the sockets of ${email} to group ${to} in ${classId}:`, err);
+  }
+}
+
+// The class-change twin of moveStudentSockets, for a student who joins another
+// class with a code. They arrive ungrouped, so there is no new room to join:
+// their sockets leave the old class's rooms, and the cached identity takes the
+// new class so `mayJoin` lets the page join where it now belongs.
+//
+// Never throws: the move is already saved, and the join must still answer.
+export async function moveStudentSocketsToClass(
+  io: SocketIOServer,
+  move: { email: string; from: { classId: number | null; groupId: number | null }; to: number }
+): Promise<void> {
+  const { email, from, to } = move;
+  try {
+    const sockets = await io.fetchSockets();
+    for (const socket of sockets) {
+      const user = socket.data.user as SocketUser | undefined;
+      if (user?.email !== email) continue;
+
+      if (from.classId !== null) {
+        if (from.groupId !== null) {
+          socket.leave(`group_${from.groupId}_class_${from.classId}`);
+          socket.leave(String(from.groupId));
+        }
+        socket.leave(`class_${from.classId}`);
+      }
+      user.class = to;
+      // null, as the session has it for an ungrouped student, so `mayJoin`
+      // builds the same room name the page asks for.
+      user.group_id = null;
+    }
+  } catch (err) {
+    console.error(`Could not move the sockets of ${email} to class ${to}:`, err);
   }
 }
 
