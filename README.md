@@ -56,6 +56,7 @@ Windows, Docker Desktop needs WSL2.
 ```bash
 git clone git@github.com:Oasis-NEU/NUHire.git
 cd NUHire
+npm install
 npm run all
 ```
 
