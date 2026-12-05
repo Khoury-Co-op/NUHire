@@ -79,6 +79,18 @@ export interface ClassOverview {
   resumes: ResumePdf[] | null;
 }
 
+/** One run of the activity in a class, as `GET /sessions/:classId` lists it.
+ *  A class has at most one live session. Dates are ISO strings. */
+export interface ClassSession {
+  id: number;
+  classId: number;
+  status: 'live' | 'ended';
+  mode: 'instructor' | 'self';
+  startedAt: string;
+  endedAt: string | null;
+  resultsReleasedAt: string | null;
+}
+
 /** A row of `Moderator`: one teacher on one class. `GET /moderator/crns` and
  *  `GET /moderator/classes-full/:email` return these. */
 export interface ClassModerator {
