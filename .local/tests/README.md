@@ -61,6 +61,11 @@ Class 9001 shares group numbers 1 and 2 with the class `.local/seed.sql` makes.
 That is useful: anything scoped by group alone and not by `(group_id, class)`
 will show up as two classes' students mixed together.
 
+The seed also saves three waiting-room facts for class 9001 through the API, as
+the advisor. `seed:check` uses them to check that a class comes from the session
+and not the URL: a student asking for class 1's facts gets class 9001's, and the
+advisor gets a 403 reading or saving class 1's, which they do not teach.
+
 The roster lives in one file, `lib/roster.mjs`. The seed, the wipe and the check
 all read it.
 
