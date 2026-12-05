@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Pool } from 'mysql2';
-import type { Response } from 'express';
 import type { PrismaDb } from '../src/config/database';
+import type { Response } from 'express';
 import { decidedShortlist } from '../src/config/groupVoteState';
 import { CandidateController } from '../src/controller/candidate.controller';
 import type { CandidateRepository } from '../src/repository/candidate.repository';
@@ -192,7 +192,13 @@ describe('GET /candidates/by-groups', () => {
 });
 
 describe('candidate routes', () => {
-  async function call(db: Pool, url: string, user: object, prisma = {} as PrismaDb) {
+  // requireClassModerator asks Prisma's Moderator table whether the caller teaches the class;
+  // `tables` adds what the handler itself reads.
+  async function call(db: Pool, url: string, user: object, teaches = false, tables = {}) {
+    const prisma = {
+      moderator: { findFirst: async () => (teaches ? { id: 1 } : null) },
+      ...tables,
+    } as unknown as PrismaDb;
     const router = candidateRoutes(db, prisma);
     const req = { method: 'GET', url, headers: {}, isAuthenticated: () => true, user };
     const res = { status: vi.fn(), json: vi.fn() };
@@ -221,28 +227,26 @@ describe('candidate routes', () => {
     ['a student', student],
     ['a professor who does not teach the class', professor],
   ])("refuses %s the class's candidates", async (_, user) => {
-    const { db } = fakeDb({ teaches: false });
+    const { db } = fakeDb();
     const findMany = vi.fn(async () => []);
-    const prisma = { resume: { findMany } } as unknown as PrismaDb;
-    const res = await call(db, '/by-class/101', user, prisma);
+    const res = await call(db, '/by-class/101', user, false, { resume: { findMany } });
     expect(res.status).toHaveBeenCalledWith(403);
     expect(findMany).not.toHaveBeenCalled();
   });
 
   it('answers a professor of the class its candidates', async () => {
-    const { db } = fakeDb({ teaches: true });
-    const prisma = {
+    const { db } = fakeDb();
+    const res = await call(db, '/by-class/101', professor, true, {
       resume: { findMany: async () => [] },
       candidates: { findMany: async () => [] },
-    } as unknown as PrismaDb;
-    const res = await call(db, '/by-class/101', professor, prisma);
+    });
     expect(res.status).not.toHaveBeenCalled();
     expect(res.json).toHaveBeenCalledWith([]);
   });
 
   it("refuses a professor a student's shortlist", async () => {
     const { db, query } = fakeDb({ teaches: true });
-    const res = await call(db, '/shortlist', professor);
+    const res = await call(db, '/shortlist', professor, true);
     expect(res.status).toHaveBeenCalledWith(403);
     expect(query).not.toHaveBeenCalled();
   });

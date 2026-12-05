@@ -1,9 +1,9 @@
 // src/middleware/auth.middleware.ts
 
 import { Response, NextFunction } from 'express';
-import { Pool, RowDataPacket } from 'mysql2';
 import { AuthRequest } from '../models/AuthRequest';
 import { isAdmin } from '../models/User';
+import { ModeratorRepository } from '../repository/moderator.repository';
 
 export const requireAuth = (req: AuthRequest, res: Response, next: NextFunction): void => {
   if (!req.isAuthenticated || !req.isAuthenticated()) {
@@ -31,7 +31,7 @@ export const requireAdmin = (req: AuthRequest, res: Response, next: NextFunction
 // Moderator row with their email). requireAdmin alone lets any professor read
 // any section's students. Use this on admin routes that take a class id.
 export const requireClassModerator =
-  (db: Pool, param = 'class_id') =>
+  (moderators: ModeratorRepository, param = 'class_id') =>
   (req: AuthRequest, res: Response, next: NextFunction): void => {
     requireAdmin(req, res, async () => {
       const crn = Number(req.params[param] ?? req.body?.[param]);
@@ -40,13 +40,10 @@ export const requireClassModerator =
         return;
       }
       try {
-        const [rows] = await db
-          .promise()
-          .query<RowDataPacket[]>(
-            'SELECT 1 FROM Moderator WHERE crn = ? AND admin_email = ? LIMIT 1',
-            [crn, req.user?.email]
-          );
-        if (rows.length === 0) {
+        // Without an email there is nothing to match; asking anyway would drop
+        // the filter in Prisma and match whoever teaches the class.
+        const email = req.user?.email;
+        if (!email || !(await moderators.teaches(email, crn))) {
           res.status(403).json({ error: 'Forbidden: not your class' });
           return;
         }
@@ -62,7 +59,7 @@ export const requireClassModerator =
 // only for their own class and group, as their session has them, since the
 // params are client-supplied. A professor passes only for a class they teach.
 export const requireGroupMember =
-  (db: Pool) =>
+  (moderators: ModeratorRepository) =>
   (req: AuthRequest, res: Response, next: NextFunction): void => {
     requireAuth(req, res, () => {
       const classId = Number(req.params.classId);
@@ -77,7 +74,7 @@ export const requireGroupMember =
         return;
       }
       if (isAdmin(req.user)) {
-        requireClassModerator(db, 'classId')(req, res, next);
+        requireClassModerator(moderators, 'classId')(req, res, next);
         return;
       }
       if (req.user?.class !== classId || req.user?.group_id !== groupId) {

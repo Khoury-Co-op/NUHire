@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Response } from 'express';
-import type { Pool } from 'mysql2';
 import type { Server as SocketIOServer } from 'socket.io';
 import type { PrismaDb } from '../src/config/database';
 import { Prisma } from '../src/generated/prisma/client';
@@ -306,10 +305,8 @@ describe('step reset routes', () => {
     ['GET', '/101/3/interview'],
     ['POST', '/101/3/interview'],
   ])('%s %s refuses a professor who does not teach the class', async (method, url) => {
-    const query = vi.fn(async () => [[]]);
-    const db = { promise: () => ({ query }) } as unknown as Pool;
-    const prisma = fakePrisma(['interview']);
-    const router = stepResetRoutes(db, prisma as unknown as PrismaDb, fakeIo().io);
+    const prisma = { ...fakePrisma(['interview']), moderator: { findFirst: async () => null } };
+    const router = stepResetRoutes(prisma as unknown as PrismaDb, fakeIo().io);
     const res = { status: vi.fn(), json: vi.fn() };
     res.status.mockReturnValue(res);
     await new Promise<void>((resolve) => {

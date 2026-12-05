@@ -2,8 +2,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import express from 'express';
 import type { Server } from 'http';
 import type { AddressInfo } from 'net';
-import type { Pool } from 'mysql2';
 import type { PrismaDb } from '../src/config/database';
+import type { ModeratorRepository } from '../src/repository/moderator.repository';
 import { stripContactInfo } from '../src/config/contactInfo';
 import { NORTH_AMERICAN_PHONE } from '../src/config/contactPatterns';
 import { extractPdfText } from '../src/config/pdfText';
@@ -93,9 +93,7 @@ describe('POST /resume_pdf/sample-pack', () => {
   let url: string;
 
   beforeAll(async () => {
-    const db = {
-      promise: () => ({ query: async () => [teaches ? [{ 1: 1 }] : []] }),
-    } as unknown as Pool;
+    const moderators: ModeratorRepository = { teaches: async () => teaches };
     const controller = new ResumePackController({ load, preview }, fake.screens, readText);
     const app = express();
     app.use(express.json());
@@ -103,8 +101,8 @@ describe('POST /resume_pdf/sample-pack', () => {
       Object.assign(req, { isAuthenticated: () => true, user });
       next();
     });
-    app.post('/sample-pack', requireClassModerator(db), controller.load);
-    app.get('/sample-pack/:class_id', requireClassModerator(db), controller.preview);
+    app.post('/sample-pack', requireClassModerator(moderators), controller.load);
+    app.get('/sample-pack/:class_id', requireClassModerator(moderators), controller.preview);
     server = app.listen(0);
     await new Promise((resolve) => server.once('listening', resolve));
     url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/sample-pack`;
