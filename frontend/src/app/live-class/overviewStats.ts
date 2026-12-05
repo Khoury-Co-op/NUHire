@@ -21,14 +21,13 @@ export const progressOf = (step: Step | null): number =>
   Math.max(0, STEP_ORDER.indexOf(step ?? 'none')) / (STEP_ORDER.length - 1);
 
 // The gates saved server-side. Offer confirmations live only in the browser.
-const GATE_FIELD: Partial<Record<Step, 'review_completed_at' | 'confirmed_at'>> = {
+const GATE_FIELD: Partial<Record<Step, 'review_completed_at'>> = {
   res_1: 'review_completed_at',
-  res_2: 'confirmed_at',
 };
 
 // Only these pages listen for moveGroup. Anywhere else force-advance writes the
 // rows but nobody's screen moves, so unsticking would report a fake success.
-export const UNSTICK_STEPS: Step[] = ['res_1', 'res_2', 'interview', 'offer'];
+export const UNSTICK_STEPS: Step[] = ['res_1', 'interview', 'offer'];
 
 export const nextStepOf = (step: Step | undefined): Step | undefined =>
   step ? (STEP_ORDER[STEP_ORDER.indexOf(step) + 1] as Step | undefined) : undefined;

@@ -154,11 +154,15 @@ export async function firstRoundOptions(
   return left;
 }
 
-// The resumes a group shortlisted: what its resume vote decided, or, for a
-// group that never held one, the shortlist checkboxes (`Resume`.`checked`).
-// The final pick is a vote between these. OAS-366 should take the interview
-// candidates from here too, rather than reading `checked` itself, and then
-// drop the checkbox fallback.
+// How many candidates a group interviews when no resume vote decided them.
+const SHORTLIST_SIZE = 4;
+
+// The resumes a group shortlisted: the ones its interviews and its final pick
+// are between. What its resume vote decided, or, for a group that never held
+// one, the four resumes its members voted yes on most in their own reviews.
+// Every resume in the class is ranked, not only the ones someone said yes to,
+// so a group that turned down almost everything still has four to interview,
+// and a tie goes to the lower id so every member sees the same four.
 export async function decidedShortlist(
   db: Pool,
   classId: number,
@@ -173,14 +177,17 @@ export async function decidedShortlist(
     return decided;
   }
   const [rows] = await db.promise().query<RowDataPacket[]>(
-    `SELECT resume_number FROM Resume
-      WHERE group_id = ? AND class = ?
-      GROUP BY resume_number
-     HAVING MAX(checked) = 1
-      ORDER BY resume_number`,
-    [groupId, classId]
+    `SELECT p.id
+       FROM Resume_pdfs p
+       LEFT JOIN Resume r
+         ON r.resume_number = p.id AND r.group_id = ? AND r.class = ? AND r.vote = 'yes'
+      WHERE p.class_id = ?
+      GROUP BY p.id
+      ORDER BY COUNT(r.id) DESC, p.id
+      LIMIT ?`,
+    [groupId, classId, classId, SHORTLIST_SIZE]
   );
-  return rows.map((row) => Number(row.resume_number));
+  return rows.map((row) => Number(row.id));
 }
 
 // The vote as the group page shows it.

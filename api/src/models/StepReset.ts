@@ -6,7 +6,6 @@ import { STEP_ORDER } from '../config/steps';
  */
 export const RESETTABLE_STEPS = [
   'res_1',
-  'res_2',
   'interview',
   'offer',
 ] as const satisfies readonly (typeof STEP_ORDER)[number][];

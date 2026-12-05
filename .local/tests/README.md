@@ -84,7 +84,7 @@ plan in `seed/scenarios.mjs`.
 | `fresh` (default)   | Job assigned, no group started. Students sit on `/waitingGroup`.                                                                  |
 | `mid-resume-review` | Everyone is partway through the 10 resumes. No group has finished.                                                                |
 | `waiting-on-group`  | Group 2 waits at the resume barrier at 3 of 4, group 8 at 2 of 4, and groups 1 and 3 to 7 are through it.                         |
-| `interview-stage`   | Groups 2 to 8 shortlisted four resumes and are partway through rating interviews. Group 1 has not moved.                          |
+| `interview-stage`   | Groups 2 to 8 are partway through rating the four resumes they voted for most. Group 1 has not moved.                             |
 | `offers-pending`    | Groups 2 to 8 finished their interviews. Groups 2 to 6 have a pending offer, groups 7 and 8 are still deciding. Group 1 as above. |
 
 Group 1 is the absent student the seed exists to reproduce. The seed marks

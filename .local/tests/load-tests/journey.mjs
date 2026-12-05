@@ -10,7 +10,7 @@ export const STRAGGLER = STUDENTS.find((s) => s.straggler);
 export function expectedStep(student) {
   if (student.group === null) return null;
   // Force-advance writes the step for the whole roster, absent students included.
-  if (student.dormant) return student.group === STRAGGLER.group ? 'res_2' : null;
+  if (student.dormant) return student.group === STRAGGLER.group ? 'interview' : null;
   return 'employer';
 }
 

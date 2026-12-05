@@ -307,30 +307,10 @@ model Group_Vote_Round {
   @@unique([class, group_id, kind, attempt, round], map: "uniq_group_vote_round")
 }
 
-enum Progress_step {
-  none
-  job_description
-  res_1
-  res_2
-  interview
-  offer
-  employer
-}
-
 enum Offers_status {
   pending
   accepted
   rejected
-}
-
-enum Step_Completion_step {
-  none
-  job_description
-  res_1
-  res_2
-  interview
-  offer
-  employer
 }
 
 enum Users_affiliation {
@@ -343,15 +323,6 @@ enum Resume_vote {
   yes
   no
   unanswered
-}
-
-enum Users_current_page {
-  dashboard
-  resumepage
-  resumepage2
-  jobdes
-  interviewpage
-  makeofferpage
 }
 
 enum Screening_Results_status {
@@ -391,4 +362,30 @@ enum Group_Vote_Round_status {
 enum Group_Vote_Round_decided_by {
   majority
   professor
+}
+
+enum Progress_step {
+  none
+  job_description
+  res_1
+  interview
+  offer
+  employer
+}
+
+enum Step_Completion_step {
+  none
+  job_description
+  res_1
+  interview
+  offer
+  employer
+}
+
+enum Users_current_page {
+  dashboard
+  resumepage
+  jobdes
+  interviewpage
+  makeofferpage
 }

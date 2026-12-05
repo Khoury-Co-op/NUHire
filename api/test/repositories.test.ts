@@ -370,7 +370,7 @@ describe('screening repository: whether a student has finished their own review'
   });
 
   it('is true when Progress in this class and group is past the review', async () => {
-    for (const step of ['res_2', 'interview', 'offer', 'employer']) {
+    for (const step of ['interview', 'offer', 'employer']) {
       const { screening } = withProgress(null, { crn: 101, group_id: 3, step });
       expect(await screening.finishedOwnReview(GROUP, STUDENT)).toBe(true);
     }

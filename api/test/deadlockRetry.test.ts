@@ -4,6 +4,7 @@ import type { Response } from 'express';
 import { retryOnDeadlock } from '../src/config/database';
 import { ResumeController } from '../src/controller/resume.controller';
 import type { AuthRequest } from '../src/models/AuthRequest';
+import { fakeScreens } from './fakeScreens';
 
 // Two teammates voting on one resume at once deadlocked the vote upsert. The
 // loser got a 500, and in the load test its group waited at the resume barrier
@@ -59,8 +60,6 @@ describe('submitVote under a deadlock', () => {
         },
       }),
     } as unknown as Pool;
-    const emits: string[] = [];
-    const io = { to: () => ({ emit: (event: string) => emits.push(event) }) };
     const out: { status: number; body?: unknown } = { status: 200 };
     const res = {
       status(code: number) {
@@ -73,7 +72,7 @@ describe('submitVote under a deadlock', () => {
       },
     } as unknown as Response;
 
-    await new ResumeController(db, io).submitVote(
+    await new ResumeController(db, fakeScreens().screens).submitVote(
       {
         body: {
           student_id: 9,
@@ -89,6 +88,5 @@ describe('submitVote under a deadlock', () => {
 
     expect(out.status).toBe(200);
     expect(inserts).toBe(2);
-    expect(emits).toEqual(['voteUpdated']);
   });
 });

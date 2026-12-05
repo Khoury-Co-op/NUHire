@@ -22,7 +22,7 @@ export default function GroupWait({ released, leaving, onContinue }: Props) {
             <h2 className="text-2xl font-bold text-gray-800">Your group is done</h2>
             <p className="text-base text-gray-600">Everyone has made their calls.</p>
             <Button busy={leaving} onClick={onContinue}>
-              Continue to the group shortlist
+              Continue to interviews
             </Button>
           </>
         ) : (

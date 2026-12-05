@@ -114,12 +114,8 @@ export interface Note {
   created_at?: string;
 }
 
-/** A row of `Resume`: one student's vote on one resume.
- *  `checked` is the GROUP's shortlist, not this student's — the `check` socket
- *  handler writes it to every member row for the same
- *  (group_id, class, resume_number). Read it with MAX(checked) GROUP BY
- *  resume_number; off a single row, a student who votes after the group
- *  shortlisted a resume unticks it for everyone. */
+/** A row of `Resume`: one student's vote on one resume. The group's interview
+ *  candidates are ranked from these votes by `GET /candidates/shortlist`. */
 export interface Resume {
   student_id: number;
   group_id: number;
@@ -127,7 +123,6 @@ export interface Resume {
   timespent: number;
   resume_number: number;
   vote: 'yes' | 'no' | 'unanswered';
-  checked: DbBool;
 }
 
 /** A row of `InterviewPage`: one student's ratings of one candidate.
@@ -251,8 +246,7 @@ export interface AcceptedOffer {
 }
 
 /** `Progress.step`, an ENUM. */
-export type Step =
-  'none' | 'job_description' | 'res_1' | 'res_2' | 'interview' | 'offer' | 'employer';
+export type Step = 'none' | 'job_description' | 'res_1' | 'interview' | 'offer' | 'employer';
 
 /** A roster row from `/groups/live/:classId`. */
 export type LiveStudent = Pick<Student, 'id' | 'email' | 'f_name' | 'l_name'> & {
@@ -262,7 +256,6 @@ export type LiveStudent = Pick<Student, 'id' | 'email' | 'f_name' | 'l_name'> & 
   present_at: string | null;
   step: Step | null;
   review_completed_at: string | null;
-  confirmed_at: string | null;
   online: boolean;
 };
 

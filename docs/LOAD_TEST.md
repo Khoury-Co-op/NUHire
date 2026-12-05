@@ -15,8 +15,7 @@ advisor through the activity at once, on the seeded class 9001:
 1. Logins spread over 20s through the real Keycloak page, then `/waitingGroup`.
 2. The advisor starts every group in one request, and all 28 grouped students
    react at once (the burst).
-3. Job description, 10 resume votes, the barrier, shortlist and confirmations,
-   four interview ratings, the offer, the advisor's answer.
+3. Job description, 10 resume votes, the barrier, four interview ratings, the offer, the advisor's answer.
 4. The advisor polls the live view every 10s like `/live-class`, accepts every
    offer, and force-advances group 1 once, past the resume-review barrier its
    straggler never finishes. Its dormant student never logs in, and no gate waits for them.

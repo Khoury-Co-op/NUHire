@@ -106,7 +106,7 @@ const ScreenerResults = () => {
             </h1>
             <p className="max-w-[70ch] text-[0.9375rem] leading-6 text-gray-600">
               What the screener found for each job in your class. Students see a job’s results from
-              the group review on, after their own votes.
+              interviews on, after their own votes.
             </p>
           </div>
           {classes.length > 0 && (

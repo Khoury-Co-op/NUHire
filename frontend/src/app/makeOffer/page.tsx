@@ -849,7 +849,7 @@ export default function MakeOffer() {
           instructions={offerInstructions}
           onDismiss={() => setShowInstructions(false)}
           title="Offer Instructions"
-          progress={4}
+          progress={3}
         />
       )}
 

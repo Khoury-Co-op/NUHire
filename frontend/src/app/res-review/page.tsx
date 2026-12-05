@@ -26,6 +26,7 @@ import ResumeList from '@/app/components/resumeReview/ResumeList';
 import DecisionPanel from '@/app/components/resumeReview/DecisionPanel';
 import QualificationsCard from '@/app/components/resumeReview/QualificationsCard';
 import GroupWait from '@/app/components/resumeReview/GroupWait';
+import type { Step } from '@/types';
 
 const INSTRUCTIONS = [
   'Read each resume and decide whether to advance or reject the candidate.',
@@ -34,6 +35,9 @@ const INSTRUCTIONS = [
   'You have to wait for the rest of your group to finish before moving on.',
   'Your calls are one of the things your group weighs when it makes its final pick.',
 ];
+
+// Where the group goes once every member has finished their own review.
+const NEXT_STEP: Step = 'interview';
 
 const STAGE_NUMBER = SESSION_STAGES.findIndex((stage) => stage.steps.includes('res_1')) + 1;
 
@@ -127,12 +131,12 @@ export default function ResumesPage() {
     setLeaving(true);
     // Navigate even if the write failed, so the student is not stranded here.
     try {
-      await updateProgress(user, 'res_2');
+      await updateProgress(user, NEXT_STEP);
     } catch (err) {
       console.error('Error updating progress after resume review:', err);
     }
-    localStorage.setItem('progress', 'res_2');
-    window.location.href = STEP_TO_ROUTE.res_2;
+    localStorage.setItem('progress', NEXT_STEP);
+    window.location.href = STEP_TO_ROUTE[NEXT_STEP];
   };
 
   const continueToGroup = () => {
@@ -140,7 +144,7 @@ export default function ResumesPage() {
     socket.emit('moveGroup', {
       groupId: user.group_id,
       classId: user.class,
-      targetPage: STEP_TO_ROUTE.res_2,
+      targetPage: STEP_TO_ROUTE[NEXT_STEP],
     });
     goToGroupStep();
   };
@@ -160,7 +164,7 @@ export default function ResumesPage() {
       if (
         groupId === user.group_id &&
         classId === user.class &&
-        targetPage === STEP_TO_ROUTE.res_2
+        targetPage === STEP_TO_ROUTE[NEXT_STEP]
       ) {
         goToGroupStep();
       }

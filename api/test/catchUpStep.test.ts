@@ -12,8 +12,8 @@ describe('catchUpStep', () => {
   });
 
   it('skips the solo review once the group is through it', () => {
-    // Everyone else finished, but nobody has clicked on to the group review yet.
-    expect(catchUpStep(['res_1', 'res_1', 'res_1'], 'none', true)).toBe('res_2');
+    // Everyone else finished, but nobody has clicked on to the interviews yet.
+    expect(catchUpStep(['res_1', 'res_1', 'res_1'], 'none', true)).toBe('interview');
   });
 
   it('joins the group at its slowest member', () => {
@@ -23,10 +23,10 @@ describe('catchUpStep', () => {
   });
 
   it('offers nothing to a student already level with the group', () => {
-    expect(catchUpStep(['res_2', 'res_2'], 'res_2', true)).toBeNull();
+    expect(catchUpStep(['interview', 'interview'], 'interview', true)).toBeNull();
   });
 
   it('never moves a student backwards', () => {
-    expect(catchUpStep(['res_2', 'res_2'], 'interview', true)).toBeNull();
+    expect(catchUpStep(['interview', 'interview'], 'offer', true)).toBeNull();
   });
 });

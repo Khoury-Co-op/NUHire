@@ -1,18 +1,15 @@
 import { Response } from 'express';
 import { AuthRequest } from '../models/AuthRequest';
-import { Pool, RowDataPacket } from 'mysql2';
-import { Server as SocketIOServer } from 'socket.io';
-import { retryOnDeadlock } from '../config/database';
+import { Pool } from 'mysql2';
 import fs from 'fs';
 import path from 'path';
 import { extractPdfText } from '../config/pdfText';
 import { queueScreens, Screens } from '../config/screeningQueue';
-import { dbErrorStatus } from '../config/database';
+import { dbErrorStatus, retryOnDeadlock } from '../config/database';
 
 export class ResumeController {
   constructor(
     private db: Pool,
-    private io: SocketIOServer,
     private screens: Screens
   ) {}
 
@@ -66,50 +63,20 @@ export class ResumeController {
     }
 
     try {
-      const promiseDb = this.db.promise();
-
-      // The old vote goes out with the socket event.
-      const [previous] = await promiseDb.query<(RowDataPacket & { vote: string })[]>(
-        'SELECT vote FROM Resume WHERE student_id = ? AND resume_number = ? AND group_id = ? AND class = ?',
-        [student_id, resume_number, group_id, classId]
-      );
-      const oldVote = previous.length > 0 ? previous[0].vote : 'unanswered';
-
-      // `checked` is the group's shortlist flag, kept on every vote row. A new
-      // row takes the group's current value in the same statement; at the
-      // column default of 0, a teammate voting after the shortlist un-ticked
-      // the resume for the whole group. A re-vote leaves its row's flag alone.
+      // Two members voting at once can still be picked as a deadlock victim;
+      // the upsert is safe to run again.
       await retryOnDeadlock(() =>
-        promiseDb.query(
-          `INSERT INTO Resume (student_id, group_id, class, timespent, resume_number, vote, checked)
-          SELECT ?, ?, ?, ?, ?, ?, COALESCE(MAX(checked), 0)
-          FROM Resume WHERE group_id = ? AND class = ? AND resume_number = ?
-          ON DUPLICATE KEY UPDATE timespent = VALUES(timespent), vote = VALUES(vote);`,
-          [
-            student_id,
-            group_id,
-            classId,
-            timespent,
-            resume_number,
-            vote,
-            group_id,
-            classId,
-            resume_number,
-          ]
+        this.db.promise().query(
+          `INSERT INTO Resume (student_id, group_id, class, timespent, resume_number, vote)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE timespent = VALUES(timespent), vote = VALUES(vote)`,
+          [student_id, group_id, classId, timespent, resume_number, vote]
         )
       );
-
-      this.io.to(`group_${group_id}_class_${classId}`).emit('voteUpdated', {
-        resume_number,
-        oldVote,
-        newVote: vote,
-        student_id,
-      });
-
       res.status(200).json({ message: 'Resume review updated successfully' });
     } catch (err) {
       console.error('Error saving vote:', err);
-      res.status(500).json({ error: 'Database error' });
+      res.status(dbErrorStatus(err)).json({ error: 'Database error' });
     }
   };
 
@@ -122,37 +89,6 @@ export class ResumeController {
         return;
       }
       res.json(results);
-    });
-  };
-
-  getResumesByGroup = (req: AuthRequest, res: Response): void => {
-    const { group_id } = req.params;
-    const { class: studentClass } = req.query;
-
-    if (!studentClass) {
-      res.status(400).json({ error: 'class query parameter is required' });
-      return;
-    }
-
-    // Every member's vote row, not merged per resume.
-    const getVotesQuery = `
-      SELECT 
-        res.resume_number,
-        res.vote,
-        res.checked
-      FROM Resume res
-      JOIN Users u ON res.student_id = u.id
-      WHERE res.group_id = ? AND u.class = ?
-    `;
-
-    this.db.query(getVotesQuery, [group_id, studentClass], (err, votes: any[]) => {
-      if (err) {
-        console.error('Error fetching votes:', err);
-        res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch votes' });
-        return;
-      }
-
-      res.json(votes);
     });
   };
 

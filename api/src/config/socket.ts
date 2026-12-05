@@ -49,7 +49,7 @@ interface SocketStudent {
 }
 
 // The only barrier the class waits on today: every member of a group must
-// finish their own resume review before res-review-group opens. Spelled with
+// finish their own resume review before interviews open. Spelled with
 // the `Progress`.`step` vocabulary because `Step_Completion`.`step` stores it,
 // and a second spelling would record a completion nobody looks for.
 export const RES_REVIEW_BARRIER_STEP = 'res_1';
@@ -551,16 +551,6 @@ export function initializeSocketHandlers(io: SocketIOServer, db: Pool): Record<s
     on('joinClass', ({ classId }: { classId: number }) => {
       if (!mayJoin(`class_${classId}`)) return;
       socket.join(`class_${classId}`);
-    });
-
-    onStudent<SocketEvents['check']>('check', async ({ resume_number, checked }, student) => {
-      await db
-        .promise()
-        .query(
-          'UPDATE Resume SET `checked` = ? WHERE group_id = ? AND class = ? AND resume_number = ?',
-          [checked, student.groupId, student.classId, resume_number]
-        );
-      io.to(student.room).emit('checkboxUpdated', { resume_number, checked });
     });
 
     // A ballot in the sender's own group's vote. A refusal goes back to the
