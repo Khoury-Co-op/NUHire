@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { API_BASE_URL } from '@/lib/api';
 
 export type JoinClassResult =
@@ -37,8 +37,13 @@ export const useJoinClass = (onJoined: () => Promise<void>) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmMessage, setConfirmMessage] = useState<string | null>(null);
+  // Enter still submits the form while the button is disabled, and `busy`
+  // only updates on the next render, so a double press needs a ref.
+  const inFlight = useRef(false);
 
   const submit = async (confirm = false) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setError(null);
     setConfirmMessage(null);
@@ -53,6 +58,7 @@ export const useJoinClass = (onJoined: () => Promise<void>) => {
         setError(result.message);
       }
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   };
