@@ -8,6 +8,7 @@ import {
   normalizeClassCode,
 } from '../src/config/classCode';
 import type { PrismaDb } from '../src/config/database';
+import type { ModeratorRepository } from '../src/repository/moderator.repository';
 import { ClassCodeController } from '../src/controller/classCode.controller';
 import { requireClassModerator } from '../src/middleware/auth.middleware';
 import type { AuthRequest } from '../src/models/AuthRequest';
@@ -256,9 +257,7 @@ describe('professor code endpoints', () => {
 
   it('only a professor who teaches the class gets past the route guard', async () => {
     const guard = async (affiliation: string, moderatorRows: unknown[]) => {
-      const db = {
-        promise: () => ({ query: async () => [moderatorRows] }),
-      } as unknown as Pool;
+      const moderators: ModeratorRepository = { teaches: async () => moderatorRows.length > 0 };
       const { res, out } = fakeRes();
       const next = vi.fn() as unknown as NextFunction;
       const req = {
@@ -266,7 +265,7 @@ describe('professor code endpoints', () => {
         user: { email: 'prof@northeastern.edu', affiliation },
         params: { class_id: '202' },
       } as unknown as AuthRequest;
-      requireClassModerator(db)(req, res, next);
+      requireClassModerator(moderators)(req, res, next);
       await new Promise((resolve) => setImmediate(resolve));
       return { next, out };
     };

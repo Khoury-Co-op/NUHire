@@ -15,6 +15,7 @@ import {
   requireClassModerator,
   requireStudent,
 } from '../middleware/auth.middleware';
+import { createModeratorRepository } from '../repository/moderator.repository';
 
 export default (db: Pool, prisma: PrismaDb, io: SocketIOServer): Router => {
   const router = Router();
@@ -30,7 +31,7 @@ export default (db: Pool, prisma: PrismaDb, io: SocketIOServer): Router => {
   // Professors of this class only: the roster holds every student's email.
   router.get(
     '/students-by-class/:classId',
-    requireClassModerator(db, 'classId'),
+    requireClassModerator(createModeratorRepository(prisma), 'classId'),
     rosterController.getStudentsByClass
   );
   router.patch('/reassign-student', requireAdmin, groupController.reassignStudent);
@@ -46,8 +47,16 @@ export default (db: Pool, prisma: PrismaDb, io: SocketIOServer): Router => {
   router.post('/force-advance', requireAdmin, groupController.forceAdvance);
   // The same override for make offer's "everyone confirms" gate, which lets the
   // group make its offer instead of moving it past the step.
-  router.post('/release-offer-gate', requireClassModerator(db), offerGateController.release);
-  router.get('/live/:classId', requireClassModerator(db, 'classId'), groupController.getLiveClass);
+  router.post(
+    '/release-offer-gate',
+    requireClassModerator(createModeratorRepository(prisma)),
+    offerGateController.release
+  );
+  router.get(
+    '/live/:classId',
+    requireClassModerator(createModeratorRepository(prisma), 'classId'),
+    groupController.getLiveClass
+  );
 
   // Students read their own group's state from these.
   router.get('/started/:classId/:groupId', requireAuth, groupController.getGroupStarted);

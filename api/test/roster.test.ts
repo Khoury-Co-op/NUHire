@@ -74,11 +74,12 @@ describe('GET /groups/students-by-class/:classId', () => {
   let base: string;
 
   beforeAll(async () => {
-    // The pool answers requireClassModerator's "does this professor teach it".
-    const db = {
-      promise: () => ({ query: async () => [teaches ? [{ 1: 1 }] : []] }),
-    } as unknown as Pool;
-    const prisma = { users: { findMany: async () => [] } } as unknown as PrismaDb;
+    const db = {} as Pool;
+    // requireClassModerator asks Prisma's Moderator table whether the caller teaches the class.
+    const prisma = {
+      users: { findMany: async () => [] },
+      moderator: { findFirst: async () => (teaches ? { id: 1 } : null) },
+    } as unknown as PrismaDb;
     const app = express();
     app.use((req, _res, next) => {
       Object.assign(req, { isAuthenticated: () => true, user });

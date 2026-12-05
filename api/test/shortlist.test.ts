@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Pool } from 'mysql2';
+import type { PrismaDb } from '../src/config/database';
 import type { Response } from 'express';
 import { decidedShortlist } from '../src/config/groupVoteState';
 import { CandidateController } from '../src/controller/candidate.controller';
@@ -186,8 +187,12 @@ describe('GET /candidates/by-groups', () => {
 });
 
 describe('candidate routes', () => {
-  async function call(db: Pool, url: string, user: object) {
-    const router = candidateRoutes(db);
+  // requireClassModerator asks Prisma's Moderator table whether the caller teaches the class.
+  async function call(db: Pool, url: string, user: object, teaches = false) {
+    const prisma = {
+      moderator: { findFirst: async () => (teaches ? { id: 1 } : null) },
+    } as unknown as PrismaDb;
+    const router = candidateRoutes(db, prisma);
     const req = { method: 'GET', url, headers: {}, isAuthenticated: () => true, user };
     const res = { status: vi.fn(), json: vi.fn() };
     res.status.mockReturnValue(res);
@@ -213,7 +218,7 @@ describe('candidate routes', () => {
 
   it("refuses a professor a student's shortlist", async () => {
     const { db, query } = fakeDb({ teaches: true });
-    const res = await call(db, '/shortlist', professor);
+    const res = await call(db, '/shortlist', professor, true);
     expect(res.status).toHaveBeenCalledWith(403);
     expect(query).not.toHaveBeenCalled();
   });

@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Response } from 'express';
-import type { Pool } from 'mysql2';
 import type { PrismaDb } from '../src/config/database';
 import sessionRoutes from '../src/routes/session.routes';
 
@@ -17,8 +16,6 @@ const ROUTES = [
 ] as const;
 
 function setup(teachesTheClass: boolean) {
-  const query = vi.fn(async () => [teachesTheClass ? [{ 1: 1 }] : []]);
-  const db = { promise: () => ({ query }) } as unknown as Pool;
   const sessions = {
     create: vi.fn(async () => ({
       id: 1,
@@ -32,8 +29,11 @@ function setup(teachesTheClass: boolean) {
     findFirst: vi.fn(async () => null),
     findMany: vi.fn(async () => []),
   };
-  const prisma = { class_Sessions: sessions } as unknown as PrismaDb;
-  return { router: sessionRoutes(db, prisma), sessions };
+  const prisma = {
+    moderator: { findFirst: async () => (teachesTheClass ? { id: 1 } : null) },
+    class_Sessions: sessions,
+  } as unknown as PrismaDb;
+  return { router: sessionRoutes(prisma), sessions };
 }
 
 async function call(router: ReturnType<typeof sessionRoutes>, method: string, url: string) {

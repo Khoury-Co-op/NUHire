@@ -17,24 +17,22 @@ import { createUsersRepository } from '../src/repository/users.repository';
 const PROF = 'prof@northeastern.edu';
 
 describe('moderator repository', () => {
-  function withModerator(adminEmail: string | null) {
-    const findUnique = vi.fn(async () => (adminEmail ? { admin_email: adminEmail } : null));
-    const db = { moderator: { findUnique } } as unknown as DbClient;
-    return { moderators: createModeratorRepository(db), findUnique };
+  // MySQL does the matching, so the fake answers as the WHERE would.
+  function withModerator(row: { id: number } | null) {
+    const findFirst = vi.fn(async () => row);
+    const db = { moderator: { findFirst } } as unknown as DbClient;
+    return { moderators: createModeratorRepository(db), findFirst };
   }
 
-  it('says a professor teaches the class on their Moderator row', async () => {
-    const { moderators, findUnique } = withModerator(PROF);
+  it('asks for the Moderator row with both the class and the email', async () => {
+    const { moderators, findFirst } = withModerator({ id: 1 });
     expect(await moderators.teaches(PROF, 101)).toBe(true);
-    expect(findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { crn: 101 } }));
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { crn: 101, admin_email: PROF } })
+    );
   });
 
-  it("says no for another professor's class", async () => {
-    const { moderators } = withModerator('other@northeastern.edu');
-    expect(await moderators.teaches(PROF, 101)).toBe(false);
-  });
-
-  it('says no for a class with no Moderator row', async () => {
+  it("says no when there is no such row: another professor's class, or none", async () => {
     const { moderators } = withModerator(null);
     expect(await moderators.teaches(PROF, 101)).toBe(false);
   });
