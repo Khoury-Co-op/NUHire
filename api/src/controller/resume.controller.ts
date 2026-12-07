@@ -1,5 +1,6 @@
 import { Response } from 'express';
 import { AuthRequest } from '../models/AuthRequest';
+import { isAdmin } from '../models/User';
 import { Pool } from 'mysql2';
 import fs from 'fs';
 import path from 'path';
@@ -45,7 +46,15 @@ export class ResumeController {
   };
 
   submitVote = async (req: AuthRequest, res: Response): Promise<void> => {
-    const { student_id, group_id, class: classId, timespent, resume_number, vote } = req.body;
+    const { timespent, resume_number, vote } = req.body;
+    // A student's vote is filed under the session's student, group and class,
+    // not the body's: the votes decide a group's interview candidates, and the
+    // body let anyone vote as any group in any class. A professor (seeding or
+    // testing) still names them.
+    const fromSession = req.user && !isAdmin(req.user);
+    const student_id = fromSession ? req.user!.id : req.body.student_id;
+    const group_id = fromSession ? req.user!.group_id : req.body.group_id;
+    const classId = fromSession ? req.user!.class : req.body.class;
 
     if (
       !student_id ||

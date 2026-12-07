@@ -8,10 +8,10 @@ import { ProgressRepository } from '../repository/progress.repository';
 
 const ORDER: readonly string[] = STEP_ORDER;
 
-// Refuses the request unless stored step has reached minStep
-// Admin can still pass them through manually
+// Refuses the request unless stored step has reached minStep, and, with
+// maxStep, has not gone past it. Admin can still pass them through manually.
 export const requireStep =
-  (progress: ProgressRepository, minStep: string) =>
+  (progress: ProgressRepository, minStep: string, maxStep?: string) =>
   async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
     if (isAdmin(req.user)) {
       next();
@@ -44,6 +44,10 @@ export const requireStep =
 
     if (ORDER.indexOf(stored) < ORDER.indexOf(minStep)) {
       res.status(409).json({ error: 'Step not reached yet', currentStep: stored });
+      return;
+    }
+    if (maxStep && ORDER.indexOf(stored) > ORDER.indexOf(maxStep)) {
+      res.status(409).json({ error: 'That step is already over', currentStep: stored });
       return;
     }
     next();
