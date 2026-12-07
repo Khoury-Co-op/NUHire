@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import type { Socket } from 'socket.io-client';
-import type { AcceptedOffer, CandidateOption, PendingOffer, User } from '../../../types';
-import { API_BASE_URL } from '../../../lib/api';
+import type { AcceptedOffer, CandidateOption, PendingOffer, User } from '@/types';
+import { API_BASE_URL } from '@/lib/api';
 
 // The selected class's candidates and the groups' pending and accepted offers,
 // kept current by the offer socket events.

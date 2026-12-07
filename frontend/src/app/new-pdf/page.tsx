@@ -1,40 +1,31 @@
 'use client';
 export const dynamic = 'force-dynamic';
-import { API_BASE_URL } from '../../lib/api';
+import { API_BASE_URL } from '@/lib/api';
 import { useState, useEffect } from 'react';
-import NavbarAdmin from '../components/navbar-admin';
-import Popup from '../components/popup';
-import { useAuth } from '../components/AuthContext';
+import Link from 'next/link';
+import NavbarAdmin from '@/app/components/navbar-admin';
+import Popup from '@/app/components/popup';
+import SamplePackButton from '@/app/components/samplePackButton';
+import JobKeywords from '@/app/components/jobKeywords';
+import { useAuth } from '@/app/components/AuthContext';
+import { useModeratorClassList } from '@/hooks/useModeratorClassList';
+import type { ResumePdfWithCandidate } from '@/types';
 
 interface Job {
   id: number;
   title: string;
   file_path: string;
   class_id: number;
-}
-
-interface Resume {
-  id: number;
-  title: string;
-  file_path: string;
-  first_name?: string;
-  last_name?: string;
-  interview?: string;
-  class_id: number;
-}
-
-interface ClassInfo {
-  crn: number;
-  class_name?: string;
-  admin_email: string;
+  /** The screener's keywords; null or empty when the job is not screened. */
+  keywords: string[] | null;
 }
 
 const Upload = () => {
   const { user, loading: userloading } = useAuth();
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
-  const [resumes, setResumes] = useState<Resume[]>([]);
-  const [classes, setClasses] = useState<ClassInfo[]>([]);
+  const [resumes, setResumes] = useState<ResumePdfWithCandidate[]>([]);
+  const { classes } = useModeratorClassList(user?.email, setPopup);
   const [selectedClass, setSelectedClass] = useState('');
 
   // Separate states for Job Description
@@ -98,29 +89,10 @@ const Upload = () => {
     setTimeout(checkInitialScroll, 100);
   }, [jobs, resumes]);
 
-  // Fetch classes when user is loaded
+  // Selects the first class each time the list loads, as before.
   useEffect(() => {
-    const fetchClasses = async () => {
-      if (!user?.email) return;
-
-      try {
-        const response = await fetch(`${API_BASE_URL}/moderator/classes-full/${user.email}`, {
-          credentials: 'include',
-        });
-        if (response.ok) {
-          const classData = await response.json();
-          setClasses(classData);
-          if (classData.length > 0) {
-            setSelectedClass(classData[0].crn.toString());
-          }
-        }
-      } catch (error) {
-        console.error('Error fetching classes:', error);
-      }
-    };
-
-    fetchClasses();
-  }, [user]);
+    if (classes.length > 0) setSelectedClass(classes[0].crn.toString());
+  }, [classes]);
 
   // Fetch jobs and resumes when selectedClass changes
   useEffect(() => {
@@ -269,12 +241,18 @@ const Upload = () => {
 
       const { filePath } = await response.json();
 
-      await fetch(`${API_BASE_URL}/jobs`, {
+      const dbResponse = await fetch(`${API_BASE_URL}/jobs`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: jobTitle, filePath, class_id: selectedClass }),
         credentials: 'include',
       });
+
+      if (!dbResponse.ok) {
+        const { error }: { error?: string } = await dbResponse.json().catch(() => ({}));
+        setPopup({ headline: 'Error', message: error || 'Failed to upload job description' });
+        return;
+      }
 
       fetchJobs();
       setJobTitle('');
@@ -405,7 +383,7 @@ const Upload = () => {
           <select
             value={selectedClass}
             onChange={(e) => setSelectedClass(e.target.value)}
-            className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-navy focus:border-navy"
+            className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-black"
           >
             <option value="">Choose a class...</option>
             {classes.map((cls) => (
@@ -426,14 +404,14 @@ const Upload = () => {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             {/* Job Description Upload Section */}
             <div className="bg-white rounded-lg shadow-md p-6">
-              <h2 className="text-2xl font-bold text-navy mb-6">Upload Job Description</h2>
+              <h2 className="text-2xl font-bold text-black mb-6">Upload Job Description</h2>
               <div className="space-y-4">
                 <input
                   type="text"
                   placeholder="Job Title"
                   value={jobTitle}
                   onChange={(e) => setJobTitle(e.target.value)}
-                  className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-navy"
+                  className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-black"
                 />
                 <input
                   type="file"
@@ -444,16 +422,22 @@ const Upload = () => {
                 <button
                   onClick={uploadJobDescription}
                   disabled={jobUploading}
-                  className="w-full bg-navy text-white py-3 rounded-md hover:bg-opacity-90 transition duration-200 disabled:opacity-50"
+                  className="w-full bg-black text-white py-3 rounded-md hover:bg-opacity-90 transition duration-200 disabled:opacity-50"
                 >
                   {jobUploading ? 'Uploading...' : 'Upload Job Description'}
                 </button>
               </div>
 
               <div className="mt-8">
-                <h3 className="text-lg font-semibold text-gray-700 mb-4">
+                <h3 className="text-lg font-semibold text-gray-700">
                   Existing Job Descriptions (Class {selectedClass})
                 </h3>
+                <Link
+                  href="/screener-results"
+                  className="mb-4 inline-block text-sm font-semibold text-neu-red hover:underline"
+                >
+                  See screener results
+                </Link>
                 {jobsScrollState.canScrollUp && (
                   <div className="text-center py-2 bg-gray-100 rounded-t-lg text-sm text-gray-600">
                     ▲ Scroll up
@@ -471,27 +455,39 @@ const Upload = () => {
                   ) : (
                     <ul className="space-y-3">
                       {jobs.map((job) => (
-                        <li
-                          key={job.id}
-                          className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
-                        >
-                          <span className="font-medium text-gray-700">{job.title}</span>
-                          <div className="flex gap-2">
-                            <a
-                              href={`${API_BASE_URL}/${job.file_path.replace(/^\//, '')}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="px-3 py-1 bg-navy text-white rounded hover:bg-opacity-90 transition duration-200"
-                            >
-                              View PDF
-                            </a>
-                            <button
-                              onClick={() => deleteJob(job.file_path, job.class_id)}
-                              className="px-3 py-1 bg-red-500 text-white rounded hover:bg-red-600 transition duration-200"
-                            >
-                              Delete
-                            </button>
+                        <li key={job.id} className="p-3 bg-gray-50 rounded-lg">
+                          <div className="flex items-center justify-between">
+                            <span className="font-medium text-gray-700">{job.title}</span>
+                            <div className="flex gap-2">
+                              <a
+                                href={`${API_BASE_URL}/${job.file_path.replace(/^\//, '')}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="px-3 py-1 bg-black text-white rounded hover:bg-opacity-90 transition duration-200"
+                              >
+                                View PDF
+                              </a>
+                              <button
+                                onClick={() => deleteJob(job.file_path, job.class_id)}
+                                className="px-3 py-1 bg-red-500 text-white rounded hover:bg-red-700 transition duration-200"
+                              >
+                                Delete
+                              </button>
+                            </div>
                           </div>
+                          <JobKeywords
+                            jobId={job.id}
+                            classId={job.class_id}
+                            title={job.title}
+                            keywords={job.keywords}
+                            onSaved={(keywords) =>
+                              setJobs((current) =>
+                                current.map((each) =>
+                                  each.id === job.id ? { ...each, keywords } : each
+                                )
+                              )
+                            }
+                          />
                         </li>
                       ))}
                     </ul>
@@ -507,14 +503,14 @@ const Upload = () => {
 
             {/* Resume Upload Section */}
             <div className="bg-white rounded-lg shadow-md p-6">
-              <h2 className="text-2xl font-bold text-navy mb-6">Upload Candidate</h2>
+              <h2 className="text-2xl font-bold text-black mb-6">Upload Candidate</h2>
               <div className="space-y-4">
                 <input
                   type="text"
                   placeholder="Resume Title"
                   value={resTitle}
                   onChange={(e) => setResTitle(e.target.value)}
-                  className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-navy"
+                  className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-black"
                 />
                 <div className="grid grid-cols-2 gap-4">
                   <input
@@ -522,14 +518,14 @@ const Upload = () => {
                     placeholder="First Name"
                     value={resFirstName}
                     onChange={(e) => setResFirstName(e.target.value)}
-                    className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-navy"
+                    className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-black"
                   />
                   <input
                     type="text"
                     placeholder="Last Name"
                     value={resLastName}
                     onChange={(e) => setResLastName(e.target.value)}
-                    className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-navy"
+                    className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-black"
                   />
                 </div>
                 <input
@@ -537,7 +533,7 @@ const Upload = () => {
                   placeholder="YouTube Video URL or Embed Code"
                   value={resYouTubeVideo}
                   onChange={(e) => setResYouTubeVideo(e.target.value)}
-                  className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-navy"
+                  className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-black"
                 />
                 <input
                   type="file"
@@ -548,11 +544,19 @@ const Upload = () => {
                 <button
                   onClick={uploadResume}
                   disabled={resumeUploading}
-                  className="w-full bg-navy text-white py-3 rounded-md hover:bg-opacity-90 transition duration-200 disabled:opacity-50"
+                  className="w-full bg-black text-white py-3 rounded-md hover:bg-opacity-90 transition duration-200 disabled:opacity-50"
                 >
                   {resumeUploading ? 'Uploading...' : 'Upload Candidate'}
                 </button>
               </div>
+
+              <SamplePackButton
+                classId={selectedClass}
+                onResult={(result, loaded) => {
+                  setPopup(result);
+                  if (loaded) fetchResumes();
+                }}
+              />
 
               <div className="mt-8">
                 <h3 className="text-lg font-semibold text-gray-700 mb-4">
@@ -582,7 +586,7 @@ const Upload = () => {
                               href={`${API_BASE_URL}/${resume.file_path.replace(/^\//, '')}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="px-3 py-1 bg-navy text-white rounded hover:bg-opacity-90 transition duration-200 text-sm"
+                              className="px-3 py-1 bg-black text-white rounded hover:bg-opacity-90 transition duration-200 text-sm"
                             >
                               View PDF
                             </a>
@@ -598,7 +602,7 @@ const Upload = () => {
                             )}
                             <button
                               onClick={() => deleteResume(resume.file_path, resume.class_id)}
-                              className="px-3 py-1 bg-red-500 text-white rounded hover:bg-red-600 transition duration-200 ml-auto text-sm"
+                              className="px-3 py-1 bg-red-500 text-white rounded hover:bg-red-700 transition duration-200 ml-auto text-sm"
                             >
                               Delete
                             </button>

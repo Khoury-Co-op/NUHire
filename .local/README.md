@@ -9,7 +9,11 @@ nothing in here should ever become one.
 
 From the repo root, with Docker Desktop running:
 
+    npm install
     npm run all
+
+`npm install` puts mprocs, the terminal UI the stack opens in, into
+`node_modules`. Run it again after a pull that changes `package.json`.
 
 The root `compose.dev.yaml` extends MySQL and Keycloak from
 [`compose.yaml`](compose.yaml) in this folder and adds the API and frontend.
@@ -17,7 +21,18 @@ Keycloak has to be reachable at the _same_ URL from the browser and from the
 API (OAuth redirect, then a server-side token exchange), so the API container
 shares Keycloak's network and `http://localhost:8080` means Keycloak inside it
 too. `--watch` syncs `api/src` and `frontend/src` into the containers on save
-and rebuilds an image when its lockfile changes. Ctrl+C stops everything.
+and rebuilds an image when its lockfile changes.
+
+It opens in [mprocs](https://github.com/pvolok/mprocs), a terminal UI with one
+pane per process. `stack` is `docker compose -f compose.dev.yaml up --watch`
+with every service's output, and `db`, `keycloak`, `api` and `frontend` each
+show only that service's logs. A log pane waits for its service to start and
+keeps following when `--watch` recreates the container. Up and down pick a
+pane, `r` restarts it, `x` stops it and `z` zooms it. Ctrl+C or `q` stops
+everything. The panes are in [`mprocs.yaml`](../mprocs.yaml) at the repo root,
+and the log follower is [`follow-logs.mjs`](follow-logs.mjs). mprocs needs a
+terminal, so from a script or an agent's shell `npm run all` runs the compose
+command on its own, with every service's output in one stream.
 
 In Docker the apps read the `.env.example` files directly, with
 `DATABASE_URL` pointed at `db:3306`, so there is nothing to copy first.
@@ -77,8 +92,8 @@ docker exec nuhire-mysql mysql -uroot -pnuhire nuhire \
 ```
 
 Students sit on /waitingGroup until the advisor starts their group from Manage
-Groups. The separate "Admin" button on the landing page is the moderator login,
-a plain env-var check: `admin` / `admin`.
+Groups. The moderator login is `/mod-signin`, which the landing page no longer
+links to, so type the URL. It is a plain env-var check: `admin` / `admin`.
 
 `seed.sql` claims `crn = 1` for the test advisor. The API seeds its own advisor
 row with `INSERT IGNORE` and `crn` is UNIQUE, so ours wins and class 1 lines up

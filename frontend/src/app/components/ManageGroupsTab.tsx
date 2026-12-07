@@ -9,22 +9,22 @@ import { ResetWorkConfirmModal } from './manageGroups/ResetWorkConfirmModal';
 import { SendPopupModal } from './manageGroups/SendPopupModal';
 import { AddStudentModal } from './manageGroups/AddStudentModal';
 import { ConfirmActionModal } from './manageGroups/ConfirmActionModal';
-import { ReassignStudentModal } from './manageGroups/ReassignStudentModal';
+import { MoveGroupDialog } from './MoveGroupDialog';
 import { ClassPicker } from './manageGroups/ClassPicker';
+import { ClassCodeCard } from './manageGroups/ClassCodeCard';
 import { GroupCard, type ScrollState } from './manageGroups/GroupCard';
 import { useClassGroups } from './manageGroups/useClassGroups';
 import { useOffers } from './manageGroups/useOffers';
 import { useAuth } from './AuthContext';
-import type { JobOption, Student } from '../../types';
-import { API_BASE_URL } from '../../lib/api';
+import type { JobOption, Student } from '@/types';
+import { API_BASE_URL } from '@/lib/api';
+import { Spinner } from './spinner';
 
 export function ManageGroupsTab() {
   const { user, loading: userloading } = useAuth();
   const [isStartingAll, setIsStartingAll] = useState(false);
   const [startingGroups, setStartingGroups] = useState<Set<number>>(new Set());
-  const [reassignModalOpen, setReassignModalOpen] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
-  const [newGroupId, setNewGroupId] = useState<number>(1);
   const router = useRouter();
   const [isCreatingGroup, setIsCreatingGroup] = useState(false);
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
@@ -361,38 +361,10 @@ export function ManageGroupsTab() {
     }
   };
 
-  const reassignStudent = async (studEmail: string, newGroup: number) => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/groups/reassign-student`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({
-          email: studEmail,
-          new_group_id: newGroup,
-          class_id: selectedClass,
-        }),
-      });
-
-      if (response.ok) {
-        await refreshGroupsAndStudents();
-
-        setReassignModalOpen(false);
-        setSelectedStudent(null);
-        setPopup({ headline: 'Success', message: 'Student reassigned successfully!' });
-      } else {
-        const errorData = await response.json();
-        setPopup({
-          headline: 'Error',
-          message: `Failed to reassign student: ${errorData.error || 'Unknown error'}`,
-        });
-      }
-    } catch (error) {
-      console.error('Error reassigning student:', error);
-      setPopup({ headline: 'Error', message: 'Failed to reassign student. Please try again.' });
-    }
+  const handleReassigned = async () => {
+    setSelectedStudent(null);
+    await refreshGroupsAndStudents();
+    setPopup({ headline: 'Success', message: 'Student reassigned successfully!' });
   };
 
   const addStudentToGroup = async () => {
@@ -792,7 +764,7 @@ export function ManageGroupsTab() {
         <div className="max-w-7xl mx-auto p-4">
           <div className="bg-white rounded-lg shadow-lg p-6">
             <div className="flex items-center justify-center h-40">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+              <Spinner />
               <span className="ml-2 text-gray-600">Loading...</span>
             </div>
           </div>
@@ -844,7 +816,7 @@ export function ManageGroupsTab() {
                 >
                   {isCreatingGroup ? (
                     <div className="flex items-center">
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-500 mr-2"></div>
+                      <Spinner size="sm" className="mr-2" />
                       Creating...
                     </div>
                   ) : (
@@ -860,7 +832,7 @@ export function ManageGroupsTab() {
                     >
                       {isStartingAll ? (
                         <div className="flex items-center">
-                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-500 mr-2"></div>
+                          <Spinner size="sm" className="mr-2" />
                           Starting All...
                         </div>
                       ) : (
@@ -894,6 +866,7 @@ export function ManageGroupsTab() {
             selectedClass={selectedClass}
             onChange={handleClassChange}
           />
+          {selectedClass && <ClassCodeCard classId={selectedClass} />}
 
           {selectedClass && groups.length > 0 && !isLoadingGroups && (
             <div>
@@ -935,11 +908,7 @@ export function ManageGroupsTab() {
                             return newSet;
                           })
                         }
-                        onReassign={(student) => {
-                          setSelectedStudent(student);
-                          setNewGroupId(availableGroups.length > 0 ? availableGroups[0] : 1);
-                          setReassignModalOpen(true);
-                        }}
+                        onReassign={setSelectedStudent}
                         onRemove={removeStudentFromGroup}
                         onDelete={deleteStudent}
                         onAddStudent={() => {
@@ -964,7 +933,7 @@ export function ManageGroupsTab() {
           {selectedClass && isLoadingGroups && (
             <div className="flex items-center justify-center h-64">
               <div className="text-center">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-4 border-red-600 mx-auto mb-4"></div>
+                <Spinner className="mb-4" />
                 <p className="text-gray-600">Loading group information...</p>
               </div>
             </div>
@@ -1070,19 +1039,13 @@ export function ManageGroupsTab() {
         />
       )}
 
-      {/* Reassign Student Modal */}
-      {reassignModalOpen && selectedStudent && (
-        <ReassignStudentModal
+      {selectedStudent && (
+        <MoveGroupDialog
+          classId={selectedClass}
           student={selectedStudent}
-          groups={groups}
-          availableGroups={availableGroups}
-          newGroupId={newGroupId}
-          onSelectGroup={setNewGroupId}
-          onReassign={() => reassignStudent(selectedStudent.email, newGroupId)}
-          onCancel={() => {
-            setReassignModalOpen(false);
-            setSelectedStudent(null);
-          }}
+          roster={groups.flatMap((group) => group.students)}
+          onDismiss={() => setSelectedStudent(null)}
+          onMoved={handleReassigned}
         />
       )}
 

@@ -87,13 +87,24 @@ the way the API does at start, and then all of them twice more.
 
 ## Migration list
 
-| File                               | What                                                                        |
-| ---------------------------------- | --------------------------------------------------------------------------- |
-| `001-resume-unique-vote.sql`       | One vote row per student per resume, and dedupe                             |
-| `002-offers-unique-per-group.sql`  | One offer row per group per class, and dedupe                               |
-| `003-resume-checked-per-group.sql` | `Resume.checked` is group-level; realign drifted rows                       |
-| `004-group-confirmations.sql`      | `GroupConfirmations` table; res-review-group confirm state survives refresh |
-| `005-step-completion.sql`          | `Step_Completion` table; the group barrier survives an API restart          |
-| `006-users-present-at.sql`         | `Users.present_at`; gates wait only for students who showed up              |
-| `007-resume-group-lookup-index.sql` | Index `Resume` by group, class and resume for the shortlist lookups |
-| `008-pdf-extracted-text.sql`       | `extracted_text` on `Resume_pdfs` and `job_descriptions`, for the ATS       |
+| File                                | What                                                                        |
+| ----------------------------------- | --------------------------------------------------------------------------- |
+| `001-resume-unique-vote.sql`        | One vote row per student per resume, and dedupe                             |
+| `002-offers-unique-per-group.sql`   | One offer row per group per class, and dedupe                               |
+| `003-resume-checked-per-group.sql`  | `Resume.checked` is group-level; realign drifted rows                       |
+| `004-group-confirmations.sql`       | `GroupConfirmations` table; res-review-group confirm state survives refresh |
+| `005-step-completion.sql`           | `Step_Completion` table; the group barrier survives an API restart          |
+| `006-users-present-at.sql`          | `Users.present_at`; gates wait only for students who showed up              |
+| `007-resume-group-lookup-index.sql` | Index `Resume` by group, class and resume for the shortlist lookups         |
+| `008-pdf-extracted-text.sql`        | `extracted_text` on `Resume_pdfs` and `job_descriptions`, for the ATS       |
+| `009-drop-unused-tables.sql`        | Drops five unused tables (irreversible)                                     |
+| `010-screening-results.sql`         | `Screening_Results` table; the screener's result per resume, group and job  |
+| `011-job-keywords-and-screen-runs.sql` | `job_descriptions.keywords`, and `Screening_Results.run` so a re-run is not overwritten |
+| `012-class-sessions.sql`            | `Class_Sessions` table; one live session per class, past ones kept          |
+| `013-session-results-released.sql` | `Class_Sessions.results_released_at`; students see results once released    |
+| `014-class-codes.sql`               | `ClassCodes` table; the code a student types to join a class                |
+| `015-group-votes.sql`               | `Group_Vote_Round` and `Group_Vote_Ballot`; group votes by majority, revote, professor tiebreak |
+| `016-screening-results-per-job.sql` | One screening result per resume and job, shared by its groups; deletes per-group duplicates |
+| `017-screening-refused-status.sql` | `refused` status for resumes the real-resume guard would not send; requeues ambiguous failures |
+| `018-screening-listed-keywords.sql` | `Screening_Results.listed_keywords`, for keywords a resume only lists; requeues finished screens |
+| `019-remove-group-shortlist-step.sql` | Drops `res_2` and `resumepage2`; groups go from resume review to interviews |

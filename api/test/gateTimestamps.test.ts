@@ -3,17 +3,13 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Pool } from 'mysql2';
 import type { PoolConnection } from 'mysql2/promise';
-import type { Response } from 'express';
 import type { Server as SocketIOServer } from 'socket.io';
 import { dbNow } from '../src/config/database';
 import { markPresent } from '../src/config/socket';
 import { recordStep } from '../src/config/steps';
-import { ProgressController } from '../src/controller/progress.controller';
-import type { AuthRequest } from '../src/models/AuthRequest';
 
-// The gates compare Users.present_at with Step_Completion.completed_at, and the
-// group view shows GroupConfirmations.confirmed_at beside them. Every write of
-// those three comes from dbNow(), so they all read one clock: a gate comparing
+// The gates compare Users.present_at with Step_Completion.completed_at. Every
+// write of both comes from dbNow(), so they read one clock: a gate comparing
 // a MySQL-clock time with an API-clock time could put a student on the wrong
 // side of it within the same second.
 
@@ -76,25 +72,6 @@ describe('every gate timestamp is written from dbNow()', () => {
     expect(times.length).toBeGreaterThan(0);
     expect(new Set(times).size).toBe(1);
     expect(times[0]).toMatch(DB_NOW);
-  });
-
-  it('confirmed_at, on the first confirm and on a repeat', async () => {
-    const calls: Call[] = [];
-    const db = {
-      query: (sql: string, params: unknown[], cb: (err: null, result: unknown) => void) => {
-        calls.push({ sql, params });
-        cb(null, sql.startsWith('INSERT') ? { affectedRows: 1 } : []);
-      },
-    } as unknown as Pool;
-    const res = { status: () => res, json: () => res } as unknown as Response;
-    const io = { to: () => ({ emit: () => {} }) };
-    const req = { user: { id: 8, group_id: 3, class: 42 } } as unknown as AuthRequest;
-    new ProgressController(db, io).confirmGroupSelection(req, res);
-
-    const insert = calls.find((c) => c.sql.includes('INTO GroupConfirmations'))!;
-    expect(insert.sql).toMatch(/\(group_id, class, student_id, confirmed_at\)/);
-    expect(insert.sql).toMatch(/ON DUPLICATE KEY UPDATE confirmed_at = VALUES\(confirmed_at\)/);
-    expect(insert.params).toEqual([3, 42, 8, expect.stringMatching(DB_NOW)]);
   });
 
   it('nothing in api/src writes them with the MySQL clock any more', () => {

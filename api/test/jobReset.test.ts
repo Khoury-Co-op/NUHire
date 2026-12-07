@@ -3,6 +3,7 @@ import type { Pool } from 'mysql2';
 import type { Response } from 'express';
 import { JobController, GROUP_WORK_TABLES } from '../src/controller/job.controller';
 import type { AuthRequest } from '../src/models/AuthRequest';
+import { fakeScreens } from './fakeScreens';
 
 // Assigning a job used to delete every vote, rating and note for the group, so
 // fixing a typo in a job title wiped the class. Now only `reset: true` erases
@@ -62,7 +63,7 @@ describe('updateJob (one group)', () => {
     const { db, calls } = fakeDb();
     const { io, emits } = fakeIo();
     const { res, out } = fakeRes();
-    await new JobController(db, io, {}).updateJob({ body } as AuthRequest, res);
+    await new JobController(db, io, fakeScreens().screens).updateJob({ body } as AuthRequest, res);
 
     expect(out.status).toBe(200);
     expect(deletes(calls)).toHaveLength(0);
@@ -79,7 +80,7 @@ describe('updateJob (one group)', () => {
   it('treats a truthy non-boolean reset as false', async () => {
     const { db, calls } = fakeDb();
     const { res } = fakeRes();
-    await new JobController(db, fakeIo().io, {}).updateJob(
+    await new JobController(db, fakeIo().io, fakeScreens().screens).updateJob(
       { body: { ...body, reset: 'true' } } as AuthRequest,
       res
     );
@@ -89,7 +90,7 @@ describe('updateJob (one group)', () => {
   it('with reset: true, clears every work table and the offer, scoped by class and group', async () => {
     const { db, calls } = fakeDb();
     const { res, out } = fakeRes();
-    await new JobController(db, fakeIo().io, {}).updateJob(
+    await new JobController(db, fakeIo().io, fakeScreens().screens).updateJob(
       { body: { ...body, reset: true } } as AuthRequest,
       res
     );
@@ -105,6 +106,19 @@ describe('updateJob (one group)', () => {
     expect(tableDeletes.some((c) => c.sql.includes('`Offers`'))).toBe(true);
     expect(deletes(calls).some((c) => c.sql.includes('FROM Notes'))).toBe(true);
   });
+
+  it('clears the group votes too, so a reset group can vote again', async () => {
+    const { db, calls } = fakeDb();
+    const { res } = fakeRes();
+    await new JobController(db, fakeIo().io, fakeScreens().screens).updateJob(
+      { body: { ...body, reset: true } } as AuthRequest,
+      res
+    );
+
+    const voteDelete = deletes(calls).find((c) => c.sql.includes('`Group_Vote_Round`'));
+    expect(voteDelete, 'no DELETE for Group_Vote_Round').toBeDefined();
+    expect(voteDelete!.params).toEqual([42, 3]);
+  });
 });
 
 describe('assignJobToAllGroups', () => {
@@ -114,7 +128,10 @@ describe('assignJobToAllGroups', () => {
     const { db, calls } = fakeDb();
     const { io, emits } = fakeIo();
     const { res, out } = fakeRes();
-    await new JobController(db, io, {}).assignJobToAllGroups({ body } as AuthRequest, res);
+    await new JobController(db, io, fakeScreens().screens).assignJobToAllGroups(
+      { body } as AuthRequest,
+      res
+    );
 
     expect(out.status).toBe(200);
     expect(deletes(calls)).toHaveLength(0);
@@ -124,7 +141,7 @@ describe('assignJobToAllGroups', () => {
   it('with reset: true, resets every group in the class', async () => {
     const { db, calls } = fakeDb();
     const { res } = fakeRes();
-    await new JobController(db, fakeIo().io, {}).assignJobToAllGroups(
+    await new JobController(db, fakeIo().io, fakeScreens().screens).assignJobToAllGroups(
       { body: { ...body, reset: true } } as AuthRequest,
       res
     );

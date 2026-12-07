@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import type { AcceptedOffer, Group, PendingOffer, Student } from '../../../types';
-import CandidatePopup from '../candidatePopup';
+import type { AcceptedOffer, Group, PendingOffer, Student } from '@/types';
+import CandidatePopup from '@/app/components/candidatePopup';
+import { Spinner } from '@/app/components/spinner';
 
 export interface ScrollState {
   canScrollDown: boolean;
@@ -121,7 +122,7 @@ export function GroupCard({
                     groupOffer.candidateName
                   )
                 }
-                className="px-6 py-3 bg-red-500 hover:bg-red-600 text-white rounded-lg font-medium transition-colors"
+                className="px-6 py-3 bg-red-500 hover:bg-red-700 text-white rounded-lg font-medium transition-colors"
               >
                 × Reject
               </button>
@@ -274,7 +275,7 @@ export function GroupCard({
         >
           {isStarting ? (
             <div className="flex items-center justify-center">
-              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+              <Spinner size="sm" className="mr-2" />
               Starting...
             </div>
           ) : group.isStarted ? (

@@ -12,6 +12,15 @@ export const SIM = {
   password: 'nuhire',
   groupCount: 8,
   jobTitle: 'Carbonite', // one of the job descriptions the API seeds for every class
+  // Saved through the API by the seed, so the check can tell this class's facts
+  // from another's.
+  facts: {
+    one: 'Class 9001 fact one',
+    two: 'Class 9001 fact two',
+    three: 'Class 9001 fact three',
+  },
+  // A class advisor01 does not teach: the one .local/seed.sql makes.
+  otherCrn: 1,
 };
 
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -33,6 +42,7 @@ function groupOf(n) {
 }
 
 const DORMANT_NUMBER = 4; // in group 1: on the roster, never logs in
+const STRAGGLER_NUMBER = 3; // in group 1: logs in, then stops partway through resume review
 
 // A student whose Progress row still names their old group: student 12 is in
 // group 3 but Progress.group_id says 2. Group 2's progress list (and its
@@ -50,6 +60,7 @@ export const STUDENTS = Array.from({ length: 30 }, (_, i) => {
     lastName: pad2(n),
     group: groupOf(n),
     dormant: n === DORMANT_NUMBER,
+    straggler: n === STRAGGLER_NUMBER,
   };
 });
 

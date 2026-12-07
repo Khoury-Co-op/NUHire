@@ -28,7 +28,7 @@ page is the bug.
               └──────── HTTP ─────────────┤
                                           ▼
                                      MySQL :3306
-                                   (21 tables)
+                                   (18 tables)
 
       Keycloak :8080  ── login, redirects back to the API
 ```
@@ -70,7 +70,7 @@ This is the single most common mistake in this codebase. Always carry both.
 
 ## The database
 
-21 tables. Three kinds.
+18 tables. Three kinds.
 
 **Who people are**
 
@@ -86,7 +86,7 @@ This is the single most common mistake in this codebase. Always carry both.
 
 **What students did**
 
-- `Resume` — individual resume votes and the group's shortlist flag
+- `Resume` — individual resume votes; a group interviews the four with the most yes votes
 - `InterviewPage` — interview ratings, four scores per candidate
 - `InterviewPopup` — how the professor's curveballs shifted the scores
 - `Offers` — the final offer and whether it was accepted
@@ -238,7 +238,7 @@ frontend/src/app/
   page.tsx            landing
   about/ instructions/   first-time intro
   dashboard/          student hub, defines the step list
-  jobdes/ res-review/ res-review-group/ interview-stage/ makeOffer/
+  jobdes/ res-review/ interview-stage/ makeOffer/
   employerPanel/      stub
   waitingGroup/       "waiting for your teacher"
   advisor-dashboard/  professor hub
@@ -257,7 +257,7 @@ Next.js App Router: a folder under `app/` becomes a URL.
 
 ### How gating works, and why it's still weak
 
-`components/useProgress.tsx` decides whether you are allowed on a step page. It
+`hooks/useProgress.tsx` decides whether you are allowed on a step page. It
 waits for auth to resolve, fetches your step from the server, and takes
 whichever of the server value and the cached value is **further along** — so one
 failed request cannot throw a student back to the dashboard mid-activity.
@@ -284,11 +284,11 @@ This is the file everyone will need to touch, which is why splitting it matters.
 There are three vocabularies for "what step is a student on," and they do not map
 to each other:
 
-| System               | Values                                                                     |
-| -------------------- | -------------------------------------------------------------------------- |
-| `Users.current_page` | `dashboard, resumepage, resumepage2, jobdes, interviewpage, makeofferpage` |
-| `Progress.step`      | `none, job_description, res_1, res_2, interview, offer, employer`          |
-| Route paths          | `/jobdes, /res-review, /res-review-group, /interview-stage, /makeOffer`    |
+| System               | Values                                                        |
+| -------------------- | ------------------------------------------------------------- |
+| `Users.current_page` | `dashboard, resumepage, jobdes, interviewpage, makeofferpage` |
+| `Progress.step`      | `none, job_description, res_1, interview, offer, employer`    |
+| Route paths          | `/jobdes, /res-review, /interview-stage, /makeOffer`          |
 
 This is the root cause of most "why is this student on the wrong page" bugs.
 Collapsing them into one is a planned ticket, and until it lands, expect
@@ -298,17 +298,18 @@ translation bugs at every boundary.
 
 ## Tracing a real feature
 
-**"A student checks a resume box and their teammates see it."**
+**"A student finishes their interviews and their teammates see the count go up."**
 
-1. `res-review-group/page.tsx` renders the checkbox
-2. On click it emits `check` with the room id, resume number, and new state
-3. `socket.ts` `check` handler parses `group_<g>_class_<c>` out of the room name
-4. It runs `UPDATE Resume SET checked = ?` scoped to group, class, resume
-5. It emits `checkboxUpdated` back to the room
-6. Every client in the room, including the sender, updates
+1. `interview-stage/page.tsx` posts to `POST /interview/status/finished`
+2. `interview.controller.ts` `updateFinishedStatus` takes the student's group
+   and class from the session and upserts their `Interview_Status` row
+3. It counts the group's finished members against the present ones
+4. It emits `interviewStatusUpdated` to `group_<g>_class_<c>`
+5. Every client in the room updates its count, and a client that missed the
+   event re-reads `GET /interview/status/finished-count`
 
-That's the pattern for most live behaviour: **emit → persist → broadcast to the
-room**. Worth reading in full, it's the clearest example in the file.
+That's the pattern for most live behaviour: **persist → broadcast to the room →
+poll as the fallback**.
 
 ---
 

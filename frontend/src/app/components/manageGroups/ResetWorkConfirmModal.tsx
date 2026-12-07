@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { API_BASE_URL } from '../../../lib/api';
+import { useEffect, useRef, useState } from 'react';
+import { API_BASE_URL } from '@/lib/api';
 
 const CONFIRM_WORD = 'ERASE';
 
@@ -38,6 +38,41 @@ export function ResetWorkConfirmModal({
   const [previewFailed, setPreviewFailed] = useState(false);
   const [previewAttempt, setPreviewAttempt] = useState(0);
   const [typed, setTyped] = useState('');
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  // aria-modal does not keep the keyboard in the dialog. Without this, Tab
+  // walks into the job picker behind it, where changing the job changes what
+  // the erase assigns, and Escape stops working once focus has left.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      if (e.key === 'Escape') {
+        if (!isWorking) onCancel();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled])')
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (!dialog.contains(active)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && active === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [isWorking, onCancel]);
 
   useEffect(() => {
     const query = groupId !== null ? `?group_id=${groupId}` : '';
@@ -52,7 +87,8 @@ export function ResetWorkConfirmModal({
       .then((data: { groups: GroupResetPreview[] }) => {
         if (!cancelled) setPreview(data.groups);
       })
-      .catch(() => {
+      .catch((err) => {
+        console.error('Could not load the reset preview:', err);
         if (!cancelled) setPreviewFailed(true);
       });
     return () => {
@@ -83,23 +119,19 @@ export function ResetWorkConfirmModal({
   const canConfirm = typed === CONFIRM_WORD && preview !== null && !isWorking;
 
   return (
-    <div
-      role="presentation"
-      className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60]"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape' && !isWorking) onCancel();
-      }}
-    >
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60]">
       <div
+        ref={dialogRef}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="reset-work-title"
+        aria-describedby="reset-work-desc"
         className="bg-white rounded-lg p-6 w-[28rem] max-h-[90vh] overflow-y-auto"
       >
         <h3 id="reset-work-title" className="text-lg font-semibold text-red-700 mb-2">
           Erase work for {scope}?
         </h3>
-        <p className="text-sm text-gray-700 mb-3">
+        <p id="reset-work-desc" className="text-sm text-gray-700 mb-3">
           Assigning <span className="font-semibold">{jobTitle}</span> resets {scope}. Their students
           go back to the job description, and this permanently deletes:
         </p>
@@ -168,7 +200,7 @@ export function ResetWorkConfirmModal({
             autoFocus
             onClick={onCancel}
             disabled={isWorking}
-            className="flex-1 bg-gray-300 text-gray-700 py-2 px-4 rounded-lg hover:bg-gray-400"
+            className="flex-1 bg-gray-300 text-gray-700 py-2 px-4 rounded-lg enabled:hover:bg-gray-400 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Cancel
           </button>

@@ -3,6 +3,8 @@ import { AuthRequest } from '../models/AuthRequest';
 import { Pool } from 'mysql2';
 import { backfillPdfText } from '../config/pdfText';
 import { PdfTextRepository } from '../repository/pdfText.repository';
+import { dbErrorStatus } from '../config/database';
+import { DEFAULT_JOB_DESCRIPTIONS } from '../config/defaultJobs';
 
 export class ModeratorController {
   constructor(
@@ -30,28 +32,10 @@ export class ModeratorController {
         crn,
       ]);
 
-      const jobDescriptions = [
-        { title: 'Carbonite', file_path: 'uploads/jobdescription/carbonite-jobdes.pdf' },
-        {
-          title: 'Cygilant',
-          file_path: 'uploads/jobdescription/Cygilant Security Research Job Description.pdf',
-        },
-        {
-          title: 'Motionlogic',
-          file_path: 'uploads/jobdescription/QA Coop Motionlogic (Berlin, Germany).pdf',
-        },
-        { title: 'Source One', file_path: 'uploads/jobdescription/SourceOneJobDescription.pdf' },
-        {
-          title: 'Two Six Labs',
-          file_path:
-            'uploads/jobdescription/Two Six Labs Data Visualization Co-op Job Description.pdf',
-        },
-      ];
-
-      for (const job of jobDescriptions) {
+      for (const job of DEFAULT_JOB_DESCRIPTIONS) {
         await conn.query(
-          'INSERT IGNORE INTO job_descriptions (title, file_path, class_id) VALUES (?, ?, ?)',
-          [job.title, job.file_path, crn]
+          'INSERT IGNORE INTO job_descriptions (title, file_path, class_id, keywords) VALUES (?, ?, ?, ?)',
+          [job.title, job.file_path, crn, JSON.stringify(job.keywords)]
         );
       }
 
@@ -239,7 +223,7 @@ export class ModeratorController {
         admin_email,
         crn,
         seeded: {
-          jobs: jobDescriptions.length,
+          jobs: DEFAULT_JOB_DESCRIPTIONS.length,
           resumes: resumePdfs.length,
           candidates: candidates.length,
           interview_videos: interviewVids.length,
@@ -258,7 +242,7 @@ export class ModeratorController {
       }
 
       console.error('Error creating class with seed data:', err);
-      res.status(500).json({ error: err.message });
+      res.status(dbErrorStatus(err)).json({ error: 'Failed to create class' });
     } finally {
       conn.release();
     }
@@ -267,7 +251,8 @@ export class ModeratorController {
   getAllModeratorCRNs = (req: AuthRequest, res: Response): void => {
     this.db.query('SELECT * FROM Moderator', (err, results) => {
       if (err) {
-        res.status(500).json({ error: err.message });
+        console.error('Error fetching moderator classes:', err);
+        res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch classes' });
         return;
       }
       res.json(results);
@@ -278,7 +263,8 @@ export class ModeratorController {
     const { crn } = req.params;
     this.db.query('DELETE FROM Moderator WHERE crn = ?', [crn], (err, result: any) => {
       if (err) {
-        res.status(500).json({ error: err.message });
+        console.error('Error deleting moderator class:', err);
+        res.status(dbErrorStatus(err)).json({ error: 'Failed to delete class' });
         return;
       }
       if (result.affectedRows === 0) {
@@ -289,17 +275,6 @@ export class ModeratorController {
     });
   };
 
-  getModeratorCRN = (req: AuthRequest, res: Response): void => {
-    const { crn } = req.params;
-    this.db.query('SELECT * FROM Moderator WHERE crn = ?', [crn], (err, results: any[]) => {
-      if (err) {
-        res.status(500).json({ error: err.message });
-        return;
-      }
-      res.json(results[0]);
-    });
-  };
-
   getModeratorClasses = (req: AuthRequest, res: Response): void => {
     const { email } = req.params;
     this.db.query(
@@ -307,7 +282,8 @@ export class ModeratorController {
       [email],
       (err, results: any[]) => {
         if (err) {
-          res.status(500).json({ error: err.message });
+          console.error('Error fetching moderator classes:', err);
+          res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch classes' });
           return;
         }
         res.json(results.map((row) => row.crn));
@@ -319,36 +295,11 @@ export class ModeratorController {
     const { email } = req.params;
     this.db.query('SELECT * FROM Moderator WHERE admin_email = ?', [email], (err, results) => {
       if (err) {
-        res.status(500).json({ error: err.message });
+        console.error('Error fetching moderator classes:', err);
+        res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch classes' });
         return;
       }
       res.json(results);
-    });
-  };
-
-  addStudent = (req: AuthRequest, res: Response): void => {
-    const { class_id, group_id, email, f_name, l_name } = req.body;
-    this.db.query(
-      "INSERT INTO Users (email, f_name, l_name, class, group_id, affiliation) VALUES (?, ?, ?, ?, ?, 'student') ON DUPLICATE KEY UPDATE group_id = ?, class = ?, f_name = ?, l_name = ?",
-      [email, f_name, l_name, class_id, group_id, group_id, class_id, f_name, l_name],
-      (err) => {
-        if (err) {
-          res.status(500).json({ error: err.message });
-          return;
-        }
-        res.json({ success: true });
-      }
-    );
-  };
-
-  deleteStudent = (req: AuthRequest, res: Response): void => {
-    const { email } = req.body;
-    this.db.query('DELETE FROM Users WHERE email = ?', [email], (err) => {
-      if (err) {
-        res.status(500).json({ error: err.message });
-        return;
-      }
-      res.json({ success: true });
     });
   };
 }

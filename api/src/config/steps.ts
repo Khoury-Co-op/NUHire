@@ -12,7 +12,6 @@ export const STEP_ORDER = [
   'none',
   'job_description',
   'res_1',
-  'res_2',
   'interview',
   'offer',
   'employer',
@@ -62,7 +61,7 @@ export function decideStep(
 }
 
 // Where each step is rendered. This duplicates STEP_TO_ROUTE in
-// frontend/src/app/components/useProgress.tsx because the two live in different
+// frontend/src/hooks/useProgress.tsx because the two live in different
 // processes; they have to be changed together. It exists here only because
 // moveGroup carries a route path, which is what every page's handler compares
 // against — sending a step name instead would be silently ignored by all of
@@ -71,7 +70,6 @@ export const STEP_TO_ROUTE: Record<string, string> = {
   none: '/dashboard',
   job_description: '/jobdes',
   res_1: '/res-review',
-  res_2: '/res-review-group',
   interview: '/interview-stage',
   offer: '/makeOffer',
   employer: '/employerPanel',

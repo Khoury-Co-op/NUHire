@@ -1,22 +1,11 @@
 // src/config/passport.ts
 
 import passport from 'passport';
-import { Pool } from 'mysql2';
+import { KeycloakProfile, User, nameFromProfile } from '../models/User';
+import { UsersRepository } from '../repository/users.repository';
 const KeycloakStrategy = require('passport-keycloak-oauth2-oidc').Strategy;
 
-interface KeycloakProfile {
-  id?: string;
-  username?: string;
-  email?: string;
-  given_name?: string;
-  family_name?: string;
-  firstName?: string;
-  lastName?: string;
-  keycloakId?: string;
-  [key: string]: any;
-}
-
-export function configurePassport(db: Pool): void {
+export function configurePassport(users: UsersRepository): void {
   const keycloak_url = process.env.KEYCLOAK_URL!;
   const keycloak_realm = process.env.KEYCLOAK_REALM!;
 
@@ -49,68 +38,35 @@ export function configurePassport(db: Pool): void {
         accessToken: string,
         refreshToken: string,
         profile: KeycloakProfile,
-        done: (error: any, user?: any) => void
+        done: (error: unknown, user?: User) => void
       ) => {
         try {
           const userEmail = profile.email;
-          const parts = profile.name.split(' ');
-          const fname = parts[0];
-          const lname = parts[1];
-
           if (!userEmail) {
             throw new Error('No email found in Keycloak profile');
           }
+          const name = nameFromProfile(profile, userEmail);
+          const dbUser =
+            (await users.findByEmail(userEmail)) ?? (await users.createFromLogin(userEmail, name));
 
-          const [rows] = await db
-            .promise()
-            .execute('SELECT * FROM Users WHERE email = ?', [userEmail]);
-
-          const users = rows as any[];
-          let dbUser;
-
-          if (users.length === 0) {
-            await db
-              .promise()
-              .execute(
-                'INSERT INTO Users (email, f_name, l_name, affiliation) VALUES (?, ?, ?, ?)',
-                [userEmail, fname, lname, 'none']
-              );
-
-            const [newUserRows] = await db
-              .promise()
-              .execute('SELECT * FROM Users WHERE email = ?', [userEmail]);
-            dbUser = (newUserRows as any[])[0];
-          } else {
-            dbUser = users[0];
-          }
-
-          dbUser.keycloakProfile = profile;
-
-          return done(null, dbUser);
+          return done(null, { ...dbUser, keycloakProfile: profile });
         } catch (error) {
           console.error('Error in passport callback:', error);
-          return done(error, null);
+          return done(error);
         }
       }
     )
   );
 
-  passport.serializeUser((user: any, done) => {
+  passport.serializeUser((user, done) => {
     done(null, user.id);
   });
 
-  passport.deserializeUser(async (id: string, done) => {
+  passport.deserializeUser(async (id: number, done) => {
     try {
-      const [rows] = await db.promise().execute('SELECT * FROM Users WHERE id = ?', [id]);
-
-      const users = rows as any[];
-      if (users.length > 0) {
-        done(null, users[0]);
-      } else {
-        done(null, false);
-      }
+      done(null, (await users.findById(id)) ?? false);
     } catch (error) {
-      done(error, null);
+      done(error);
     }
   });
 }

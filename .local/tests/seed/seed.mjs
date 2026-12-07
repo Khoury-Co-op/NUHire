@@ -1,4 +1,4 @@
-// npm run seed [-- --scenario=fresh]
+// npm run seed [-- [--scenario=fresh] [--sample-pack]]
 //
 // Builds the simulated class (see ../lib/roster.mjs) in Keycloak and MySQL.
 // Safe to re-run, and nothing outside the class is touched. Needs the local
@@ -24,7 +24,7 @@ async function assertRealmReady(config) {
 }
 
 async function main() {
-  const args = parseArgs(process.argv.slice(2), { values: ['scenario'] });
+  const args = parseArgs(process.argv.slice(2), { flags: ['sample-pack'], values: ['scenario'] });
   const scenarioName = args.scenario ?? 'fresh';
   const scenario = getScenario(scenarioName);
 
@@ -70,6 +70,32 @@ async function main() {
       say(`  ${SIM.crn} created`);
     }
 
+    // The fictional resume pack, through the endpoint behind the professor's
+    // "Use sample resumes" button. It swaps out the default ten, so the class
+    // still has ten for the review step, and is safe to repeat: a second load
+    // changes nothing. It is refused once students have worked on the defaults,
+    // which only a class seeded earlier without --sample-pack can have here.
+    if (args['sample-pack']) {
+      say('Sample resumes');
+      let res;
+      try {
+        res = await callApi(config, await advisor(), 'POST', '/resume_pdf/sample-pack', {
+          class_id: SIM.crn,
+        });
+      } catch (error) {
+        if (!(error instanceof SeedError) || !error.message.includes(' answered 409')) throw error;
+        throw new SeedError(
+          `${error.message}\nThis class was seeded without --sample-pack. Start it over with: ` +
+            'npm run seed:reset -- --sample-pack'
+        );
+      }
+      const { added, alreadyLoaded, blocked, replaced } = await res.json();
+      say(
+        `  ${replaced} default resumes swapped out, ${added} added, ${alreadyLoaded} already there`
+      );
+      if (blocked.length > 0) say(`  not added, title already taken: ${blocked.join(', ')}`);
+    }
+
     // GroupsInfo has no unique key on (class_id, group_id), so inserting twice
     // would duplicate every group: clear this class's rows and write them again.
     say('Groups and students');
@@ -102,6 +128,10 @@ async function main() {
       job_title: SIM.jobTitle,
     });
     say(`  ${SIM.jobTitle} assigned to all ${GROUP_IDS.length} groups`);
+
+    say('Waiting-room facts');
+    await callApi(config, await advisor(), 'POST', `/facts/create/${SIM.crn}`, SIM.facts);
+    say('  saved');
 
     say(`Scenario: ${scenarioName}`);
     say('  (what it holds: .local/tests/README.md#scenarios)');

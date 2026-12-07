@@ -1,5 +1,5 @@
-import type { Offer } from '../../types';
-import { dropOtherUsersKeys, userScope } from '../../lib/userStorage';
+import type { Offer } from '@/types';
+import { dropOtherUsersKeys, userScope } from '@/lib/userStorage';
 
 // What the offer page keeps in localStorage so a refresh does not lose the
 // group's selections. Keyed per user, because the shared keys this replaces

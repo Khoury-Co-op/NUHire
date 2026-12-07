@@ -4,6 +4,7 @@ import { SocketEvents } from '../models/SocketEvents';
 import { isAdmin } from '../models/User';
 import { BarrierStatus, PresentMember, StepCompletion } from '../models/Barrier';
 import { dbNow } from './database';
+import { castBallot, professorDecide, reevaluateVotes, reopenFinalPick } from './groupVote';
 
 // Advisors join a room named after their own email (see 'adminOnline' below),
 // so notifying a class's teachers is one emit per Moderator row for that CRN.
@@ -48,7 +49,7 @@ interface SocketStudent {
 }
 
 // The only barrier the class waits on today: every member of a group must
-// finish their own resume review before res-review-group opens. Spelled with
+// finish their own resume review before interviews open. Spelled with
 // the `Progress`.`step` vocabulary because `Step_Completion`.`step` stores it,
 // and a second spelling would record a completion nobody looks for.
 export const RES_REVIEW_BARRIER_STEP = 'res_1';
@@ -109,7 +110,57 @@ export async function markPresent(
     ]);
   const { group_id: groupId, class: classId } = user;
   if (result.affectedRows === 0 || !groupId || !classId) return;
+  announceStudentAdded(io, groupId, classId);
+}
+
+// Tells a group's room that its roster grew. Every gate page listens for this
+// and re-reads the group's size.
+export function announceStudentAdded(
+  io: SocketIOServer,
+  groupId: number | string,
+  classId: number | string
+): void {
   io.to(`group_${groupId}_class_${classId}`).emit('studentAddedToGroup', { groupId, classId });
+}
+
+// Moves a reassigned student's open sockets from the old group's room to the
+// new one and tells them, with `groupChanged`, so their pages re-read who they
+// are and follow the new group without a reload.
+//
+// Their sockets would otherwise stay in the old room until a reload, hearing
+// the old group's events and none of the new one's. The identity cached on
+// each socket is updated too, because the room check (`mayJoin`) reads it and
+// would refuse the page's own join to the new room. A socket that was down
+// during the move is not here; its next handshake reads the new group from the
+// session, and the page re-reads the user when it reconnects.
+//
+// Never throws: the move is already saved, and the reassign must still answer.
+export async function moveStudentSockets(
+  io: SocketIOServer,
+  move: { email: string; classId: number | string; from?: number | string; to: number | string }
+): Promise<void> {
+  const { email, classId, from, to } = move;
+  // A "move" into the group they are in changes nothing, and telling them they
+  // are in a new group would be wrong.
+  if (from !== undefined && Number(from) === Number(to)) return;
+  try {
+    const sockets = await io.fetchSockets();
+    for (const socket of sockets) {
+      const user = socket.data.user as SocketUser | undefined;
+      if (user?.email !== email || Number(user.class) !== Number(classId)) continue;
+
+      user.group_id = Number(to);
+      if (from !== undefined) {
+        // The bare group id is the other spelling `mayJoin` lets a page join.
+        socket.leave(`group_${from}_class_${classId}`);
+        socket.leave(String(from));
+      }
+      socket.join(`group_${to}_class_${classId}`);
+      socket.emit('groupChanged', { groupId: Number(to), classId: Number(classId) });
+    }
+  } catch (err) {
+    console.error(`Could not move the sockets of ${email} to group ${to} in ${classId}:`, err);
+  }
 }
 
 // Has every present member of (group_id, class) recorded `step`?
@@ -204,6 +255,62 @@ export function broadcastGroupBarrier(
       });
     }
     return status;
+  });
+}
+
+// Recount every gate a group waits at, after its roster changed: a student
+// joined, left, was moved or was deleted. A gate may have been waiting only on
+// the student who left. Fire-and-forget, since the roster change is already
+// committed and a failed recount must not turn it into an error.
+export function recountGroupGates(
+  io: SocketIOServer,
+  db: Pool,
+  classId: number | string,
+  groupId: number | string
+): void {
+  broadcastGroupBarrier(io, db, classId, groupId, RES_REVIEW_BARRIER_STEP).catch((err) => {
+    console.error(`Error recounting the barrier for group ${groupId}/${classId}:`, err);
+  });
+  reevaluateVotes(io, db, Number(classId), Number(groupId)).catch((err) => {
+    console.error(`Error re-checking the votes for group ${groupId}/${classId}:`, err);
+  });
+}
+
+// Tell a class's teachers that a group is making an offer, and tell the group
+// which candidate it went to. The makeOfferRequest event and the group vote's
+// final pick both end here, so the professor's accept/reject view sees one
+// shape whichever way the offer was made.
+export async function announceGroupOffer(
+  io: SocketIOServer,
+  db: Pool,
+  classId: number,
+  groupId: number,
+  candidateId: number
+): Promise<void> {
+  const [candidates] = await db
+    .promise()
+    .query<(RowDataPacket & { f_name: string; l_name: string })[]>(
+      'SELECT f_name, l_name FROM Candidates WHERE resume_id = ?',
+      [candidateId]
+    );
+
+  const firstName = candidates[0]?.f_name ?? '';
+  const lastName = candidates[0]?.l_name ?? '';
+  const candidateName = candidates[0] ? `${firstName} ${lastName}` : `Candidate #${candidateId}`;
+
+  emitToClassModerators(io, db, classId, 'makeOfferRequest', {
+    classId,
+    groupId,
+    candidateId,
+    candidateName,
+    firstName,
+    lastName,
+  });
+  io.to(`group_${groupId}_class_${classId}`).emit('groupMemberOffer', {
+    candidateId,
+    candidateName,
+    firstName,
+    lastName,
   });
 }
 
@@ -433,6 +540,11 @@ export function initializeSocketHandlers(io: SocketIOServer, db: Pool): Record<s
             console.error(`Could not re-evaluate the barrier for room ${group_id}:`, err);
           }
         );
+        // Same reason for the group votes: a revote may have run out while
+        // nobody was connected to see it.
+        reevaluateVotes(io, db, Number(parts.classId), Number(parts.groupId)).catch((err) => {
+          console.error(`Could not re-evaluate the group votes for room ${group_id}:`, err);
+        });
       }
     });
 
@@ -441,15 +553,32 @@ export function initializeSocketHandlers(io: SocketIOServer, db: Pool): Record<s
       socket.join(`class_${classId}`);
     });
 
-    onStudent<SocketEvents['check']>('check', async ({ resume_number, checked }, student) => {
-      await db
-        .promise()
-        .query(
-          'UPDATE Resume SET `checked` = ? WHERE group_id = ? AND class = ? AND resume_number = ?',
-          [checked, student.groupId, student.classId, resume_number]
-        );
-      io.to(student.room).emit('checkboxUpdated', { resume_number, checked });
+    // A ballot in the sender's own group's vote. A refusal goes back to the
+    // sender alone; the result of an accepted ballot goes to the whole room.
+    onStudent<SocketEvents['castGroupVote']>('castGroupVote', async (payload, student) => {
+      const refusal = await castBallot(io, db, student, payload.kind, payload);
+      if (refusal) socket.emit('groupVoteError', { kind: payload.kind, error: refusal.error });
     });
+
+    // The professor's tiebreak, or override, on one group's vote.
+    onTeacher<SocketEvents['decideGroupVote']>(
+      'decideGroupVote',
+      (payload) => payload.classId,
+      ({ classId, groupId, kind, winners }: SocketEvents['decideGroupVote']) => {
+        professorDecide(io, db, {
+          classId: Number(classId),
+          groupId: Number(groupId),
+          kind,
+          winners,
+        })
+          .then((refusal) => {
+            if (refusal) socket.emit('groupVoteError', { kind, groupId, error: refusal.error });
+          })
+          .catch((err) => {
+            console.error(`Could not decide the ${kind} vote for group ${groupId}:`, err);
+          });
+      }
+    );
 
     onStudent<SocketEvents['checkint']>('checkint', ({ interview_number, checked }, student) => {
       socket.to(student.room).emit('checkboxUpdated', { interview_number, checked });
@@ -510,29 +639,8 @@ export function initializeSocketHandlers(io: SocketIOServer, db: Pool): Record<s
 
     onStudent<SocketEvents['makeOfferRequest']>(
       'makeOfferRequest',
-      async ({ candidateId }, { groupId, classId, room }) => {
-        const [candidates] = await db
-          .promise()
-          .query<(RowDataPacket & { f_name: string; l_name: string })[]>(
-            'SELECT f_name, l_name FROM Candidates WHERE resume_id = ?',
-            [candidateId]
-          );
-
-        const firstName = candidates[0]?.f_name ?? '';
-        const lastName = candidates[0]?.l_name ?? '';
-        const candidateName = candidates[0]
-          ? `${firstName} ${lastName}`
-          : `Candidate #${candidateId}`;
-
-        emitToClassModerators(io, db, classId, 'makeOfferRequest', {
-          classId,
-          groupId,
-          candidateId,
-          candidateName,
-          firstName,
-          lastName,
-        });
-        io.to(room).emit('groupMemberOffer', { candidateId, candidateName, firstName, lastName });
+      async ({ candidateId }, { groupId, classId }) => {
+        await announceGroupOffer(io, db, classId, groupId, candidateId);
       }
     );
 
@@ -545,6 +653,14 @@ export function initializeSocketHandlers(io: SocketIOServer, db: Pool): Record<s
         const payload = { classId, groupId, candidateId, accepted };
         io.to(`group_${groupId}_class_${classId}`).emit('makeOfferResponse', payload);
         emitToClassModerators(io, db, classId, 'makeOfferResponse', payload);
+        // The professor's page saves the rejection before sending this, so the
+        // group's next final pick can open now. Its poll opens it too if this
+        // event never arrives.
+        if (!accepted) {
+          reopenFinalPick(io, db, Number(classId), Number(groupId)).catch((err) => {
+            console.error(`Could not reopen the final pick for group ${groupId}/${classId}:`, err);
+          });
+        }
       }
     );
 

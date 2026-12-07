@@ -53,7 +53,7 @@ verified; the detail is in git history.
 | `SEC-4` _(partial)_    | The three unauthenticated `/moderator/crns` routes now require a moderator session. Super-admin is still undefined — see `SEC-4b`                                             |
 | `SEC-6`                | `requireAdmin` applied across group/job/csv/facts/delete/upload/offer mutations                                                                                               |
 | `SEC-10`               | Path traversal in the resume download. `..%2f..%2f.env` resolved to the real `api/.env`; now contained by `basename` + `root`                                                 |
-| `SEC-11`               | `GET /users` is admin-only; `check/:email` answers only for the caller                                                                                                        |
+| `SEC-11`               | `GET /users` was made admin-only, then removed (OAS-118); `check/:email` answers only for the caller                                                                          |
 | `SEC-12` _(partial)_   | `saveUninitialized: false` — anonymous requests no longer write a MySQL session row. `SESSION_SECRET` length check still open                                                 |
 | `SEC-13`               | `/stats` requires admin; the route-timestamp arrays are bounded                                                                                                               |
 | `API-2`                | No `process.exit` on unhandled rejection, Express error middleware, `restart: unless-stopped`, `/health` healthcheck                                                          |
@@ -328,11 +328,11 @@ One of the five is fixed (`Resume` now has a unique key, migration `001`). Four
 remain, each of which independently corrupts a live class:
 
 - `GroupsInfo`'s "unique" key is `(class_id, id)` where `id` is the PK, so it constrains nothing
-- `Interview_Status`, `Offer_Status`, `Res2_Status` use `PRIMARY KEY (student_id)`, one row per student **globally**, so a student in two classes overwrites themselves
+- `Interview_Status` uses `PRIMARY KEY (student_id)`, one row per student **globally**, so a student in two classes overwrites themselves
 - `Offers` has no unique key on `(class_id, group_id)`, so two members clicking submit still create two pending rows
 - `Progress` is keyed on `email` but queried by `(crn, group_id)`, and never updates those on conflict, so a reassigned student keeps a stale group forever
 - [ ] Real `UNIQUE (class_id, group_id)` on `GroupsInfo` and `Offers`
-- [ ] Composite PKs on the three `*_Status` tables
+- [ ] Composite PK on `Interview_Status`
 - [ ] `getFinishedCount` uses `COUNT(DISTINCT resume_number)`, not `COUNT(*)`
 - [ ] Each change ships with a test proving the specific bug is fixed
 
@@ -361,8 +361,9 @@ event's class, and student events act only on the sender's own group.
 - [x] Test: a student socket emitting an admin event is rejected and logged
 
 **SEC-11b [MED] [SEC] 5h — Scope admin reads to the classes the caller owns** — deps: SEC-6
-`GET /users` is admin-only now, but an admin for CRN 1 still reads every student
-in every section. The roster is real Canvas data, so this is the FERPA axis.
+`GET /users` is gone (OAS-118), but `GET /groups/students-by-class/:classId` is
+still admin-only with no ownership check, so an admin for CRN 1 can read every
+student in every section. The roster is real Canvas data, so this is the FERPA axis.
 
 - [ ] Admin reads filter to CRNs the caller has a `Moderator` row for
 - [ ] Named columns, never `SELECT *`
@@ -382,7 +383,7 @@ Zero hot paths are indexed. `Interview_Status.group_id` is `varchar(45)` while
 everywhere else it is `int`, forcing a conversion that defeats indexing anyway.
 
 - [ ] Indexes on `Users(class, group_id)`, `Resume(group_id, class)`, `InterviewPage`, `Interview_Status`, `Offers`, `Progress(crn, group_id)`
-- [ ] `Interview_Status.group_id` and `Offer_Status.group_id` to `int`
+- [ ] `Interview_Status.group_id` to `int`
 - [ ] `EXPLAIN` before and after in the PR, against the 30-student fixture
 
 **API-11 [MED] 8h — Make boot-time seeding idempotent and opt-in** — deps: INFRA-10
@@ -436,8 +437,8 @@ Genuinely clean: no `.env` file is or ever was in git.
 **SEC-18 [HARD] [SPEC] 20h — Scope every data endpoint to the caller's group** — deps: SEC-6, STU-16
 Role checks are in place; ownership checks largely are not. `POST /resume/vote`
 still takes `student_id` from the **body**, so a student can vote as a classmate.
-Note `updateUserClass` and `updateUserSeen` _do_ check ownership, so the pattern
-exists and just was not applied.
+Note `updateUserSeen` _does_ check ownership, so the pattern exists and just
+was not applied.
 
 **SEC-15 [MED] 12h — FERPA and data-handling policy** — deps: SEC-11b
 Real Canvas names and emails, and nobody has written down what is collected, who
@@ -685,6 +686,8 @@ Dead-ended, mid-class.
 
 **TCH-7 [GFI] 4h — Prefer an exact email-column match** — deps: TCH-5
 Takes the first header _containing_ "email", so `Secondary Email` silently wins.
+Done in OAS-107. An exact "Email" header wins, and when several columns could
+match the professor picks one.
 
 **TCH-9 [MED] 6h — Let a professor un-start a group** — deps: SEC-4b
 **No code anywhere sets `started` back to 0.** A mis-click needs database access

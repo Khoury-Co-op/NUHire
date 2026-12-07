@@ -29,6 +29,8 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+# npm run all (mprocs) writes this when it hits an error
+mprocs.log
 
 # env files. The example files are documentation, not secrets, and every setup
 # path in ONBOARDING.md copies them, so they must stay tracked. Without the
