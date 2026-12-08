@@ -5,8 +5,10 @@ import { PrismaDb } from '../config/database';
 import { decidedShortlist } from '../config/groupVoteState';
 import { CandidateController } from '../controller/candidate.controller';
 import { requireAuth, requireClassModerator, requireStudent } from '../middleware/auth.middleware';
+import { requireStep } from '../middleware/step.middleware';
 import { createCandidateRepository } from '../repository/candidate.repository';
 import { createModeratorRepository } from '../repository/moderator.repository';
+import { createProgressRepository } from '../repository/progress.repository';
 
 export default (db: Pool, prisma: PrismaDb): Router => {
   const router = Router();
@@ -15,7 +17,14 @@ export default (db: Pool, prisma: PrismaDb): Router => {
     (classId, groupId) => decidedShortlist(db, classId, groupId)
   );
 
-  router.get('/shortlist', requireStudent, candidateController.getShortlist);
+  // From interviews on: the ranking shows teammates' resume votes, which a
+  // student must not see while still making their own calls.
+  router.get(
+    '/shortlist',
+    requireStudent,
+    requireStep(createProgressRepository(prisma), 'interview'),
+    candidateController.getShortlist
+  );
   // Professors only: it ranks each group's resume votes.
   router.get(
     '/by-groups/:classId/:groupIds',

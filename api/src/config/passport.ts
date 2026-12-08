@@ -49,7 +49,11 @@ export function configurePassport(users: UsersRepository): void {
           const dbUser =
             (await users.findByEmail(userEmail)) ?? (await users.createFromLogin(userEmail, name));
 
-          return done(null, { ...dbUser, keycloakProfile: profile });
+          return done(null, {
+            ...dbUser,
+            keycloakProfile: profile,
+            keycloakRefreshToken: refreshToken,
+          });
         } catch (error) {
           console.error('Error in passport callback:', error);
           return done(error);
