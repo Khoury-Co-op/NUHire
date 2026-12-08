@@ -6,6 +6,7 @@ import {
   embedUrl,
   EMPTY_DRAFT,
   firstUnratedIndex,
+  groupAverage,
   groupDone,
   nextUnwatched,
   VERDICT_CHIP,
@@ -136,5 +137,23 @@ describe('verdictOfScore', () => {
     expect(VERDICT_CHIP.strong).toBe('success');
     expect(VERDICT_CHIP.mixed).toBe('warning');
     expect(VERDICT_CHIP.weak).toBe('neutral');
+  });
+});
+
+describe('groupAverage', () => {
+  it('averages each rating over the group', () => {
+    // Three students: Strong, Mixed, Weak on every rating.
+    expect(groupAverage([18, 18, 18, 18], 3)).toBe(6);
+  });
+
+  it('keeps a curveball inside the 0 to 10 scale', () => {
+    // A +10 overall curveball on a Strong candidate, in a group of one.
+    expect(groupAverage([19, 9, 9, 9], 1)).toBe(9.25);
+    // A -1000 curveball on every rating reads as 0, not below it.
+    expect(groupAverage([-991, -991, -991, -991], 1)).toBe(0);
+  });
+
+  it('has no average without a group', () => {
+    expect(groupAverage([9, 9, 9, 9], 0)).toBeNull();
   });
 });

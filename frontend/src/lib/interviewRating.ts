@@ -97,3 +97,15 @@ export const VERDICT_CHIP: Record<Verdict, 'success' | 'warning' | 'neutral'> = 
  */
 export const verdictOfScore = (average: number): Verdict =>
   average >= 7.5 ? 'strong' : average >= 4.5 ? 'mixed' : 'weak';
+
+/**
+ * The group's 0 to 10 average on a candidate, from each rating's total across
+ * the group, or null with no group to divide by. A curveball adds to the
+ * totals, so a +10 on a Strong candidate would read as 11.5 "of 10"; each
+ * rating is held to the 0 to 10 scale the screen shows.
+ */
+export const groupAverage = (totals: number[], groupSize: number): number | null =>
+  groupSize > 0 && totals.length > 0
+    ? totals.reduce((sum, total) => sum + Math.min(10, Math.max(0, total / groupSize)), 0) /
+      totals.length
+    : null;

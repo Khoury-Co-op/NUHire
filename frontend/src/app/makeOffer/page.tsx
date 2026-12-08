@@ -11,7 +11,7 @@ import { useOfferGateReleased } from '@/hooks/useOfferGateReleased';
 import { useCurrentPage } from '@/hooks/useCurrentPage';
 import { PageLoader, Spinner } from '@/app/components/spinner';
 import { CURVEBALL_COLUMN, NO_SHOW_THRESHOLD, RATING_COLUMN, RATINGS, Rating } from '@/lib/ratings';
-import { VERDICT_CHIP, VERDICT_LABEL, verdictOfScore } from '@/lib/interviewRating';
+import { VERDICT_CHIP, VERDICT_LABEL, groupAverage, verdictOfScore } from '@/lib/interviewRating';
 import Chip from '@/app/components/chip';
 import type { Candidate, InterviewRating, Offer, OfferCandidate, ResumePdf } from '@/types';
 import { API_BASE_URL } from '@/lib/api';
@@ -901,13 +901,7 @@ export default function MakeOffer() {
                 (popupVotes[interviewNumber]?.[CURVEBALL_COLUMN[rating]] || 0);
 
               const isNoShow = RATINGS.some((rating) => total(rating) <= NO_SHOW_THRESHOLD);
-              const average =
-                groupSize > 0
-                  ? RATINGS.reduce(
-                      (sum, rating) => sum + Math.max(0, total(rating) / groupSize),
-                      0
-                    ) / RATINGS.length
-                  : null;
+              const average = groupAverage(RATINGS.map(total), groupSize);
               const isAccepted = sentIn[interviewNumber] === true;
               const isRejected = sentIn[interviewNumber] === false;
 
