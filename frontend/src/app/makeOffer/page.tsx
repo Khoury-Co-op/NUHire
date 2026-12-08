@@ -10,14 +10,9 @@ import { useAuth } from '@/app/components/AuthContext';
 import { useOfferGateReleased } from '@/hooks/useOfferGateReleased';
 import { useCurrentPage } from '@/hooks/useCurrentPage';
 import { PageLoader, Spinner } from '@/app/components/spinner';
-import {
-  CURVEBALL_COLUMN,
-  NO_SHOW_THRESHOLD,
-  RATING_COLUMN,
-  RATING_LABEL,
-  RATINGS,
-  Rating,
-} from '@/lib/ratings';
+import { CURVEBALL_COLUMN, NO_SHOW_THRESHOLD, RATING_COLUMN, RATINGS, Rating } from '@/lib/ratings';
+import { VERDICT_CHIP, VERDICT_LABEL, groupAverage, verdictOfScore } from '@/lib/interviewRating';
+import Chip from '@/app/components/chip';
 import type { Candidate, InterviewRating, Offer, OfferCandidate, ResumePdf } from '@/types';
 import { API_BASE_URL } from '@/lib/api';
 import { useShowInstructionsListener } from '@/hooks/useShowInstructionsListener';
@@ -894,6 +889,7 @@ export default function MakeOffer() {
                 (popupVotes[interviewNumber]?.[CURVEBALL_COLUMN[rating]] || 0);
 
               const isNoShow = RATINGS.some((rating) => total(rating) <= NO_SHOW_THRESHOLD);
+              const average = groupAverage(RATINGS.map(total), groupSize);
               const isAccepted = sentIn[interviewNumber] === true;
               const isRejected = sentIn[interviewNumber] === false;
 
@@ -928,14 +924,16 @@ export default function MakeOffer() {
                     ></iframe>
                   </div>
 
-                  <div className="mt-2 space-y-1 text-black text-sm">
-                    {RATINGS.map((rating) => (
-                      <p key={rating}>
-                        <span className="font-medium">{RATING_LABEL[rating]}:</span>{' '}
-                        {groupSize > 0 ? Math.max(0, total(rating) / groupSize).toFixed(1) : 'N/A'}
-                      </p>
-                    ))}
-                  </div>
+                  {/* The interview screen asks Strong, Mixed or Weak, saved as ratings;
+                      this reads the group's average back the same way. */}
+                  {average !== null && !isNoShow && (
+                    <div className="mt-2 flex items-center gap-2 text-sm text-gray-600">
+                      <Chip kind={VERDICT_CHIP[verdictOfScore(average)]}>
+                        Interview: {VERDICT_LABEL[verdictOfScore(average)]}
+                      </Chip>
+                      <span>group average {average.toFixed(1)} of 10</span>
+                    </div>
+                  )}
 
                   <a
                     href={`${API_BASE_URL}/${interview.resume_path}`}

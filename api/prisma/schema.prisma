@@ -41,7 +41,7 @@ model GroupsInfo {
 }
 
 model InterviewPage {
-  id           Int      @id @default(autoincrement())
+  id           Int                    @id @default(autoincrement())
   student_id   Int
   group_id     Int
   class        Int
@@ -50,7 +50,9 @@ model InterviewPage {
   question3    Int
   question4    Int
   candidate_id Int
-  checked      Boolean? @default(false)
+  checked      Boolean?               @default(false)
+  verdict      InterviewPage_verdict?
+  heard        Json?
 
   @@unique([student_id, candidate_id], map: "unique_student_candidate")
   @@index([candidate_id], map: "candidate_id")
@@ -388,4 +390,10 @@ enum Users_current_page {
   jobdes
   interviewpage
   makeofferpage
+}
+
+enum InterviewPage_verdict {
+  strong
+  mixed
+  weak
 }
