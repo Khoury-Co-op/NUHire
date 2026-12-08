@@ -8,6 +8,8 @@ import {
   firstUnratedIndex,
   groupDone,
   nextUnwatched,
+  VERDICT_CHIP,
+  verdictOfScore,
   type Calls,
 } from './interviewRating';
 
@@ -118,5 +120,21 @@ describe('embedUrl', () => {
 
   it('leaves any other link alone', () => {
     expect(embedUrl('https://example.com/video.mp4')).toBe('https://example.com/video.mp4');
+  });
+});
+
+describe('verdictOfScore', () => {
+  it('reads the saved scores back as their verdicts, and a moved average by its band', () => {
+    expect(verdictOfScore(9)).toBe('strong');
+    expect(verdictOfScore(6)).toBe('mixed');
+    expect(verdictOfScore(3)).toBe('weak');
+    expect(verdictOfScore(7.5)).toBe('strong');
+    expect(verdictOfScore(4.4)).toBe('weak');
+  });
+
+  it('gives every verdict a chip', () => {
+    expect(VERDICT_CHIP.strong).toBe('success');
+    expect(VERDICT_CHIP.mixed).toBe('warning');
+    expect(VERDICT_CHIP.weak).toBe('neutral');
   });
 });

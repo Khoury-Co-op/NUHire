@@ -82,3 +82,18 @@ export function embedUrl(url: string): string {
   const separator = url.includes('?') ? '&' : '?';
   return `${url}${separator}rel=0&modestbranding=1&showinfo=0&controls=1`;
 }
+
+export const VERDICT_CHIP: Record<Verdict, 'success' | 'warning' | 'neutral'> = {
+  strong: 'success',
+  mixed: 'warning',
+  weak: 'neutral',
+};
+
+/**
+ * The verdict a 1-10 average reads as. The API writes a call as 9, 6 or 3 on
+ * every rating (VERDICT_SCORE in api/src/repository/interviewRatings.repository.ts),
+ * so these cut-offs read each back as itself. Make offer uses it for the
+ * group's average, which a curveball can move.
+ */
+export const verdictOfScore = (average: number): Verdict =>
+  average >= 7.5 ? 'strong' : average >= 4.5 ? 'mixed' : 'weak';
