@@ -52,6 +52,38 @@ describe('endKeycloakSession', () => {
   });
 });
 
+describe('GET /auth/keycloak/callback', () => {
+  // Without the token in the session, Log out has nothing to send Keycloak and
+  // quietly leaves its session in place, so this is the half that can rot.
+  it('keeps the refresh token in the session that survives the login', () => {
+    const controller = new AuthController(
+      { findByEmail: async () => null } as unknown as UsersRepository,
+      {} as GroupsRepository
+    );
+    const handler = controller.handleKeycloakCallback[2] as (
+      req: AuthRequest,
+      res: Response
+    ) => void;
+    const fresh = { save: (cb: () => void) => cb() } as Record<string, unknown>;
+    const req = {
+      user: { id: 7, email: 'student@example.test', keycloakRefreshToken: 'refresh-4' },
+      session: {
+        // express-session replaces req.session, so a value set before this is lost.
+        regenerate(cb: (err?: unknown) => void) {
+          req.session = fresh;
+          cb();
+        },
+      },
+      login: (_user: unknown, cb: (err?: unknown) => void) => cb(),
+    } as unknown as AuthRequest & { session: unknown };
+    const res = { cookie: () => res, redirect: () => res } as unknown as Response;
+
+    handler(req, res);
+
+    expect(fresh.keycloakRefreshToken).toBe('refresh-4');
+  });
+});
+
 describe('POST /auth/logout', () => {
   const controller = () => new AuthController({} as UsersRepository, {} as GroupsRepository);
 
