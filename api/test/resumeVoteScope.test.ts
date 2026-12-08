@@ -49,6 +49,21 @@ describe('POST /resume/vote', () => {
     expect(out.status).toBe(200);
     expect(calls[0]).toEqual([8, 3, 42, 5, 4, 'yes']);
   });
+
+  it('lets a professor file no vote for a group, whatever the body names', async () => {
+    const query = vi.fn();
+    const db = { promise: () => ({ query }) } as unknown as Pool;
+    const { res, out } = fakeRes();
+    const req = {
+      user: { id: 1, email: 'prof@example.test', group_id: null, class: 42, affiliation: 'admin' },
+      body: { student_id: 8, group_id: 3, class: 42, timespent: 5, resume_number: 4, vote: 'yes' },
+    } as unknown as AuthRequest;
+
+    await new ResumeController(db, {} as Screens).submitVote(req, res);
+
+    expect(out.status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
+  });
 });
 
 function stepPrisma(step: string) {
