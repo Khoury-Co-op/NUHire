@@ -74,15 +74,9 @@ describe('submitVote under a deadlock', () => {
 
     await new ResumeController(db, fakeScreens().screens).submitVote(
       {
-        body: {
-          student_id: 9,
-          group_id: 1,
-          class: 42,
-          timespent: 30,
-          resume_number: 3,
-          vote: 'yes',
-        },
-      } as AuthRequest,
+        user: { id: 9, group_id: 1, class: 42, affiliation: 'student' },
+        body: { timespent: 30, resume_number: 3, vote: 'yes' },
+      } as unknown as AuthRequest,
       res
     );
 

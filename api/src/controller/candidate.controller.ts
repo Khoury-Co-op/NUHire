@@ -1,12 +1,19 @@
 import { Response } from 'express';
 import { AuthRequest } from '../models/AuthRequest';
-import { Pool, RowDataPacket } from 'mysql2';
 import { dbErrorStatus } from '../config/database';
-import { decidedShortlist } from '../config/groupVoteState';
+import { parseId } from '../config/parseId';
 import { isVoteError } from '../config/votes';
+import { VoteError } from '../models/Vote';
+import { CandidateRepository } from '../repository/candidate.repository';
+
+/** The resumes a group interviews, or why it has none yet. */
+export type ShortlistOf = (classId: number, groupId: number) => Promise<number[] | VoteError>;
 
 export class CandidateController {
-  constructor(private db: Pool) {}
+  constructor(
+    private candidates: CandidateRepository,
+    private shortlistOf: ShortlistOf
+  ) {}
 
   // The group comes from the login, so a student only ever sees their own
   // group's candidates.
@@ -19,7 +26,7 @@ export class CandidateController {
     }
 
     try {
-      const shortlist = await decidedShortlist(this.db, classId, groupId);
+      const shortlist = await this.shortlistOf(classId, groupId);
       if (isVoteError(shortlist)) {
         res.status(shortlist.status).json({ error: shortlist.error });
         return;
@@ -44,106 +51,72 @@ export class CandidateController {
 
     try {
       const shortlists = await Promise.all(
-        groupIds.map((groupId) => decidedShortlist(this.db, classId, groupId))
+        groupIds.map((groupId) => this.shortlistOf(classId, groupId))
       );
       const resumeIds = [
         ...new Set(shortlists.flatMap((shortlist) => (isVoteError(shortlist) ? [] : shortlist))),
       ];
-      if (resumeIds.length === 0) {
-        res.json([]);
-        return;
-      }
-
-      const [candidates] = await this.db.promise().query<RowDataPacket[]>(
-        `SELECT c.resume_id AS id, c.f_name, c.l_name, c.resume_id, r.title
-           FROM Candidates c
-           JOIN Resume_pdfs r ON c.resume_id = r.id
-          WHERE c.resume_id IN (?)
-          ORDER BY c.f_name, c.l_name`,
-        [resumeIds]
-      );
-      res.json(candidates);
+      res.json(await this.candidates.listed(resumeIds));
     } catch (err) {
       console.error(`Error fetching candidates for groups ${groupIds} in class ${classId}:`, err);
       res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch candidates' });
     }
   };
 
-  getCandidatesByClass = (req: AuthRequest, res: Response): void => {
-    const { classId } = req.params;
+  getCandidatesByClass = async (req: AuthRequest, res: Response): Promise<void> => {
+    const classId = parseId(req.params.classId);
+    if (classId === null) {
+      res.status(400).json({ error: 'Class id must be a number' });
+      return;
+    }
 
-    const query = `
-      SELECT DISTINCT 
-        c.resume_id as id, 
-        c.f_name, 
-        c.l_name, 
-        c.resume_id,
-        r.title
-      FROM Candidates c
-      INNER JOIN Resume_pdfs r ON c.resume_id = r.id
-      INNER JOIN Resume res ON res.resume_number = c.resume_id
-      INNER JOIN Users u ON res.student_id = u.id
-      WHERE u.class = ?
-      ORDER BY c.f_name, c.l_name
-    `;
-
-    this.db.query(query, [classId], (err, results) => {
-      if (err) {
-        console.error('Error fetching candidates by class:', err);
-        res.status(500).json({ error: 'Failed to fetch candidates' });
-        return;
-      }
-
-      res.json(results);
-    });
+    try {
+      res.json(await this.candidates.votedOnInClass(classId));
+    } catch (err) {
+      console.error(`Error fetching candidates for class ${classId}:`, err);
+      res.status(500).json({ error: 'Failed to fetch candidates' });
+    }
   };
 
-  getCandidateByResumeNumber = (req: AuthRequest, res: Response): void => {
-    const { resume_number } = req.params;
-    this.db.query(
-      'SELECT * FROM Candidates WHERE resume_id = ?',
-      [resume_number],
-      (err, results: any[]) => {
-        if (err) {
-          console.error(`Error fetching candidate for resume ${resume_number}:`, err);
-          res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch candidate' });
-          return;
-        }
-        if (results.length === 0) {
-          res.status(404).json({ error: 'Candidate not found' });
-          return;
-        }
-        res.json(results[0]);
-      }
-    );
-  };
+  getCandidateByResumeNumber = async (req: AuthRequest, res: Response): Promise<void> => {
+    const resumeId = parseId(req.params.resume_number);
+    if (resumeId === null) {
+      res.status(400).json({ error: 'Resume number must be a number' });
+      return;
+    }
 
-  getCandidateByResumeNumberWithFile = (req: AuthRequest, res: Response): void => {
-    const { resume_number } = req.params;
-
-    const query = `
-    SELECT 
-      c.*,
-      r.file_path,
-      r.title
-    FROM Candidates c
-    LEFT JOIN Resume_pdfs r ON c.resume_id = r.id
-    WHERE c.resume_id = ?
-  `;
-
-    this.db.query(query, [resume_number], (err, results: any[]) => {
-      if (err) {
-        console.error(`Error fetching candidate file for resume ${resume_number}:`, err);
-        res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch candidate' });
-        return;
-      }
-      // A 404 lets interview-stage/page.tsx drop the candidate; an empty 200
-      // would render a card with every field undefined.
-      if (results.length === 0) {
+    try {
+      const candidate = await this.candidates.byResumeId(resumeId);
+      if (!candidate) {
         res.status(404).json({ error: 'Candidate not found' });
         return;
       }
-      res.json(results[0]);
-    });
+      res.json(candidate);
+    } catch (err) {
+      console.error(`Error fetching candidate for resume ${resumeId}:`, err);
+      res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch candidate' });
+    }
+  };
+
+  getCandidateByResumeNumberWithFile = async (req: AuthRequest, res: Response): Promise<void> => {
+    const resumeId = parseId(req.params.resume_number);
+    if (resumeId === null) {
+      res.status(400).json({ error: 'Resume number must be a number' });
+      return;
+    }
+
+    try {
+      // A 404 lets interview-stage/page.tsx drop the candidate; an empty 200
+      // would render a card with every field undefined.
+      const candidate = await this.candidates.withFile(resumeId);
+      if (!candidate) {
+        res.status(404).json({ error: 'Candidate not found' });
+        return;
+      }
+      res.json(candidate);
+    } catch (err) {
+      console.error(`Error fetching candidate file for resume ${resumeId}:`, err);
+      res.status(dbErrorStatus(err)).json({ error: 'Failed to fetch candidate' });
+    }
   };
 }

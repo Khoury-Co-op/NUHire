@@ -117,6 +117,30 @@ start.** Those break in ways you won't see until a full class is on it.
 
 _Move entries here when they merge or get dropped._
 
+### Log out ends the Keycloak session too
+
+- **Who:** Aarav
+- **What:** Log out posts the refresh token Keycloak issued at login to the realm's logout endpoint before ending NUHire's session, with a 3 second timeout so a Keycloak outage never blocks it.
+- **Why it matters:** Log out left the Keycloak SSO cookie in place, so on a shared lab computer the next student to press "Continue with school login" was signed straight in as the previous one.
+- **Files:** `api/src/config/keycloakLogout.ts`, `api/src/config/passport.ts`, `api/src/controller/auth.controller.ts`, `api/src/models/AuthRequest.ts`, `api/src/models/User.ts`, `api/src/types/express.d.ts`, `api/test/keycloakLogout.test.ts`
+- **Touches auth / sockets / schema / deploy?** Auth. Once login moves to Khoury IT SSO, this endpoint changes with it.
+- **Size:** hours
+- **Status:** merged 2026-12-08
+- **Branch:** [#219](https://github.com/Oasis-NEU/NUHire/pull/219)
+- **Linear:** none
+
+### npm run all shows each local service in its own pane
+
+- **Who:** Audrey Ng
+- **What:** `npm run all` opens the local stack in `mprocs`, a terminal UI: one pane runs `docker compose up --watch` as before, and one pane per service shows only that service's logs.
+- **Why it matters:** `npm run all` interleaves four services' logs in one terminal, so the API error you are looking for scrolls past under Keycloak and MySQL output.
+- **Files:** `mprocs.yaml`, `.local/follow-logs.mjs`, `.local/README.md`, `package.json`, `package-lock.json`, `cspell.json`, `.gitignore`, `README.md`, `ONBOARDING.md`
+- **Touches auth / sockets / schema / deploy?** No. Local dev only, but it changes what everyone's `npm run all` looks like.
+- **Size:** hours
+- **Status:** merged 2026-12-05
+- **Branch:** [#202](https://github.com/Oasis-NEU/NUHire/pull/202)
+- **Linear:** none
+
 ### Readable hover on the navbar's Notes and Instructions buttons
 
 - **Who:** Shlok Patel

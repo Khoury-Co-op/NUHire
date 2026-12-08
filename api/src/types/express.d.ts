@@ -12,5 +12,8 @@ declare global {
 declare module 'express-session' {
   interface SessionData {
     isModerator?: boolean;
+    // Keycloak's refresh token from login, so Log out can end the Keycloak
+    // session too (config/keycloakLogout.ts). Never sent to the browser.
+    keycloakRefreshToken?: string;
   }
 }

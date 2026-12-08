@@ -12,7 +12,7 @@
   },
   "scripts": {
     "install:all": "npm install && npm --prefix api install && npm --prefix frontend install",
-    "all": "docker compose -f compose.dev.yaml up --watch",
+    "all": "if [ -t 0 ]; then mprocs; else docker compose -f compose.dev.yaml up --watch; fi",
     "down": "docker compose -f compose.dev.yaml down",
     "reset": "docker compose -f compose.dev.yaml down -v",
     "dev:services": "docker compose -f .local/compose.yaml up -d --wait",
@@ -39,6 +39,7 @@
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^5.2.0",
     "globals": "^16.5.0",
+    "mprocs": "^0.9.6",
     "mysql2": "^3.24.5",
     "prettier": "^3.3.3",
     "socket.io-client": "^4.8.1",

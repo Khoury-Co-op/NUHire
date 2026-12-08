@@ -45,7 +45,13 @@ export class ResumeController {
   };
 
   submitVote = async (req: AuthRequest, res: Response): Promise<void> => {
-    const { student_id, group_id, class: classId, timespent, resume_number, vote } = req.body;
+    const { timespent, resume_number, vote } = req.body;
+    // Filed under the session's student, group and class, never the body's: the
+    // votes decide a group's interview candidates, and the body let anyone vote
+    // as any group in any class. A professor has no group, so cannot vote.
+    const student_id = req.user?.id;
+    const group_id = req.user?.group_id;
+    const classId = req.user?.class;
 
     if (
       !student_id ||
