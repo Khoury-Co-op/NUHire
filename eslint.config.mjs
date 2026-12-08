@@ -56,6 +56,7 @@ export default tseslint.config(
       'api/**/*.{ts,js}',
       '.github/**/*.mjs',
       '.local/**/*.mjs',
+      'scripts/**/*.mjs',
       '*.config.{js,mjs}',
       'frontend/*.config.js',
     ],

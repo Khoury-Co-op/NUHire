@@ -70,6 +70,20 @@ jobs:
             echo "::error file=$f,title=Not formatted::Run npm run format and commit the result."
           done
 
+  # The root package.json holds the app's version; the api and frontend copies
+  # and the lockfiles must match it (scripts/version.mjs).
+  version:
+    name: Version (package.json)
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Check every copy matches
+        run: npm run version:check
+
   api:
     name: API typecheck + build
     runs-on: ubuntu-latest
@@ -334,7 +348,7 @@ jobs:
     name: All checks passed
     runs-on: ubuntu-latest
     timeout-minutes: 3
-    needs: [format, lint, api, frontend, tests, docker, database, seed, audit]
+    needs: [format, version, lint, api, frontend, tests, docker, database, seed, audit]
     # always(), so this job still runs and reports failure when a job it needs
     # failed or was cancelled. Without it, the gate would be skipped, and
     # branch protection treats a skipped check as passing.

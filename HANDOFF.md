@@ -69,6 +69,9 @@ sections. AGENTS.md has the 12 rules and why each one exists.
   Check it on dev, then dev goes to Khoury `main`.
   [Khoury-Co-op/NUHire#64](https://github.com/Khoury-Co-op/NUHire/pull/64) did
   this for September to November.
+- **Versions.** The root `package.json` holds the app's version. Bump it with
+  `npm run version:set 1.1.0` in the release PR, which also updates the api and
+  frontend copies and the lockfiles. CI fails if any of them differs.
 - **Who to ask.** James owns the Khoury repo. Khoury Systems gives out Coolify
   access (deploys, logs, env vars), with invites going to northeastern emails.
 - **Secrets.** They live in Coolify env vars, never in the repo. Khoury
