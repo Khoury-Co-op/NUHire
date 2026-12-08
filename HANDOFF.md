@@ -176,15 +176,13 @@ Last three PRs of the semester, open at handoff:
   - skipping steps by URL or back button
   - seeing another group's data
 
-**Built but not shipped.** These were built on a local demo branch and never
-opened as PRs. Ask Aarav for the branch before rebuilding them:
+**Open PRs** from the end of the semester. If any is still open, review and
+merge it before building on the same screens:
 
-- a Release results button in present mode and in the live view header
-- end-to-end fixes: roster filter, step names, the instructions popup
-- the interview verdict chip on make offer
-
-**Open PRs:** [#128](https://github.com/Oasis-NEU/NUHire/pull/128) (per-user
-offer state on shared computers) is waiting on an approval.
+- [#128](https://github.com/Oasis-NEU/NUHire/pull/128): per-user offer state on shared computers
+- [#220](https://github.com/Oasis-NEU/NUHire/pull/220): the interview screen, plus the verdict chip on make offer
+- [#222](https://github.com/Oasis-NEU/NUHire/pull/222): Release results in present mode and the
+  live view, plus the end-to-end fixes (instructions card, step names, dashboard chip)
 
 **Longer term:**
 
