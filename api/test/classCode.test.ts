@@ -40,14 +40,22 @@ const socketDb = {
     cb(null, [{ admin_email: 'prof@northeastern.edu' }]),
 } as unknown as Pool;
 
+// One open tab of the joining student, so the join can be seen moving it.
 function fakeIo() {
   const emits: { room: string; event: string; payload: unknown }[] = [];
+  const left: string[] = [];
+  const tab = {
+    data: { user: { email: 's@northeastern.edu', class: 101, group_id: 3 } as Partial<User> },
+    leave: (room: string) => left.push(room),
+    emit: vi.fn(),
+  };
   const io = {
+    fetchSockets: async () => [tab],
     to: (room: string) => ({
       emit: (event: string, payload: unknown) => emits.push({ room, event, payload }),
     }),
   };
-  return { io, emits };
+  return { io, emits, tab, left };
 }
 
 function fakeRes() {
@@ -79,13 +87,13 @@ async function join(
   user: Partial<User>,
   body: Record<string, unknown>
 ) {
-  const { io, emits } = fakeIo();
+  const { io, emits, tab, left } = fakeIo();
   const { res, out } = fakeRes();
   await new ClassCodeController(repo, socketDb, io as never).joinClass(
     { user, body } as unknown as AuthRequest,
     res
   );
-  return { out, emits };
+  return { out, emits, tab, left };
 }
 
 const wrote = (repo: ReturnType<typeof fakeRepo>) =>
@@ -177,6 +185,18 @@ describe('POST /classes/join', () => {
     });
     // Both classes' professors refresh their rosters.
     expect(emits.filter((e) => e.event === 'userAdded')).toHaveLength(2);
+  });
+
+  it("with confirm, moves the student's open sockets to the new class", async () => {
+    const { tab, left } = await join(fakeRepo({ ABC234: 202 }), student(), {
+      code: 'ABC234',
+      confirm: true,
+    });
+    // The room check reads this, so the dashboard may join its new room.
+    expect(tab.data.user.class).toBe(202);
+    expect(tab.data.user.group_id).toBeNull();
+    expect(left).toEqual(['group_3_class_101', '3', 'class_101']);
+    expect(tab.emit).toHaveBeenCalledWith('classChanged', { classId: 202 });
   });
 
   it('answers with a fixed message when the move fails, and tells nobody', async () => {
