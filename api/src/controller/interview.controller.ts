@@ -5,6 +5,8 @@ import { Server as SocketIOServer } from 'socket.io';
 import { dbErrorStatus } from '../config/database';
 import { gateMemberIds } from '../config/socket';
 import { User } from '../models/User';
+import { Verdict, VERDICTS } from '../models/InterviewVerdict';
+import { InterviewRatingsRepository } from '../repository/interviewRatings.repository';
 
 type SessionStudent = { id: number; groupId: number; classId: number };
 
@@ -17,10 +19,26 @@ const sessionStudent = (req: AuthRequest): SessionStudent | null => {
   return { id: user.id, groupId: user.group_id, classId: user.class };
 };
 
+// Far more than a job lists, and long enough for any one qualification; a
+// bound so a client cannot fill the JSON column.
+const MAX_HEARD = 30;
+const MAX_QUALIFICATION_LENGTH = 200;
+
+/** The qualifications a student ticked, or null when the body holds anything else. */
+export const parseHeard = (heard: unknown): string[] | null => {
+  if (heard === undefined) return [];
+  if (!Array.isArray(heard) || heard.length > MAX_HEARD) return null;
+  const valid = heard.every(
+    (item) => typeof item === 'string' && item.length > 0 && item.length <= MAX_QUALIFICATION_LENGTH
+  );
+  return valid ? [...new Set(heard as string[])] : null;
+};
+
 export class InterviewController {
   constructor(
     private db: Pool,
-    private io: SocketIOServer
+    private io: SocketIOServer,
+    private ratings: InterviewRatingsRepository
   ) {}
 
   getFinishedCount = async (req: AuthRequest, res: Response): Promise<void> => {
@@ -161,11 +179,22 @@ export class InterviewController {
     });
   };
 
-  batchVote = async (req: AuthRequest, res: Response): Promise<void> => {
-    const { votes } = req.body;
+  // One student's Strong / Mixed / Weak call on one candidate, and the
+  // qualifications they heard. A re-save replaces the earlier call.
+  saveRating = async (req: AuthRequest, res: Response): Promise<void> => {
+    const { candidate_id, verdict, heard } = req.body ?? {};
 
-    if (!Array.isArray(votes) || votes.length === 0) {
-      res.status(400).json({ error: 'Invalid votes array' });
+    if (!Number.isInteger(candidate_id) || candidate_id <= 0) {
+      res.status(400).json({ error: 'candidate_id must be a positive integer' });
+      return;
+    }
+    if (!(VERDICTS as readonly unknown[]).includes(verdict)) {
+      res.status(400).json({ error: 'verdict must be strong, mixed or weak' });
+      return;
+    }
+    const heardList = parseHeard(heard);
+    if (!heardList) {
+      res.status(400).json({ error: 'heard must be a short list of qualifications' });
       return;
     }
 
@@ -175,43 +204,20 @@ export class InterviewController {
       return;
     }
 
-    const values = votes.map((vote) => [
-      student.id,
-      student.groupId,
-      student.classId,
-      vote.question1,
-      vote.question2,
-      vote.question3,
-      vote.question4,
-      vote.candidate_id,
-    ]);
-
-    // The unique key is (student_id, candidate_id), so a student moved to
-    // another group updates their old row. Moving group_id and class with it
-    // keeps the rating visible to the group they are in now.
-    const query = `
-      INSERT INTO InterviewPage (student_id, group_id, class, question1, question2, question3, question4, candidate_id)
-      VALUES ?
-      ON DUPLICATE KEY UPDATE
-        group_id = VALUES(group_id),
-        class = VALUES(class),
-        question1 = VALUES(question1),
-        question2 = VALUES(question2),
-        question3 = VALUES(question3),
-        question4 = VALUES(question4)
-    `;
-
     try {
-      await this.db.promise().query(query, [values]);
-      res.json({ success: true, votesCount: votes.length });
+      await this.ratings.save(
+        { studentId: student.id, groupId: student.groupId, classId: student.classId },
+        { candidate_id, verdict: verdict as Verdict, heard: heardList }
+      );
+      res.json({ success: true });
     } catch (err) {
-      console.error('Error saving batch interview votes:', err, 'Values:', values);
-      res.status(dbErrorStatus(err)).json({ error: 'Failed to save votes' });
+      console.error('Error saving interview rating:', err);
+      res.status(dbErrorStatus(err)).json({ error: 'Failed to save your rating' });
     }
   };
 
-  // The candidates the caller has rated in their current group, so the
-  // interview page resumes at the first one they have not.
+  // The caller's calls in their current group, so the interview page shows who
+  // they have watched and resumes at the first candidate they have not.
   getMyVotes = async (req: AuthRequest, res: Response): Promise<void> => {
     const student = sessionStudent(req);
     if (!student) {
@@ -220,12 +226,11 @@ export class InterviewController {
     }
 
     try {
-      const [rows] = await this.db
-        .promise()
-        .query<RowDataPacket[]>(
-          'SELECT candidate_id FROM InterviewPage WHERE student_id = ? AND group_id = ? AND class = ?',
-          [student.id, student.groupId, student.classId]
-        );
+      const rows = await this.ratings.listMine({
+        studentId: student.id,
+        groupId: student.groupId,
+        classId: student.classId,
+      });
       res.json(rows);
     } catch (err) {
       console.error('Error fetching own interview votes:', err);
