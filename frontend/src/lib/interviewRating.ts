@@ -63,7 +63,7 @@ export function draftFor(candidateId: number, drafts: Record<number, Draft>, cal
 export type CandidateStatus = 'current' | 'watched' | 'unwatched';
 
 export const STATUS_LABEL: Record<CandidateStatus, string> = {
-  current: 'Reviewing now',
+  current: 'Watching now',
   watched: 'Watched',
   unwatched: 'Not watched yet',
 };

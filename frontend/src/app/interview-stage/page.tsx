@@ -22,7 +22,7 @@ import { PageLoader, Spinner } from '@/app/components/spinner';
 import CandidateList from '@/app/components/interview/CandidateList';
 import InterviewVideo from '@/app/components/interview/InterviewVideo';
 import VerdictCard from '@/app/components/interview/VerdictCard';
-import InterviewWait from '@/app/components/interview/InterviewWait';
+import GroupWait from '@/app/components/resumeReview/GroupWait';
 
 const INSTRUCTIONS = [
   'Watch the interview of each candidate your group advanced.',
@@ -236,12 +236,15 @@ export default function InterviewPage() {
         />
       )}
       {finished && (
-        <InterviewWait
+        <GroupWait
           released={gate.released}
           leaving={gate.leaving}
           count={gate.count}
           total={gate.total}
           onContinue={gate.continueToOffer}
+          doneMessage="Everyone has watched the interviews."
+          continueLabel="Continue to the final pick"
+          nextStep="The final pick"
         />
       )}
       {popup && (
