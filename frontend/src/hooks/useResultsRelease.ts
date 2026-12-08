@@ -65,5 +65,5 @@ export function useResultsRelease(crn: string | null | undefined) {
     }
   };
 
-  return { released, busy, error, release };
+  return { released, busy, error, release, clearError: () => setError(null) };
 }
