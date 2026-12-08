@@ -8,6 +8,7 @@ import Popup from '@/app/components/popup';
 import { fetchProgress, useProgressManager } from '@/app/components/progress';
 import { STEP_LABEL } from '@/hooks/useProgress';
 import { useAuth } from '@/app/components/AuthContext';
+import { JoinClassCard } from '@/app/components/JoinClassCard';
 import { useSocket } from '@/app/components/socketContext';
 import { PageLoader } from '@/app/components/spinner';
 import { useCatchUp } from '@/hooks/useCatchUp';
@@ -26,7 +27,7 @@ const Dashboard = () => {
 
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
   const [progress, setProgress] = useState<Step>('none');
-  const { user, loading: userloading } = useAuth();
+  const { user, loading: userloading, refetchUser } = useAuth();
   const catchUp = useCatchUp(!!user);
   const {
     job,
@@ -147,55 +148,60 @@ const Dashboard = () => {
         <h1 className="text-[40px] font-bold leading-[48px] text-gray-900">Hi, {user.f_name}</h1>
         <p className="mt-2 text-gray-500">Your class and session status.</p>
 
-        <section
-          aria-label="My class"
-          className="mt-8 max-w-[736px] rounded-2xl border border-gray-200 bg-white p-8 shadow-sm"
-        >
-          <div className="flex items-center justify-between">
-            <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs text-gray-700">
-              No session yet
-            </span>
-            <span className="text-xs text-gray-500">My class</span>
-          </div>
-          <h2 className="mt-4 text-[28px] font-bold leading-9 text-gray-900">Class {user.class}</h2>
-          <p className="mt-1 text-gray-500">
-            {user.group_id ? `Group ${user.group_id}` : 'Not in a group yet'}
-          </p>
+        <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,736px)_360px]">
+          <section
+            aria-label="My class"
+            className="rounded-2xl border border-gray-200 bg-white p-8 shadow-sm"
+          >
+            <div className="flex items-center justify-between">
+              <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs text-gray-700">
+                No session yet
+              </span>
+              <span className="text-xs text-gray-500">My class</span>
+            </div>
+            <h2 className="mt-4 text-[28px] font-bold leading-9 text-gray-900">
+              Class {user.class}
+            </h2>
+            <p className="mt-1 text-gray-500">
+              {user.group_id ? `Group ${user.group_id}` : 'Not in a group yet'}
+            </p>
 
-          <div className="my-6 border-t border-gray-200" />
+            <div className="my-6 border-t border-gray-200" />
 
-          {jobFailed ? (
-            <>
-              <p className="text-gray-900">Your group&apos;s job could not be loaded.</p>
-              <button type="button" onClick={refetchJob} className={`${PRIMARY_BUTTON} mt-6`}>
-                Retry
-              </button>
-            </>
-          ) : (
-            <>
-              <p className="text-gray-900">
-                {job
-                  ? `Your group is hiring for ${job.title}.`
-                  : !user.group_id
-                    ? "Your professor hasn't put you in a group yet. You'll see it here as soon as they do."
-                    : jobLoading
-                      ? "Checking your group's job…"
-                      : "Your professor hasn't assigned your group a job yet. You'll see it here as soon as they do."}
-              </p>
-              <div className="mt-6">
-                {next ? (
-                  <Link href={next.route} className={PRIMARY_BUTTON}>
-                    {next.label}
-                  </Link>
-                ) : (
-                  <span aria-disabled="true" className={DISABLED_BUTTON}>
-                    Start: {STEP_LABEL.job_description}
-                  </span>
-                )}
-              </div>
-            </>
-          )}
-        </section>
+            {jobFailed ? (
+              <>
+                <p className="text-gray-900">Your group&apos;s job could not be loaded.</p>
+                <button type="button" onClick={refetchJob} className={`${PRIMARY_BUTTON} mt-6`}>
+                  Retry
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="text-gray-900">
+                  {job
+                    ? `Your group is hiring for ${job.title}.`
+                    : !user.group_id
+                      ? "Your professor hasn't put you in a group yet. You'll see it here as soon as they do."
+                      : jobLoading
+                        ? "Checking your group's job…"
+                        : "Your professor hasn't assigned your group a job yet. You'll see it here as soon as they do."}
+                </p>
+                <div className="mt-6">
+                  {next ? (
+                    <Link href={next.route} className={PRIMARY_BUTTON}>
+                      {next.label}
+                    </Link>
+                  ) : (
+                    <span aria-disabled="true" className={DISABLED_BUTTON}>
+                      Start: {STEP_LABEL.job_description}
+                    </span>
+                  )}
+                </div>
+              </>
+            )}
+          </section>
+          <JoinClassCard onJoined={refetchUser} />
+        </div>
       </main>
 
       {popup && (
