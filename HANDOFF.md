@@ -92,7 +92,7 @@ About 150 PRs merged into Oasis main. The big pieces:
   endpoints that exposed classmates' data are gone.
 - **New features:**
   - class sessions, with professor-released results
-  - joining a class by code (API only, see below)
+  - joining a class by code, from the student dashboard
   - group votes with majority, revote and professor tiebreak (API only)
   - per-step reset
   - the live view for professors, present mode and the class debrief page
@@ -109,14 +109,23 @@ About 150 PRs merged into Oasis main. The big pieces:
     repositories one area at a time.
   - Dead code is gone, the `@/` import alias is in, and axios was dropped.
 
-Last three PRs of the semester, open at handoff:
+The last PRs of the semester, all merged:
 
-- **Interview screen (OAS-362):** the Strong / Mixed / Weak "Watch the
-  interviews" screen, with migration 020.
-- **Logout:** Log out now ends the Keycloak session too, so the next person on
-  a shared lab computer has to sign in.
-- **Resume vote access fixes:** votes are filed under the session's student
-  and only during the resume step, and the shortlist stays hidden until interviews.
+- **Interview screen (OAS-362, [#220](https://github.com/Oasis-NEU/NUHire/pull/220)):**
+  the Strong / Mixed / Weak "Watch the interviews" screen, with migration 020.
+  Debrief and present mode still read the old 1 to 10 columns, which the
+  screen fills from each call.
+- **Release results ([#222](https://github.com/Oasis-NEU/NUHire/pull/222)):**
+  from the live view and present mode, plus the instructions card, step names
+  and dashboard chip.
+- **Join a class by code (OAS-408, [#217](https://github.com/Oasis-NEU/NUHire/pull/217)):**
+  the card on the student dashboard.
+- **Logout ([#219](https://github.com/Oasis-NEU/NUHire/pull/219)):** Log out
+  now ends the Keycloak session too, so the next person on a shared lab
+  computer has to sign in.
+- **Resume vote access fixes ([#218](https://github.com/Oasis-NEU/NUHire/pull/218)):**
+  votes are filed under the session's student and only during the resume step,
+  and the shortlist stays hidden until interviews.
 
 ## What's left
 
@@ -146,8 +155,8 @@ Last three PRs of the semester, open at handoff:
 **Screens to finish from Dylan's Figma:**
 
 - /about and /instructions still show the old screens.
-- The student dashboard is missing its invite or class card, My classes, Join
-  another class and My resume.
+- The student dashboard is missing its invite or class card, My classes and
+  My resume.
 - Waiting for group, Step 1 job description, Step 4 final pick (make offer) and
   student results still look like the old app.
 - Professor dashboard, Manage class and Manage groups are only partly done.
@@ -156,7 +165,6 @@ Last three PRs of the semester, open at handoff:
 
 **Features with an API but no screen yet:**
 
-- join by class code ([#139](https://github.com/Oasis-NEU/NUHire/pull/139))
 - group votes ([#140](https://github.com/Oasis-NEU/NUHire/pull/140))
 - reset a step ([#204](https://github.com/Oasis-NEU/NUHire/pull/204))
 
@@ -176,13 +184,12 @@ Last three PRs of the semester, open at handoff:
   - skipping steps by URL or back button
   - seeing another group's data
 
-**Open PRs** from the end of the semester. If any is still open, review and
-merge it before building on the same screens:
+**Open PR** at the end of the semester. If it is still open, review and merge
+it before touching login:
 
-- [#128](https://github.com/Oasis-NEU/NUHire/pull/128): per-user offer state on shared computers
-- [#220](https://github.com/Oasis-NEU/NUHire/pull/220): the interview screen, plus the verdict chip on make offer
-- [#222](https://github.com/Oasis-NEU/NUHire/pull/222): Release results in present mode and the
-  live view, plus the end-to-end fixes (instructions card, step names, dashboard chip)
+- [#223](https://github.com/Oasis-NEU/NUHire/pull/223): when Log out can't reach
+  Keycloak, the next login ends the old Keycloak session first, so a shared lab
+  computer still asks for a password
 
 **Longer term:**
 
