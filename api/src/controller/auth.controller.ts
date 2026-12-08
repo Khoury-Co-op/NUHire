@@ -4,6 +4,7 @@ import { AuthRequest } from '../models/AuthRequest';
 import { User, isAdmin, nameFromProfile } from '../models/User';
 import { GroupsRepository } from '../repository/groups.repository';
 import { UsersRepository } from '../repository/users.repository';
+import { endKeycloakSession } from '../config/keycloakLogout';
 
 // Pre-fills the signup form for someone who is not set up yet.
 interface SignupName {
@@ -148,6 +149,9 @@ export class AuthController {
             return;
           }
 
+          // Kept so Log out can end the Keycloak session as well (keycloakLogout.ts).
+          req.session.keycloakRefreshToken = user.keycloakRefreshToken;
+
           const email = user.email;
           const name = nameFromProfile(user.keycloakProfile ?? {}, email);
           void this.sendPostLoginRedirect(email, name, setCookieAndRedirect);
@@ -165,7 +169,12 @@ export class AuthController {
     res.json(req.user);
   };
 
-  logout = (req: AuthRequest, res: Response, next: NextFunction): void => {
+  logout = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+    // Read before req.logout, which regenerates the session. Ending the
+    // Keycloak session means the next "Continue with school login" on this
+    // computer asks for a password instead of signing this person in again.
+    await endKeycloakSession(req.session?.keycloakRefreshToken);
+
     req.logout((err) => {
       if (err) {
         next(err);
