@@ -82,6 +82,12 @@ const finishedReview = (p) => p.votes.filter((v) => v === RESUME_COUNT).length;
 const finishedInterviews = (p) => p.ratings.filter((r) => r === 4).length;
 const voteOf = (student, k) => ((student.n + k) % 4 === 0 ? 'no' : 'yes');
 
+// The interview call a student makes on their k-th candidate, saved the way
+// POST /interview/rating saves one: the verdict, and its score on all four
+// question columns (VERDICT_SCORE in api/src/repository/interviewRatings.repository.ts).
+const VERDICT_SCORE = { strong: 9, mixed: 6, weak: 3 };
+const callOf = (student, k) => ['strong', 'mixed', 'weak'][(student.n + k) % 3];
+
 // The four resumes the group interviews, ranked as GET /candidates/shortlist
 // ranks them: most yes votes first, a tie to the lower resume id.
 function shortlist(resumeIds, group, p) {
@@ -168,17 +174,23 @@ async function apply(name, { conn }) {
           );
         }
 
-        const rated = picked.slice(0, p.ratings[i]).map((candidateId, k) => [
-          id,
-          group,
-          SIM.crn,
-          ...[0, 1, 2, 3].map((q) => (student.n + k + q) % 2),
-          candidateId, // candidate_id is the Resume_pdfs.id as well
-        ]);
+        const rated = picked.slice(0, p.ratings[i]).map((candidateId, k) => {
+          const verdict = callOf(student, k);
+          return [
+            id,
+            group,
+            SIM.crn,
+            ...all(VERDICT_SCORE[verdict], 4),
+            candidateId, // candidate_id is the Resume_pdfs.id as well
+            verdict,
+            '[]',
+          ];
+        });
         if (rated.length > 0) {
           await conn.query(
             `INSERT INTO InterviewPage
-               (student_id, group_id, class, question1, question2, question3, question4, candidate_id)
+               (student_id, group_id, class, question1, question2, question3, question4, candidate_id,
+                verdict, heard)
              VALUES ?`,
             [rated]
           );
