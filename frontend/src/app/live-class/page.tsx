@@ -211,6 +211,7 @@ const LiveClass = () => {
   }
 
   const groups = summarizeGroups(students, groupSteps);
+  const anyFinished = groups.some((group) => group.step === 'employer');
   const unstickWaiting = unstick
     ? waitingOn(students, unstick.groupId, groupSteps[unstick.groupId])
     : [];
@@ -232,7 +233,9 @@ const LiveClass = () => {
                 Present mode
               </Link>
             )}
+            {/* Offered once a group has finished, so results aren't released mid-activity. */}
             {selectedClass &&
+              (results.released || anyFinished) &&
               (results.released ? (
                 <span className="pb-3">
                   <Chip kind="success">Results released</Chip>

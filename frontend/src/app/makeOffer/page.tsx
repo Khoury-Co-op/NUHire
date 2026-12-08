@@ -824,9 +824,7 @@ export default function MakeOffer() {
       <div className="min-h-full bg-white">
         <div className="flex-1 flex flex-col px-4 py-8">
           <div className="w-full p-6">
-            <h1 className="text-3xl font-bold text-center text-black mb-6">
-              Make an Offer as a Group
-            </h1>
+            <h1 className="text-3xl font-bold text-center text-black mb-6">Make your final pick</h1>
             <div className="flex flex-col items-center justify-center py-12">
               <Spinner className="mb-6" />
               <p className="text-lg font-semibold text-black mb-2">Loading Candidate Offers...</p>
@@ -849,15 +847,12 @@ export default function MakeOffer() {
           instructions={offerInstructions}
           onDismiss={() => setShowInstructions(false)}
           title="Offer Instructions"
-          progress={3}
         />
       )}
 
       <div className="flex-1 flex flex-col px-4 py-8">
         <div className="w-full p-6">
-          <h1 className="text-3xl font-bold text-center text-black mb-6">
-            Make an Offer as a Group
-          </h1>
+          <h1 className="text-3xl font-bold text-center text-black mb-6">Make your final pick</h1>
 
           {existingOffer && (
             <div
@@ -1068,7 +1063,7 @@ export default function MakeOffer() {
             className="px-4 py-2 bg-neu-red text-white rounded-lg shadow-md cursor-not-allowed opacity-50 transition duration-300"
             disabled={true}
           >
-            ← Back: Interview Stage
+            ← Back: Interviews
           </button>
           <button
             onClick={completeMakeOffer}

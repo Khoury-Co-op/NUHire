@@ -647,7 +647,6 @@ export default function Interview() {
           instructions={interviewInstructions}
           onDismiss={() => setShowInstructions(false)}
           title="Interview Instructions"
-          progress={2}
         />
       )}
 
