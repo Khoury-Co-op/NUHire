@@ -12,7 +12,7 @@ describe('nextStep', () => {
 
   it('starts a new student on the job description, not the dashboard', () => {
     expect(nextStep('none', true)).toEqual({
-      label: 'Start: Job Description',
+      label: 'Start: Job description',
       route: '/jobdes',
     });
   });

@@ -2,7 +2,9 @@
 export const dynamic = 'force-dynamic';
 import { API_BASE_URL } from '@/lib/api';
 import Link from 'next/link';
-import { buttonClass } from '@/app/components/button';
+import { Button, buttonClass } from '@/app/components/button';
+import Chip from '@/app/components/chip';
+import { useResultsRelease } from '@/hooks/useResultsRelease';
 import React, { useEffect, useRef, useState } from 'react';
 import NavbarAdmin from '@/app/components/navbar-admin';
 import Popup from '@/app/components/popup';
@@ -43,6 +45,8 @@ const LiveClass = () => {
   const [releasing, setReleasing] = useState<{ classId: string; groupId: number } | null>(null);
   const [popup, setPopup] = useState<{ headline: string; message: string } | null>(null);
   const { classes } = useModeratorClassList(user?.email, setPopup);
+  const results = useResultsRelease(selectedClass || null);
+  const [confirmingRelease, setConfirmingRelease] = useState(false);
 
   // Opens the class named in ?class=, which is how leaving present mode keeps
   // the same class open.
@@ -207,6 +211,7 @@ const LiveClass = () => {
   }
 
   const groups = summarizeGroups(students, groupSteps);
+  const anyFinished = groups.some((group) => group.step === 'employer');
   const unstickWaiting = unstick
     ? waitingOn(students, unstick.groupId, groupSteps[unstick.groupId])
     : [];
@@ -228,6 +233,21 @@ const LiveClass = () => {
                 Present mode
               </Link>
             )}
+            {/* Offered once a group has finished, so results aren't released mid-activity. */}
+            {selectedClass &&
+              (results.released || anyFinished) &&
+              (results.released ? (
+                <span className="pb-3">
+                  <Chip kind="success">Results released</Chip>
+                </span>
+              ) : (
+                <Button
+                  onClick={() => setConfirmingRelease(true)}
+                  disabled={results.released === null}
+                >
+                  Release results
+                </Button>
+              ))}
             <label className="flex flex-col gap-1 text-sm text-gray-500">
               Class
               <select
@@ -311,6 +331,24 @@ const LiveClass = () => {
           confirmLabel={overriding ? 'Releasing...' : 'Let them'}
           busy={overriding}
         />
+      )}
+
+      {confirmingRelease && (
+        <Popup
+          headline="Release the results?"
+          message="Every student in this class sees the class results on their Results page. This can't be undone."
+          onDismiss={() => setConfirmingRelease(false)}
+          onConfirm={async () => {
+            await results.release();
+            setConfirmingRelease(false);
+          }}
+          confirmLabel={results.busy ? 'Releasing...' : 'Release'}
+          busy={results.busy}
+        />
+      )}
+
+      {results.error && (
+        <Popup headline="Error" message={results.error} onDismiss={results.clearError} />
       )}
 
       {popup && (

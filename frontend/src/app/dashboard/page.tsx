@@ -5,6 +5,7 @@ import { API_BASE_URL } from '@/lib/api';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import Popup from '@/app/components/popup';
+import Chip from '@/app/components/chip';
 import { fetchProgress, useProgressManager } from '@/app/components/progress';
 import { STEP_LABEL } from '@/hooks/useProgress';
 import { useAuth } from '@/app/components/AuthContext';
@@ -154,9 +155,13 @@ const Dashboard = () => {
             className="rounded-2xl border border-gray-200 bg-white p-8 shadow-sm"
           >
             <div className="flex items-center justify-between">
-              <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs text-gray-700">
-                No session yet
-              </span>
+              {progress === 'none' ? (
+                <Chip kind="neutral">Not started</Chip>
+              ) : progress === 'employer' ? (
+                <Chip kind="neutral">Finished</Chip>
+              ) : (
+                <Chip kind="success">In progress</Chip>
+              )}
               <span className="text-xs text-gray-500">My class</span>
             </div>
             <h2 className="mt-4 text-[28px] font-bold leading-9 text-gray-900">
