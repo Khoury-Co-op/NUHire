@@ -157,8 +157,11 @@ export default function MakeOffer() {
             setOfferPending(false);
           }
         } else {
+          // No offer at all, for example after the professor resets the offer
+          // step, so an acceptance restored from localStorage is stale.
           setExistingOffer(null);
           setOfferPending(false);
+          setAcceptedOffer(false);
         }
       } else {
         setExistingOffer(null);
