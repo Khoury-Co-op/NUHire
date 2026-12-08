@@ -220,7 +220,6 @@ export interface CandidateOption {
   name: string;
 }
 
-/** An offer a group has made that the teacher has not answered yet. */
 /** A row of `Offers`: the one offer a group makes, which the professor accepts
  *  or rejects. */
 export interface Offer {
@@ -231,6 +230,7 @@ export interface Offer {
   status: 'pending' | 'accepted' | 'rejected';
 }
 
+/** An offer a group has made that the teacher has not answered yet. */
 export interface PendingOffer {
   classId: number;
   groupId: number;
