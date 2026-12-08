@@ -125,6 +125,9 @@ places here. It is written for AI coding agents but applies to everyone.
 
 **[TICKETS.md](TICKETS.md)** is the backlog, with file references.
 
+**[HANDOFF.md](HANDOFF.md)** is where the project stood at the end of fall
+2026: deploys with Khoury, what is done and what is left.
+
 ## Repo layout
 
 ```
