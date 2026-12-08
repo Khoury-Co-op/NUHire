@@ -146,7 +146,7 @@ const Dashboard = () => {
   return (
     <div className="flex-1 bg-gray-50">
       <main className="mx-auto max-w-[1168px] px-6 pb-16 pt-12">
-        <h1 className="text-[40px] font-bold leading-[48px] text-gray-900">Hi, {user.f_name}!</h1>
+        <h1 className="text-[40px] font-bold leading-[48px] text-gray-900">Hi, {user.f_name}</h1>
         <p className="mt-2 text-gray-500">Your class and session status.</p>
 
         <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,736px)_360px]">
