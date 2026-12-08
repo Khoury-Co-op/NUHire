@@ -3,7 +3,7 @@ import type { Pool } from 'mysql2';
 import type { Response } from 'express';
 import type { Server as SocketIOServer } from 'socket.io';
 import { GroupController } from '../src/controller/group.controller';
-import { moveStudentSockets } from '../src/config/socket';
+import { moveStudentSockets, moveStudentSocketsToClass } from '../src/config/socket';
 import type { AuthRequest } from '../src/models/AuthRequest';
 
 // A student moved mid-class kept their socket in the old group's room, so they
@@ -108,6 +108,86 @@ describe('moveStudentSockets', () => {
 
     await expect(
       moveStudentSockets(io, { email: 'ada@x.edu', classId: 9001, from: 2, to: 5 })
+    ).resolves.toBeUndefined();
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+});
+
+// A student who joins another class with a code (OAS-408) kept their socket in
+// the old group's room, and the room check still read their old class, so the
+// dashboard's join to the new class was refused until a reload.
+describe('moveStudentSocketsToClass', () => {
+  it("takes the student's sockets out of the old class and into the new one, ungrouped", async () => {
+    const log: Log = [];
+    const tab1 = fakeSocket(log, 'tab1', ada());
+    const tab2 = fakeSocket(log, 'tab2', ada());
+
+    await moveStudentSocketsToClass(fakeIo(log, [tab1, tab2]), {
+      email: 'ada@x.edu',
+      from: { classId: 9001, groupId: 2 },
+      to: 1234,
+    });
+
+    for (const tab of ['tab1', 'tab2']) {
+      expect(log).toEqual(
+        expect.arrayContaining([
+          `${tab} leave group_2_class_9001`,
+          `${tab} leave 2`,
+          `${tab} leave class_9001`,
+          // Tells every open tab, not only the one that joined, to re-read the user.
+          `${tab} emit classChanged {"classId":1234}`,
+        ])
+      );
+    }
+    for (const tab of [tab1, tab2]) {
+      expect(tab.data.user.class).toBe(1234);
+      expect(tab.data.user.group_id).toBeNull();
+    }
+  });
+
+  it('only tells a student who had no class, since there is no room to leave', async () => {
+    const log: Log = [];
+    const tab = fakeSocket(log, 'tab', { ...ada(), group_id: undefined });
+
+    await moveStudentSocketsToClass(fakeIo(log, [tab]), {
+      email: 'ada@x.edu',
+      from: { classId: null, groupId: null },
+      to: 1234,
+    });
+
+    expect(log).toEqual(['tab emit classChanged {"classId":1234}']);
+    expect(tab.data.user.class).toBe(1234);
+  });
+
+  it('leaves every other socket alone', async () => {
+    const log: Log = [];
+    const teammate = fakeSocket(log, 'teammate', { ...ada(), email: 'bob@x.edu' });
+
+    await moveStudentSocketsToClass(fakeIo(log, [teammate]), {
+      email: 'ada@x.edu',
+      from: { classId: 9001, groupId: 2 },
+      to: 1234,
+    });
+
+    expect(log).toEqual([]);
+    expect(teammate.data.user).toEqual({ ...ada(), email: 'bob@x.edu' });
+  });
+
+  it('does not throw when the sockets cannot be listed', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const io = {
+      fetchSockets: async () => {
+        throw new Error('adapter down');
+      },
+    } as unknown as SocketIOServer;
+
+    await expect(
+      moveStudentSocketsToClass(io, {
+        email: 'ada@x.edu',
+        from: { classId: 9001, groupId: 2 },
+        to: 1234,
+      })
     ).resolves.toBeUndefined();
     expect(error).toHaveBeenCalled();
     error.mockRestore();

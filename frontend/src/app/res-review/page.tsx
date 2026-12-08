@@ -286,8 +286,7 @@ export default function ResumesPage() {
         <Instructions
           instructions={INSTRUCTIONS}
           onDismiss={() => setShowInstructions(false)}
-          title="Resume Review Instructions"
-          progress={1}
+          title="Resume Screen Instructions"
         />
       )}
       {finished && <GroupWait released={released} leaving={leaving} onContinue={continueToGroup} />}

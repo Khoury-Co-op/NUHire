@@ -387,17 +387,15 @@ export class Student {
     await readFinished();
     await this.currentPage('interviewpage');
 
-    const rating = () => 1 + Math.floor(Math.random() * 10);
+    const VERDICTS = ['strong', 'mixed', 'weak'];
     for (const candidate of this.candidates) {
       await think(THINK.interview);
-      const vote = {
-        question1: rating(),
-        question2: rating(),
-        question3: rating(),
-        question4: rating(),
+      const rating = {
         candidate_id: candidate,
+        verdict: VERDICTS[Math.floor(Math.random() * VERDICTS.length)],
+        heard: [],
       };
-      await this.call('POST', '/interview/batch-vote', '/interview/batch-vote', { votes: [vote] });
+      await this.call('POST', '/interview/rating', '/interview/rating', rating);
     }
     await this.call('POST', '/interview/status/finished', '/interview/status/finished', {
       finished: 1,

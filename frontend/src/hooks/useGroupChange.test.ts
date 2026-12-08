@@ -58,10 +58,24 @@ describe('watchGroupChanges', () => {
     expect(onReconnect).toHaveBeenCalledTimes(1);
   });
 
-  it('removes both listeners when the page lets go', () => {
+  // A student who joins another class by code (OAS-408) gets classChanged on
+  // every open tab. It is not a group move, so it re-reads without the notice.
+  it('re-reads on classChanged without reporting a group move', () => {
+    const fake = fakeSocket();
+    const onMoved = vi.fn();
+    const reread = vi.fn();
+    watchGroupChanges(fake.socket, onMoved, reread);
+
+    fake.fire('classChanged', { classId: 1234 });
+
+    expect(reread).toHaveBeenCalledTimes(1);
+    expect(onMoved).not.toHaveBeenCalled();
+  });
+
+  it('removes every listener when the page lets go', () => {
     const fake = fakeSocket();
     const stop = watchGroupChanges(fake.socket, vi.fn(), vi.fn());
-    expect(fake.count()).toBe(2);
+    expect(fake.count()).toBe(3);
 
     stop();
 

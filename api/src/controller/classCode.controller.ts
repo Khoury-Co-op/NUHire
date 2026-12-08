@@ -6,7 +6,11 @@ import { JoinClassConfirmNeeded } from '../models/ClassCode';
 import { isAdmin } from '../models/User';
 import { normalizeClassCode } from '../config/classCode';
 import { dbErrorStatus } from '../config/database';
-import { emitToClassModerators, recountGroupGates } from '../config/socket';
+import {
+  emitToClassModerators,
+  moveStudentSocketsToClass,
+  recountGroupGates,
+} from '../config/socket';
 import { ClassCodeRepository } from '../repository/classCode.repository';
 
 export class ClassCodeController {
@@ -87,6 +91,12 @@ export class ClassCodeController {
       }
 
       await this.codes.moveToClass(me.id, newClass);
+      // Before answering: the page re-joins its room as soon as it hears back.
+      await moveStudentSocketsToClass(this.io, {
+        email: me.email,
+        from: { classId: oldClass, groupId: oldGroup },
+        to: newClass,
+      });
 
       this.announceMove(me.email, oldClass, oldGroup, newClass);
       res.json({ message: 'You joined the class.', classId: newClass, changed: true });

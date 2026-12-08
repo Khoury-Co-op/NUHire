@@ -108,3 +108,4 @@ the way the API does at start, and then all of them twice more.
 | `017-screening-refused-status.sql` | `refused` status for resumes the real-resume guard would not send; requeues ambiguous failures |
 | `018-screening-listed-keywords.sql` | `Screening_Results.listed_keywords`, for keywords a resume only lists; requeues finished screens |
 | `019-remove-group-shortlist-step.sql` | Drops `res_2` and `resumepage2`; groups go from resume review to interviews |
+| `020-interview-verdicts.sql`        | `InterviewPage.verdict` and `.heard`; the Strong / Mixed / Weak interview call |

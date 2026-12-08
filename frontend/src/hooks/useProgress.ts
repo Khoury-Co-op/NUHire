@@ -26,13 +26,14 @@ export const STEP_TO_ROUTE: Record<Step, string> = {
   employer: '/employerPanel',
 };
 
+// The names the Figma and the session header use.
 export const STEP_LABEL: Record<Step, string> = {
   none: 'Not started',
-  job_description: 'Job Description',
-  res_1: 'Resume Review',
-  interview: 'Interview Stage',
-  offer: 'Make an Offer',
-  employer: 'Class Debrief',
+  job_description: 'Job description',
+  res_1: 'Resume screen',
+  interview: 'Interviews',
+  offer: 'Final pick',
+  employer: 'Results',
 };
 
 // The order a group walks the steps. Declared rather than derived from the keys

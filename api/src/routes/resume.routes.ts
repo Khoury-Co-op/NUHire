@@ -12,10 +12,12 @@ export default (db: Pool, prisma: PrismaDb, screens: Screens): Router => {
   const router = Router();
   const resumeController = new ResumeController(db, screens);
 
+  // Only during the resume screen: the votes decide the group's interview
+  // candidates (OAS-366), so a later vote would change them mid-interview.
   router.post(
     '/vote',
     requireAuth,
-    requireStep(createProgressRepository(prisma), 'res_1'),
+    requireStep(createProgressRepository(prisma), 'res_1', 'res_1'),
     resumeController.submitVote
   );
   router.get('/student/:student_id', requireAuth, resumeController.getResumesByStudent);

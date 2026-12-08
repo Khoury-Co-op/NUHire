@@ -189,7 +189,6 @@ export default function JobDescriptionPage() {
           instructions={jobDesInstructions}
           onDismiss={() => setShowInstructions(false)}
           title="Job Description Instructions"
-          progress={0}
         />
       )}
 
@@ -333,7 +332,7 @@ export default function JobDescriptionPage() {
             }}
             className="px-4 py-2 bg-neu-red text-white rounded-lg shadow-md hover:bg-black transition duration-300"
           >
-            Next: Resume Review →
+            Next: Resume screen →
           </button>
         </div>
       </div>

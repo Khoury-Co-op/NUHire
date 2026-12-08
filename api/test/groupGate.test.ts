@@ -4,6 +4,7 @@ import type { Response } from 'express';
 import { InterviewController } from '../src/controller/interview.controller';
 import { UserController } from '../src/controller/user.controller';
 import type { AuthRequest } from '../src/models/AuthRequest';
+import type { InterviewRatingsRepository } from '../src/repository/interviewRatings.repository';
 
 // dbNow()'s shape: a TIMESTAMP literal in UTC with whole seconds.
 const DB_NOW = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
@@ -52,6 +53,12 @@ function fakeDb({
   return { db, calls };
 }
 
+// The gate tests never touch ratings; those are in interviewRating.test.ts.
+const noRatings: InterviewRatingsRepository = {
+  save: async () => {},
+  listMine: async () => [],
+};
+
 function fakeIo() {
   const emits: { room: string; event: string; payload: unknown }[] = [];
   const io = {
@@ -80,7 +87,7 @@ function fakeRes() {
 const groupSize = async (db: Pool) => {
   const { res, out } = fakeRes();
   const req = { params: { group_id: '3', class_id: '42' } } as unknown as AuthRequest;
-  await new InterviewController(db, fakeIo().io).getGroupSize(req, res);
+  await new InterviewController(db, fakeIo().io, noRatings).getGroupSize(req, res);
   return out.body as { count: number };
 };
 
@@ -112,7 +119,7 @@ describe('interview finished count', () => {
     const { db, calls } = fakeDb({ present: [8, 9], roster: [8, 9, 10], finished: [7, 8, 10] });
     const { io, emits } = fakeIo();
     const { res } = fakeRes();
-    await new InterviewController(db, io).updateFinishedStatus(finishReq(), res);
+    await new InterviewController(db, io, noRatings).updateFinishedStatus(finishReq(), res);
 
     expect(emits).toEqual([
       {
@@ -131,7 +138,7 @@ describe('interview finished count', () => {
     const { db } = fakeDb({ present: [8, 9], finished: [7, 8, 9] });
     const { res, out } = fakeRes();
     const req = { query: { group_id: '3', class_id: '42' } } as unknown as AuthRequest;
-    await new InterviewController(db, fakeIo().io).getFinishedCount(req, res);
+    await new InterviewController(db, fakeIo().io, noRatings).getFinishedCount(req, res);
     expect(out.body).toEqual({ finishedCount: 2 });
   });
 
@@ -139,7 +146,7 @@ describe('interview finished count', () => {
     const { db, calls } = fakeDb({});
     const { io, emits } = fakeIo();
     const { res } = fakeRes();
-    await new InterviewController(db, io).updateFinishedStatus(finishReq(), res);
+    await new InterviewController(db, io, noRatings).updateFinishedStatus(finishReq(), res);
     expect(emits[0].payload).toEqual({ count: 0, total: 0 });
     expect(calls.some((c) => c.sql.includes('finishedCount'))).toBe(false);
   });
@@ -154,7 +161,7 @@ describe('interview writes take the student from the session', () => {
     const { db, calls } = fakeDb({ present: [8, 9] });
     const { io, emits } = fakeIo();
     const { res } = fakeRes();
-    await new InterviewController(db, io).updateFinishedStatus(
+    await new InterviewController(db, io, noRatings).updateFinishedStatus(
       finishReq({ ...classmate, finished: true }),
       res
     );
@@ -163,43 +170,13 @@ describe('interview writes take the student from the session', () => {
     expect(emits[0].room).toBe('group_3_class_42');
   });
 
-  it('saves ratings under the session student, group and class', async () => {
-    const { db, calls } = fakeDb({});
-    const { res, out } = fakeRes();
-    const vote = {
-      ...classmate,
-      question1: 7,
-      question2: 6,
-      question3: 5,
-      question4: 4,
-      candidate_id: 11,
-    };
-    const req = { body: { votes: [vote] }, user: student8 } as unknown as AuthRequest;
-    await new InterviewController(db, fakeIo().io).batchVote(req, res);
-    const insert = calls.find((c) => c.sql.includes('INSERT INTO InterviewPage'))!;
-    expect(insert.params).toEqual([[[8, 3, 42, 7, 6, 5, 4, 11]]]);
-    // A student moved between groups keeps one row per candidate; it has to
-    // follow them or the new group never sees the rating.
-    expect(insert.sql).toMatch(/group_id = VALUES\(group_id\)/);
-    expect(out.status).toBe(200);
-  });
-
   it('refuses a caller with no group instead of writing a row', async () => {
     const { db, calls } = fakeDb({});
     const { res, out } = fakeRes();
     const req = { body: { finished: true }, user: { id: 1 } } as unknown as AuthRequest;
-    await new InterviewController(db, fakeIo().io).updateFinishedStatus(req, res);
+    await new InterviewController(db, fakeIo().io, noRatings).updateFinishedStatus(req, res);
     expect(out.status).toBe(409);
     expect(calls).toEqual([]);
-  });
-
-  it("lists only the caller's own ratings in their current group", async () => {
-    const { db, calls } = fakeDb({});
-    const { res } = fakeRes();
-    const req = { user: student8 } as unknown as AuthRequest;
-    await new InterviewController(db, fakeIo().io).getMyVotes(req, res);
-    expect(calls[0].sql).toMatch(/student_id = \? AND group_id = \? AND class = \?/);
-    expect(calls[0].params).toEqual([8, 3, 42]);
   });
 });
 

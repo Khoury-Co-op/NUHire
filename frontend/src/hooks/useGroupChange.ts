@@ -15,17 +15,20 @@ type GroupSocket = Pick<Socket, 'on' | 'off'> & { io: Pick<Socket['io'], 'on' | 
 //
 // A move made while the socket was down sent its event nowhere, so the user is
 // re-read on every reconnect as well. The new handshake already carries the
-// new group; only this page's copy of the user is stale.
+// new group; only this page's copy of the user is stale. `classChanged` (the
+// student joined another class by code, maybe in another tab) re-reads too.
 export function watchGroupChanges(
   socket: GroupSocket,
   onMoved: (event: GroupChangedEvent) => void,
-  onReconnect: () => void
+  reread: () => void
 ): () => void {
   socket.on('groupChanged', onMoved);
-  socket.io.on('reconnect', onReconnect);
+  socket.on('classChanged', reread);
+  socket.io.on('reconnect', reread);
   return () => {
     socket.off('groupChanged', onMoved);
-    socket.io.off('reconnect', onReconnect);
+    socket.off('classChanged', reread);
+    socket.io.off('reconnect', reread);
   };
 }
 

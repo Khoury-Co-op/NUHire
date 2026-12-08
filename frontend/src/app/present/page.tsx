@@ -7,6 +7,7 @@ import { Button, buttonClass } from '@/app/components/button';
 import NuhireLogo from '@/app/components/NuhireLogo';
 import { PageLoader, Spinner } from '@/app/components/spinner';
 import { API_BASE_URL } from '@/lib/api';
+import { useResultsRelease } from '@/hooks/useResultsRelease';
 import { SLIDES, stepSlide } from '@/lib/presentSlides';
 import type { ClassDebrief } from '@/types';
 import { PresentSlide } from './slides';
@@ -27,12 +28,19 @@ export default function PresentMode() {
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [slide, setSlide] = useState(0);
+  const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
     setCrn(new URLSearchParams(window.location.search).get('class'));
   }, []);
 
   const isAdmin = user?.affiliation === 'admin';
+  const results = useResultsRelease(isAdmin ? crn : null);
+
+  const releaseNow = async () => {
+    await results.release();
+    setConfirming(false);
+  };
 
   useEffect(() => {
     if (!isAdmin || !crn) return;
@@ -117,9 +125,37 @@ export default function PresentMode() {
 
         {showSlides ? (
           <footer className="flex flex-wrap items-center gap-2.5">
-            <p className="text-[13px] leading-5 text-gray-500">
-              Class results are hidden from student screens until you release them.
-            </p>
+            {results.released ? (
+              <p className="text-[13px] leading-5 text-gray-500">
+                Results are released. Students see them on their Results page.
+              </p>
+            ) : confirming ? (
+              <>
+                <p className="text-[13px] font-bold leading-5 text-gray-800">
+                  Show these results on every student’s screen? This can’t be undone.
+                </p>
+                <Button size="sm" busy={results.busy} onClick={releaseNow}>
+                  Release
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => setConfirming(false)}>
+                  Cancel
+                </Button>
+              </>
+            ) : (
+              <>
+                <p className="text-[13px] leading-5 text-gray-500">
+                  Class results are hidden from student screens until you release them.
+                </p>
+                <Button size="sm" variant="brandOutline" onClick={() => setConfirming(true)}>
+                  Release results
+                </Button>
+              </>
+            )}
+            {results.error && (
+              <p role="alert" className="text-[13px] leading-5 text-red-700">
+                {results.error}
+              </p>
+            )}
             <div className="flex-1" />
             <nav aria-label="Slides" className="flex flex-wrap gap-2.5">
               {SLIDES.map((name, i) => (

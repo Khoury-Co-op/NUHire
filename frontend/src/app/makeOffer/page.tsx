@@ -10,17 +10,13 @@ import { useAuth } from '@/app/components/AuthContext';
 import { useOfferGateReleased } from '@/hooks/useOfferGateReleased';
 import { useCurrentPage } from '@/hooks/useCurrentPage';
 import { PageLoader, Spinner } from '@/app/components/spinner';
-import {
-  CURVEBALL_COLUMN,
-  NO_SHOW_THRESHOLD,
-  RATING_COLUMN,
-  RATING_LABEL,
-  RATINGS,
-  Rating,
-} from '@/lib/ratings';
+import { CURVEBALL_COLUMN, NO_SHOW_THRESHOLD, RATING_COLUMN, RATINGS, Rating } from '@/lib/ratings';
+import { VERDICT_CHIP, VERDICT_LABEL, groupAverage, verdictOfScore } from '@/lib/interviewRating';
+import Chip from '@/app/components/chip';
 import type { Candidate, InterviewRating, Offer, OfferCandidate, ResumePdf } from '@/types';
 import { API_BASE_URL } from '@/lib/api';
 import { useShowInstructionsListener } from '@/hooks/useShowInstructionsListener';
+import { loadSavedOffer, saveOffer } from './offerStorage';
 
 // Each rating summed over the group's interviews of one candidate.
 type RatingTotals = Record<Rating, number>;
@@ -92,6 +88,9 @@ export default function MakeOffer() {
   const [existingOffer, setExistingOffer] = useState<Offer | null>(null);
   const [ableToMakeOffer, setAbleToMakeOffer] = useState(true);
   const [checkedStateRestored, setCheckedStateRestored] = useState(false);
+  // The user whose saved offer state has been read back. Null until then, which
+  // stops the save effect writing the initial values over the saved ones.
+  const [storageUserId, setStorageUserId] = useState<string | null>(null);
 
   useEffect(() => {
     const totalCandidates = interviewsWithVideos.length;
@@ -153,8 +152,11 @@ export default function MakeOffer() {
             setOfferPending(false);
           }
         } else {
+          // No offer at all, for example after the professor resets the offer
+          // step, so an acceptance restored from localStorage is stale.
           setExistingOffer(null);
           setOfferPending(false);
+          setAcceptedOffer(false);
         }
       } else {
         setExistingOffer(null);
@@ -167,62 +169,43 @@ export default function MakeOffer() {
     }
   };
 
+  // Waits for the user because the saved state is per user.
   useEffect(() => {
-    if (acceptedOffer) {
-      localStorage.removeItem('makeOffer_existingOffer');
-      localStorage.removeItem('makeOffer_acceptedOffer');
-      localStorage.removeItem('makeOffer_sentIn');
-      localStorage.removeItem('makeOffer_offerPending');
-      localStorage.removeItem('makeOffer_checkedState');
-      localStorage.removeItem('makeOffer_offerConfirmations');
-    }
-  }, [acceptedOffer]);
+    if (!user?.id) return;
+    const id = String(user.id);
+    const saved = loadSavedOffer(id);
 
-  useEffect(() => {
-    const savedCheckedState = localStorage.getItem('makeOffer_checkedState');
-    if (savedCheckedState) {
-      setCheckedState(JSON.parse(savedCheckedState));
+    if (saved.checkedState !== undefined) {
+      setCheckedState(saved.checkedState);
       setCheckedStateRestored(true);
     }
-  }, []);
+    if (saved.offerConfirmations !== undefined) setOfferConfirmations(saved.offerConfirmations);
+    if (saved.existingOffer !== undefined) setExistingOffer(saved.existingOffer);
+    if (saved.acceptedOffer !== undefined) setAcceptedOffer(saved.acceptedOffer);
+    if (saved.sentIn !== undefined) setSentIn(saved.sentIn);
+    if (saved.offerPending !== undefined) setOfferPending(saved.offerPending);
+    setStorageUserId(id);
+  }, [user?.id]);
 
   useEffect(() => {
-    const savedOffer = localStorage.getItem('makeOffer_existingOffer');
-    const savedAccepted = localStorage.getItem('makeOffer_acceptedOffer');
-    const savedSentIn = localStorage.getItem('makeOffer_sentIn');
-    const savedPending = localStorage.getItem('makeOffer_offerPending');
-    const savedOfferConfirmations = localStorage.getItem('makeOffer_offerConfirmations');
-
-    if (savedOfferConfirmations) setOfferConfirmations(JSON.parse(savedOfferConfirmations));
-    if (savedOffer) setExistingOffer(JSON.parse(savedOffer));
-    if (savedAccepted) setAcceptedOffer(savedAccepted === 'true');
-    if (savedSentIn) setSentIn(JSON.parse(savedSentIn));
-    if (savedPending) setOfferPending(savedPending === 'true');
-  }, []);
-
-  useEffect(() => {
-    localStorage.setItem('makeOffer_checkedState', JSON.stringify(checkedState));
-  }, [checkedState]);
-
-  useEffect(() => {
-    localStorage.setItem('makeOffer_offerConfirmations', JSON.stringify(offerConfirmations));
-  }, [offerConfirmations]);
-
-  useEffect(() => {
-    localStorage.setItem('makeOffer_existingOffer', JSON.stringify(existingOffer));
-  }, [existingOffer]);
-
-  useEffect(() => {
-    localStorage.setItem('makeOffer_acceptedOffer', String(acceptedOffer));
-  }, [acceptedOffer]);
-
-  useEffect(() => {
-    localStorage.setItem('makeOffer_sentIn', JSON.stringify(sentIn));
-  }, [sentIn]);
-
-  useEffect(() => {
-    localStorage.setItem('makeOffer_offerPending', String(offerPending));
-  }, [offerPending]);
+    if (!storageUserId) return;
+    saveOffer(storageUserId, {
+      checkedState,
+      offerConfirmations,
+      existingOffer,
+      acceptedOffer,
+      sentIn,
+      offerPending,
+    });
+  }, [
+    storageUserId,
+    checkedState,
+    offerConfirmations,
+    existingOffer,
+    acceptedOffer,
+    sentIn,
+    offerPending,
+  ]);
 
   useEffect(() => {
     if (user?.group_id && user?.class) {
@@ -824,9 +807,7 @@ export default function MakeOffer() {
       <div className="min-h-full bg-white">
         <div className="flex-1 flex flex-col px-4 py-8">
           <div className="w-full p-6">
-            <h1 className="text-3xl font-bold text-center text-black mb-6">
-              Make an Offer as a Group
-            </h1>
+            <h1 className="text-3xl font-bold text-center text-black mb-6">Make your final pick</h1>
             <div className="flex flex-col items-center justify-center py-12">
               <Spinner className="mb-6" />
               <p className="text-lg font-semibold text-black mb-2">Loading Candidate Offers...</p>
@@ -849,15 +830,12 @@ export default function MakeOffer() {
           instructions={offerInstructions}
           onDismiss={() => setShowInstructions(false)}
           title="Offer Instructions"
-          progress={3}
         />
       )}
 
       <div className="flex-1 flex flex-col px-4 py-8">
         <div className="w-full p-6">
-          <h1 className="text-3xl font-bold text-center text-black mb-6">
-            Make an Offer as a Group
-          </h1>
+          <h1 className="text-3xl font-bold text-center text-black mb-6">Make your final pick</h1>
 
           {existingOffer && (
             <div
@@ -906,6 +884,7 @@ export default function MakeOffer() {
                 (popupVotes[interviewNumber]?.[CURVEBALL_COLUMN[rating]] || 0);
 
               const isNoShow = RATINGS.some((rating) => total(rating) <= NO_SHOW_THRESHOLD);
+              const average = groupAverage(RATINGS.map(total), groupSize);
               const isAccepted = sentIn[interviewNumber] === true;
               const isRejected = sentIn[interviewNumber] === false;
 
@@ -940,14 +919,16 @@ export default function MakeOffer() {
                     ></iframe>
                   </div>
 
-                  <div className="mt-2 space-y-1 text-black text-sm">
-                    {RATINGS.map((rating) => (
-                      <p key={rating}>
-                        <span className="font-medium">{RATING_LABEL[rating]}:</span>{' '}
-                        {groupSize > 0 ? Math.max(0, total(rating) / groupSize).toFixed(1) : 'N/A'}
-                      </p>
-                    ))}
-                  </div>
+                  {/* The interview screen asks Strong, Mixed or Weak, saved as ratings;
+                      this reads the group's average back the same way. */}
+                  {average !== null && !isNoShow && (
+                    <div className="mt-2 flex items-center gap-2 text-sm text-gray-600">
+                      <Chip kind={VERDICT_CHIP[verdictOfScore(average)]}>
+                        Interview: {VERDICT_LABEL[verdictOfScore(average)]}
+                      </Chip>
+                      <span>group average {average.toFixed(1)} of 10</span>
+                    </div>
+                  )}
 
                   <a
                     href={`${API_BASE_URL}/${interview.resume_path}`}
@@ -1068,7 +1049,7 @@ export default function MakeOffer() {
             className="px-4 py-2 bg-neu-red text-white rounded-lg shadow-md cursor-not-allowed opacity-50 transition duration-300"
             disabled={true}
           >
-            ← Back: Interview Stage
+            ← Back: Interviews
           </button>
           <button
             onClick={completeMakeOffer}

@@ -17,6 +17,9 @@ export interface User {
   // When the student was first seen since their group started; null until then.
   present_at?: Date | null;
   keycloakProfile?: KeycloakProfile;
+  // Set only on the user the login callback receives; the callback moves it
+  // into the session. A user read back from the session never carries it.
+  keycloakRefreshToken?: string;
 }
 
 export interface KeycloakProfile {

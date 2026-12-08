@@ -398,8 +398,8 @@ grep -rn "localStorage.getItem('makeOffer_" frontend/src
 ### Done when
 
 - [x] Every `interviewStage_*` key includes the user id
-- [ ] Every `makeOffer_*` key includes the user id
-- [ ] Log in as student A, select a candidate in Make Offer, log out, log in as
+- [x] Every `makeOffer_*` key includes the user id
+- [x] Log in as student A, select a candidate in Make Offer, log out, log in as
       B on the same browser: B sees no selection
 
 ---
