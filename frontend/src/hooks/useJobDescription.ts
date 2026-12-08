@@ -88,8 +88,13 @@ export const useJobDescription = (
   // A failed refetch keeps the job already on screen; only a change of group
   // starts from nothing.
   const lastGroup = useRef<string | null>(null);
+  // Only the newest request may write. A student who joins another class has
+  // no group, and the old group's reply landing after that would put its job
+  // back on their dashboard.
+  const latestRequest = useRef(0);
 
   const refetch = useCallback(async () => {
+    const request = ++latestRequest.current;
     if (!groupId || !classId) {
       setJob(null);
       setLoading(false);
@@ -104,6 +109,7 @@ export const useJobDescription = (
 
     setLoading(true);
     const result = await loadJobDescription(groupId, classId, includeFile);
+    if (request !== latestRequest.current) return;
     if (result.job) setJob(result.job);
     setError(result.error);
     setLoading(false);
