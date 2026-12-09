@@ -1,6 +1,6 @@
 {
   "name": "nuhire",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Hiring simulation used as an in-class activity for Khoury CS1210.",
   "repository": {
@@ -30,7 +30,9 @@
     "typecheck": "cd api && npx prisma generate && npx tsc --noEmit && cd ../frontend && npx tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "npm --prefix frontend run lint"
+    "lint": "npm --prefix frontend run lint",
+    "version:set": "node scripts/version.mjs set",
+    "version:check": "node scripts/version.mjs check"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
